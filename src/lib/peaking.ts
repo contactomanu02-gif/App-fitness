@@ -10,6 +10,7 @@
  * Es una propuesta: el entrenador la revisa y la aprueba antes de aplicarla.
  */
 import { addDays, mondayOf } from "@/lib/dates";
+import type { Volume } from "@/lib/tournament-fit";
 
 export type Comp = { id: string; title: string; start_date: string; end_date: string; importance: number | null };
 
@@ -19,8 +20,8 @@ export const PHASES = {
   potencia: { label: "Potencia", tone: "info", note: "Menos volumen y más velocidad." },
   mantenimiento: { label: "Mantener", tone: "info", note: "Torneo de importancia media: mantener sin cansar." },
   recuperacion: { label: "Recuperación", tone: "success", note: "Después del torneo: aflojar antes de volver a cargar." },
-  descarga: { label: "Descarga", tone: "warn", note: "Baja la carga para llegar fresco." },
-  torneo: { label: "Torneo", tone: "accent", note: "Sesiones cortas y activación el día antes. Nada pesado." },
+  descarga: { label: "Descarga", tone: "warn", note: "Menos series (2 o 3) para llegar fresco." },
+  torneo: { label: "Torneo", tone: "accent", note: "Mismo %, la mitad de series y activación el día antes." },
 } as const;
 export type Phase = keyof typeof PHASES;
 
@@ -28,6 +29,17 @@ export type Phase = keyof typeof PHASES;
 const RANK: Record<Phase, number> = { carga: 0, fuerza: 1, potencia: 2, mantenimiento: 3, recuperacion: 4, descarga: 5, torneo: 6 };
 
 export const BASE_PCT = 80;
+
+/** Cuántas series lleva cada fase: la descarga baja a 2 o 3 y la semana de torneo a la mitad. */
+export const VOLUME: Record<Phase, Volume> = {
+  carga: "normal",
+  fuerza: "normal",
+  potencia: "normal",
+  mantenimiento: "normal",
+  recuperacion: "normal",
+  descarga: "descarga",
+  torneo: "torneo",
+};
 
 export type PlanWeek = {
   start: string;
@@ -52,7 +64,8 @@ const weeksBetween = (fromMonday: string, toMonday: string) =>
 function demand(imp: number, k: number): { phase: Phase; pct: number } | null {
   if (imp >= 4) {
     const big = imp === 5;
-    if (k === 0) return { phase: "torneo", pct: big ? 55 : 60 };
+    // Semana de torneo: mismo % de siempre y la mitad de series (se llega fresco sin perder fuerza).
+    if (k === 0) return { phase: "torneo", pct: BASE_PCT };
     if (k === 1) return { phase: "descarga", pct: big ? 65 : 70 };
     if (k === 2) return { phase: "potencia", pct: big ? 75 : 80 };
     if (k === 3 && big) return { phase: "potencia", pct: 80 };
@@ -114,4 +127,23 @@ export function buildPlan(today: string, comps: Comp[], weeks = 12): { weeks: Pl
   }
   days.sort((a, b) => a.date.localeCompare(b.date));
   return { weeks: out, days };
+}
+
+export type WeekMode = "set" | "cap" | "restore";
+export type WeekApply = { start: string; pct: number; volume: Volume; mode: WeekMode };
+
+/**
+ * Cómo se adapta cada semana de la planificación al torneo que viene. Solo baja la carga:
+ * - Sin torneo cerca (carga o fuerza): la planificación queda como la armaste.
+ * - Cerca de un torneo: el % queda como mucho en el de la fase (si ya iba más bajo, no se toca)
+ *   y las series bajan en la descarga (2 o 3) y en la semana de torneo (la mitad).
+ * - Las semanas que el entrenador cambió a mano llevan exactamente ese %.
+ */
+export function adaptWeeks(weeks: PlanWeek[], manual: Record<string, number> = {}): WeekApply[] {
+  return weeks.map((w) => {
+    const volume = VOLUME[w.phase];
+    if (manual[w.start] !== undefined && manual[w.start] !== w.pct) return { start: w.start, pct: manual[w.start], volume, mode: "set" };
+    if (w.phase === "carga" || w.phase === "fuerza") return { start: w.start, pct: w.pct, volume: "normal", mode: "restore" };
+    return { start: w.start, pct: w.pct, volume, mode: "cap" };
+  });
 }

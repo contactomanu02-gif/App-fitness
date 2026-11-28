@@ -2,12 +2,13 @@
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, CalendarPlus, Check, Flag, Sparkles, Zap } from "lucide-react";
+import { CalendarPlus, Check, Flag, Sparkles, Zap } from "lucide-react";
 import { Badge, Card, CardHeader } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FormError, FormNotice, Select } from "@/components/ui/form";
 import { StarInput, Stars } from "@/components/stars";
 import { PHASES, importanceOf, type Phase, type PlanDay, type PlanWeek } from "@/lib/peaking";
+import { FitPlan } from "@/components/competition/fit-plan";
 import { shortDate } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { applyPlan, setImportance } from "@/app/panel/alumnos/[id]/competencias/actions";
@@ -34,6 +35,9 @@ export function PlanEditor({
   days,
   sessions,
   templates,
+  allComps,
+  trainingDays,
+  changes,
 }: {
   athleteId: string;
   today: string;
@@ -42,6 +46,10 @@ export function PlanEditor({
   days: PlanDay[];
   sessions: Session[];
   templates: { id: string; name: string }[];
+  /** Todos los torneos de la ventana (también los recién jugados), para acomodar sesiones. */
+  allComps: CompRow[];
+  trainingDays: number[];
+  changes: number;
 }) {
   const router = useRouter();
   const [pcts, setPcts] = useState<Record<string, number>>({});
@@ -59,17 +67,13 @@ export function PlanEditor({
     for (const w of weeks) m.set(w.start, sessions.filter((s) => s.date >= w.start && s.date <= w.end));
     return m;
   }, [weeks, sessions]);
-  // Sesiones agendadas justo el día de un torneo de 3 estrellas o más
-  const clashes = days
-    .filter((d) => d.kind === "torneo" && importanceOf(d.comp) >= 3)
-    .flatMap((d) => sessions.filter((s) => s.status === "planned" && s.date >= d.comp.start_date && s.date <= d.comp.end_date).map((s) => ({ s, comp: d.comp })));
   const busy = new Set(sessions.map((s) => s.date));
 
   function approve() {
     setResult(null);
     start(async () => {
       const r = await applyPlan(athleteId, {
-        weeks: weeks.map((w) => ({ start: w.start, pct: pctOf(w) })),
+        manual: pcts,
         activation: withActivation && tpl ? { templateId: tpl, dates: activationDays.map((d) => d.date) } : null,
       });
       setResult(r);
@@ -131,6 +135,8 @@ export function PlanEditor({
         )}
       </Card>
 
+      <FitPlan athleteId={athleteId} today={today} comps={allComps} sessions={sessions} trainingDays={trainingDays} changes={changes} />
+
       <Card className="overflow-hidden">
         <CardHeader title="La película completa" subtitle="% de intensidad de cada semana. Las banderas son torneos (con su importancia)." />
         <div className="overflow-x-auto px-5 pb-4">
@@ -172,7 +178,7 @@ export function PlanEditor({
       </Card>
 
       <Card>
-        <CardHeader title="Semana por semana" subtitle="Podés cambiar el % de cualquier semana antes de aprobar." />
+        <CardHeader title="Semana por semana" subtitle="Podés cambiar el % de cualquier semana y tocar «Adaptar la planificación»." />
         <ol className="divide-y divide-border">
           {weeks.map((w, i) => {
             const list = byWeek.get(w.start) ?? [];
@@ -244,17 +250,8 @@ export function PlanEditor({
                 <span>
                   <b className="capitalize">{shortDate(d.date)}</b>:{" "}
                   {d.kind === "activacion"
-                    ? `activación corta, el día antes de ${d.comp.title}${busy.has(d.date) ? " (ese día tiene una sesión: al aprobar se cambia por la activación)" : ""}.`
+                    ? `activación corta, el día antes de ${d.comp.title}${busy.has(d.date) ? " (ese día tiene una sesión: pasala a otro día en «Acomodar la planificación»)" : ""}.`
                     : `${d.comp.title}. ${importanceOf(d.comp) <= 2 ? "Torneo de rodaje." : "Ese día no entrena."}`}
-                </span>
-              </li>
-            ))}
-            {clashes.map(({ s, comp }) => (
-              <li key={`clash-${s.id}`} className="flex items-start gap-2 text-danger">
-                <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden />
-                <span>
-                  Tiene «{s.name}» agendada el {shortDate(s.date)}, día de {comp.title}.{" "}
-                  <Link href={`/panel/alumnos/${athleteId}/calendario?mes=${s.date.slice(0, 7)}`} className="underline">Movela desde el calendario</Link>.
                 </span>
               </li>
             ))}
@@ -263,10 +260,10 @@ export function PlanEditor({
       ) : null}
 
       <Card className="border-ink/20 p-5">
-        <p className="kicker text-accent">Tu aprobación</p>
-        <p className="mt-1 font-semibold">Nada cambia hasta que lo apruebes.</p>
+        <p className="kicker text-accent">Se adapta sola</p>
+        <p className="mt-1 font-semibold">Cuando cargás o cambiás un torneo, la planificación se adapta sola.</p>
         <p className="mt-1 text-sm text-muted-fg">
-          Al aprobar, cada sesión pendiente de estas semanas toma el % de su semana. Los ejercicios no se tocan.
+          Solo baja la carga, y cuánto depende de las estrellas: cerca del torneo el % queda como mucho en el de cada semana (si tu planificación ya iba más abajo, no se toca), en la descarga las series bajan a 2 o 3 y en la semana de torneo a la mitad. Lejos de los torneos queda como la armaste. Si cambiaste un % a mano o el torneo lo cargó el alumno, tocá «Adaptar la planificación». Siempre podés volver a la original.
         </p>
         {activationDays.length ? (
           <div className="mt-3 space-y-2 rounded-md bg-muted p-3">
@@ -292,7 +289,7 @@ export function PlanEditor({
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           <Button onClick={approve} disabled={pending || (withActivation && !tpl)} className="notch">
-            <Check size={16} /> {pending ? "Aplicando…" : "Aprobar y aplicar"}
+            <Check size={16} /> {pending ? "Adaptando…" : "Adaptar la planificación"}
           </Button>
           <Link href={`/panel/claude?alumno=${athleteId}`} className={buttonVariants({ variant: "outline" })}>
             <Sparkles size={15} /> Armar las sesiones con Claude
