@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { requireStaff } from "@/lib/session";
-import { isValidISO, isoDow } from "@/lib/dates";
+import { addDays, isValidISO, isoDow } from "@/lib/dates";
 import { eventSchema } from "@/lib/calendar";
 import { programFitNote, resolveAthleteIds } from "@/lib/assign-data";
 
@@ -65,6 +65,18 @@ export async function saveEvent(athleteId: string, eventId: string | null, _: Ag
     : await supabase.from("calendar_events").insert({ ...parsed.data, athlete_id: athleteId, org_id: org.id });
   if (error) return { error: "No pudimos guardar el evento." };
   refresh();
+  if (parsed.data.kind === "torneo") {
+    // ¿Pisa sesiones pendientes? (días de torneo y el día antes)
+    const { count } = await supabase
+      .from("scheduled_workouts")
+      .select("id", { count: "exact", head: true })
+      .eq("athlete_id", athleteId)
+      .eq("status", "planned")
+      .gte("date", addDays(parsed.data.start_date, (parsed.data.importance ?? 3) >= 3 ? -1 : 0))
+      .lte("date", parsed.data.end_date);
+    if (count)
+      return { ok: `Torneo guardado. ${count === 1 ? "Pisa 1 sesión" : `Pisa ${count} sesiones`} de su planificación: acomodalas desde el aviso de arriba o en «Plan hacia competencias».` };
+  }
   return { ok: "Evento guardado." };
 }
 

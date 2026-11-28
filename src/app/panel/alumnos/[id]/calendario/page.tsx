@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft } from "lucide-react";
+import { AlertTriangle, ChevronLeft } from "lucide-react";
 import { requireStaff } from "@/lib/session";
 import { FormNotice } from "@/components/ui/form";
 import { MonthCalendar } from "@/components/calendar/month-calendar";
@@ -8,6 +8,7 @@ import { isValidMonth, monthGrid, monthOf, todayISO } from "@/lib/dates";
 import { fullName } from "@/lib/utils";
 import { loadCalendar } from "@/lib/calendar-data";
 import { routineOptions } from "@/lib/assign-data";
+import { clashes } from "@/lib/tournament-fit";
 import type { AssignChoice } from "@/components/calendar/assign-day-sheet";
 import { assignOnDate, deleteEvent, moveScheduled, saveEvent, type AgendaState } from "../../../agenda-actions";
 
@@ -27,6 +28,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     routineOptions(supabase, org.id),
   ]);
   if (!athlete) notFound();
+  const comps = events.filter((e) => e.kind === "torneo");
+  const clash = clashes(today, sessions, comps);
 
   async function onMove(sid: string, date: string) {
     "use server";
@@ -57,6 +60,21 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <div className="mb-4">
           <FormNotice message={`Listo, quedó asignado y agendado.${sp.nota ? ` ${sp.nota.slice(0, 400)}` : ""}`} />
         </div>
+      ) : null}
+      {clash.length ? (
+        <Link
+          href={`/panel/alumnos/${id}/competencias#acomodar`}
+          className="mb-4 flex items-start gap-2 rounded-md border border-warn/40 bg-warn/10 px-4 py-3 text-sm hover:bg-warn/15"
+          data-testid="aviso-torneo-pisa"
+        >
+          <AlertTriangle size={17} className="mt-0.5 shrink-0 text-warn" aria-hidden />
+          <span>
+            <b>
+              {clash.length === 1 ? "1 sesión cae" : `${clash.length} sesiones caen`} en días de torneo o el día antes de uno importante.
+            </b>{" "}
+            Acomodala sin perder la planificación →
+          </span>
+        </Link>
       ) : null}
       <MonthCalendar
         month={month}

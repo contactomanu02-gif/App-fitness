@@ -53,7 +53,7 @@ test("importancia de torneos y plan hacia competencias", async ({ page }, info) 
   const descarga = page.getByTestId("semana-plan").nth(4).getByRole("spinbutton");
   await descarga.fill("60");
   await page.getByRole("button", { name: "Aprobar y aplicar" }).click();
-  await expect(page.getByText(/Plan aprobado: \d+ sesiones quedaron con el % del plan y 1 activación agendada/)).toBeVisible();
+  await expect(page.getByText(/Plan aprobado: \d+ sesiones quedaron con el % y las series del plan y 1 activación agendada/)).toBeVisible();
 
   const { data: rows } = await admin.from("scheduled_workouts").select("date, workouts(name, intensity_pct)").eq("athlete_id", id).order("date");
   const week5 = rows!.filter((r) => r.date >= addDays(monday, 28) && r.date < addDays(monday, 35));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPlan } from "./peaking";
+import { VOLUME, buildPlan } from "./peaking";
 
 const comp = (id: string, start: string, importance: number, end = start) => ({ id, title: `T${id}`, start_date: start, end_date: end, importance });
 // 2026-11-30 es lunes
@@ -18,7 +18,9 @@ describe("buildPlan", () => {
     // semanas: 30/11, 7/12, 14/12, 21/12 (torneo el sábado 26), 28/12, 4/1
     expect(weeks.map((w) => w.phase)).toEqual(["potencia", "potencia", "descarga", "torneo", "recuperacion", "carga"]);
     expect(weeks[2].pct).toBe(65);
-    expect(weeks[3].pct).toBe(55);
+    expect(weeks[3].pct).toBe(80); // mismo %, la mitad de series
+    expect(VOLUME[weeks[3].phase]).toBe("torneo");
+    expect(VOLUME[weeks[2].phase]).toBe("descarga");
     expect(days.map((d) => [d.date, d.kind])).toEqual([["2026-12-25", "activacion"], ["2026-12-26", "torneo"]]);
   });
 
