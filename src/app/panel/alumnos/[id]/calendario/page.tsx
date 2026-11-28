@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertTriangle, ChevronLeft } from "lucide-react";
+import { AlertTriangle, ChevronLeft, TrendingDown } from "lucide-react";
 import { requireStaff } from "@/lib/session";
 import { FormNotice } from "@/components/ui/form";
 import { MonthCalendar } from "@/components/calendar/month-calendar";
@@ -22,10 +22,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const month = isValidMonth(sp.mes) ? sp.mes : monthOf(today);
 
   const grid = monthGrid(month);
-  const [{ data: athlete }, { sessions, events }, routines] = await Promise.all([
+  const [{ data: athlete }, { sessions, events }, routines, { data: changes }] = await Promise.all([
     supabase.from("athletes").select("id, first_name, last_name").eq("id", id).eq("org_id", org.id).maybeSingle(),
     loadCalendar(supabase, id, grid[0][0], grid.at(-1)![6], null),
     routineOptions(supabase, org.id),
+    supabase.rpc("plan_changes", { p_athlete: id }),
   ]);
   if (!athlete) notFound();
   const comps = events.filter((e) => e.kind === "torneo");
@@ -73,6 +74,17 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               {clash.length === 1 ? "1 sesión cae" : `${clash.length} sesiones caen`} en días de torneo o el día antes de uno importante.
             </b>{" "}
             Acomodala sin perder la planificación →
+          </span>
+        </Link>
+      ) : changes ? (
+        <Link
+          href={`/panel/alumnos/${id}/competencias`}
+          className="mb-4 flex items-start gap-2 rounded-md border border-border bg-card px-4 py-3 text-sm hover:bg-muted"
+          data-testid="plan-adaptado"
+        >
+          <TrendingDown size={17} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+          <span>
+            <b>Planificación adaptada a sus torneos:</b> {changes === 1 ? "1 sesión tiene" : `${changes} sesiones tienen`} menos carga o cambió de día. Ver cómo quedó o volver a la original →
           </span>
         </Link>
       ) : null}

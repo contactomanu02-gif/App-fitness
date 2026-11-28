@@ -128,3 +128,22 @@ export function buildPlan(today: string, comps: Comp[], weeks = 12): { weeks: Pl
   days.sort((a, b) => a.date.localeCompare(b.date));
   return { weeks: out, days };
 }
+
+export type WeekMode = "set" | "cap" | "restore";
+export type WeekApply = { start: string; pct: number; volume: Volume; mode: WeekMode };
+
+/**
+ * Cómo se adapta cada semana de la planificación al torneo que viene. Solo baja la carga:
+ * - Sin torneo cerca (carga o fuerza): la planificación queda como la armaste.
+ * - Cerca de un torneo: el % queda como mucho en el de la fase (si ya iba más bajo, no se toca)
+ *   y las series bajan en la descarga (2 o 3) y en la semana de torneo (la mitad).
+ * - Las semanas que el entrenador cambió a mano llevan exactamente ese %.
+ */
+export function adaptWeeks(weeks: PlanWeek[], manual: Record<string, number> = {}): WeekApply[] {
+  return weeks.map((w) => {
+    const volume = VOLUME[w.phase];
+    if (manual[w.start] !== undefined && manual[w.start] !== w.pct) return { start: w.start, pct: manual[w.start], volume, mode: "set" };
+    if (w.phase === "carga" || w.phase === "fuerza") return { start: w.start, pct: w.pct, volume: "normal", mode: "restore" };
+    return { start: w.start, pct: w.pct, volume, mode: "cap" };
+  });
+}

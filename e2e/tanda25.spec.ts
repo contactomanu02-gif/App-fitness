@@ -8,7 +8,7 @@ async function snap(page: Page, name: string, project: string, selector?: string
   await page.waitForTimeout(1500);
   const path = `${process.env.CAPTURAS}/${name}-${project}.png`;
   if (selector) await page.locator(selector).screenshot({ path });
-  else await page.screenshot({ path });
+  else await page.screenshot({ path, fullPage: name.includes("plan") });
 }
 
 // Torneo cargado DESPUÉS de asignar la planificación: acomodar sin perder nada y volver atrás.
@@ -26,10 +26,20 @@ test("torneos sin perder la planificación", async ({ page }, info) => {
   const { data: w } = await coach.client.from("workouts").insert({ org_id: coach.orgId, name: "Fuerza total" }).select("id").single();
   await coach.client.rpc("save_workout", { p_workout: w!.id, p_data: { name: "Fuerza total", intensity_pct: 80, items: [{ exercise_id: ex![0].id, sets: "4", reps: "6" }] } });
   await coach.client.rpc("assign_workout", { p_workout: w!.id, p_athletes: [id], p_start: monday, p_weekdays: [1, 3, 5], p_weeks: 4 });
-  // Después aparece un torneo de 4 estrellas el viernes de la segunda semana
   const fri = addDays(monday, 7 + 4);
-  await coach.client.from("calendar_events").insert({ org_id: coach.orgId, athlete_id: id, kind: "torneo", title: "Abierto de Córdoba", start_date: fri, end_date: fri, importance: 4 });
   const dates = async () => (await admin.from("scheduled_workouts").select("date").eq("athlete_id", id).order("date")).data!.map((r) => r.date);
+  const week = async (from: string) =>
+    (
+      await admin
+        .from("scheduled_workouts")
+        .select("date, workouts(intensity_pct, workout_items(sets))")
+        .eq("athlete_id", id)
+        .gte("date", from)
+        .lt("date", addDays(from, 7))
+    ).data!.map((r) => {
+      const w = r.workouts as unknown as { intensity_pct: number; workout_items: { sets: number }[] };
+      return [w.intensity_pct, w.workout_items[0].sets];
+    });
   const original = await dates();
 
   await page.goto("/ingresar");
@@ -38,25 +48,30 @@ test("torneos sin perder la planificación", async ({ page }, info) => {
   await page.getByRole("button", { name: "Ingresar" }).click();
   await page.waitForURL(/\/panel/);
 
-  // El calendario del alumno avisa
+  // El entrenador carga un torneo de 4 estrellas el viernes de la segunda semana: la planificación se adapta sola
   await page.goto(`/panel/alumnos/${id}/calendario?mes=${fri.slice(0, 7)}`);
-  await expect(page.getByTestId("aviso-torneo-pisa")).toContainText("1 sesión cae");
-  await snap(page, "1-aviso", info.project.name);
-  await page.getByTestId("aviso-torneo-pisa").click();
-  await page.waitForURL(/\/competencias#acomodar$/);
+  await page.locator(`[data-date="${fri}"] > button`).click({ position: { x: 12, y: 12 } });
+  await page.getByRole("region", { name: "Día elegido" }).getByRole("button", { name: "Evento" }).click();
+  await page.getByLabel("Nombre").fill("Abierto de Córdoba");
+  await page.getByRole("dialog").getByTestId("estrella-4").click();
+  await page.getByRole("button", { name: "Guardar evento" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByTestId("plan-adaptado")).toBeVisible();
+  await expect(page.getByTestId("aviso-torneo-pisa")).toHaveCount(0);
+  await snap(page, "1-adaptado", info.project.name);
 
-  const row = page.getByTestId("mover-sesion");
-  await expect(row).toHaveCount(1);
-  await expect(row).toContainText("juega Abierto de Córdoba");
-  // Nunca el jueves (activación) ni el sábado (recuperación)
-  await expect(row.getByRole("option", { name: new RegExp(`${Number(addDays(fri, -1).slice(8))}/`) })).toHaveCount(0);
-  await snap(page, "2-acomodar", info.project.name, "#acomodar");
-  await page.getByRole("button", { name: "Mover 1 sesión" }).click();
-  await expect(page.getByText("Listo: 1 sesión movida. La planificación sigue completa.")).toBeVisible();
+  // La sesión del viernes pasó a otro día de esa semana (no se perdió) y bajó la carga
+  const after = await dates();
+  expect(after).not.toContain(fri);
+  expect(after.length).toBe(original.length);
+  expect(await week(monday)).toEqual([[70, 3], [70, 3], [70, 3]]); // descarga: 70 % y 3 series
+  expect(await week(addDays(monday, 7))).toEqual([[80, 2], [80, 2], [80, 2]]); // semana de torneo: mismo %, mitad de series
+  expect((await week(addDays(monday, 14))).every(([, sets]) => sets === 4)).toBe(true); // después: series normales
+
+  await page.getByTestId("plan-adaptado").click();
+  await page.waitForURL(/\/competencias$/);
   await expect(page.getByTestId("sin-choques")).toBeVisible();
-  const moved = await dates();
-  expect(moved).not.toContain(fri);
-  expect(moved.length).toBe(original.length);
+  await snap(page, "2-plan", info.project.name);
 
   // Correr la planificación una semana desde la semana 3
   await page.getByLabel("Correr desde").fill(addDays(monday, 14));
@@ -64,21 +79,19 @@ test("torneos sin perder la planificación", async ({ page }, info) => {
   await expect(page.getByText(/6 sesiones se corrieron una semana/)).toBeVisible();
   expect((await dates()).filter((d) => d >= addDays(monday, 21)).length).toBe(6);
 
-  // Aprobar el plan: la semana de torneo queda con la mitad de series
-  await page.getByRole("button", { name: "Aprobar y aplicar" }).click();
-  await expect(page.getByText(/Plan aprobado: .*% y las series del plan/)).toBeVisible();
-  const { data: wk } = await admin
-    .from("scheduled_workouts")
-    .select("date, workouts(intensity_pct, workout_items(sets))")
-    .eq("athlete_id", id)
-    .gte("date", addDays(monday, 7))
-    .lt("date", addDays(monday, 14));
-  expect(wk!.every((r) => (r.workouts as unknown as { workout_items: { sets: number }[] }).workout_items[0].sets === 2)).toBe(true);
-  await snap(page, "3-volver", info.project.name, "#acomodar");
-
-  // Volver a la original
+  // Volver a la original: días, % y series como estaban
   await page.getByRole("button", { name: "Volver a la original" }).click();
   await expect(page.getByText("Listo: la planificación volvió a como estaba antes de los torneos.")).toBeVisible();
   expect(await dates()).toEqual(original);
+  expect(await week(addDays(monday, 7))).toEqual([[80, 4], [80, 4], [80, 4]]);
   await expect(page.getByTestId("volver-original")).toHaveCount(0);
+
+  // Con la original, la sesión vuelve a pisar el torneo: se mueve a mano y se adapta con el botón
+  await expect(page.getByTestId("mover-sesion")).toHaveCount(1);
+  await snap(page, "3-mover-a-mano", info.project.name, "#acomodar");
+  await page.getByRole("button", { name: "Mover 1 sesión" }).click();
+  await expect(page.getByText("Listo: 1 sesión movida. La planificación sigue completa.")).toBeVisible();
+  await page.getByRole("button", { name: "Adaptar la planificación" }).click();
+  await expect(page.getByText(/Listo: la planificación se adaptó/)).toBeVisible();
+  expect(await week(addDays(monday, 7))).toEqual([[80, 2], [80, 2], [80, 2]]);
 });

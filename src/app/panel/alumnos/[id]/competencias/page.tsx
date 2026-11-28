@@ -5,13 +5,13 @@ import { requireStaff } from "@/lib/session";
 import { addDays, mondayOf, todayISO } from "@/lib/dates";
 import { fullName } from "@/lib/utils";
 import { buildPlan } from "@/lib/peaking";
+import { weekdayNumbers } from "@/lib/adapt-plan";
 import { PlanEditor } from "@/components/competition/plan-editor";
 
 export const metadata = { title: "Plan hacia competencias" };
 
 const WEEKS = 12;
-const DOW: Record<string, number> = { lun: 1, mar: 2, mie: 3, jue: 4, vie: 5, sab: 6, dom: 7 };
-const weekdayNumbers = (days: string[] | null) => (days ?? []).map((d) => DOW[d]).filter(Boolean);
+
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -56,7 +56,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       </div>
       <h1 className="mt-1 text-4xl">Plan hacia competencias</h1>
       <p className="mt-1 mb-5 text-sm text-muted-fg">
-        Las próximas {WEEKS} semanas de {athlete.first_name}, armadas según la importancia de cada torneo. Revisalo, cambiá lo que quieras y aprobalo: recién ahí se aplica a sus sesiones. Si cargás un torneo nuevo, acomodá las sesiones que lo pisan sin perder la planificación.
+        Las próximas {WEEKS} semanas de {athlete.first_name}, armadas según la importancia de cada torneo. Cuando cargás un torneo, su planificación se adapta sola y baja la carga según la importancia. Acá ves cómo quedó y podés ajustarla o volver a la original.
       </p>
       <PlanEditor
         athleteId={id}

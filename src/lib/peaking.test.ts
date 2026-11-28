@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { VOLUME, buildPlan } from "./peaking";
+import { VOLUME, adaptWeeks, buildPlan } from "./peaking";
 
 const comp = (id: string, start: string, importance: number, end = start) => ({ id, title: `T${id}`, start_date: start, end_date: end, importance });
 // 2026-11-30 es lunes
@@ -54,5 +54,16 @@ describe("buildPlan", () => {
   it("torneo de varios días que cruza de semana", () => {
     const { weeks } = buildPlan(today, [comp("a", "2026-12-06", 4, "2026-12-08")], 3);
     expect(weeks.map((w) => w.phase)).toEqual(["torneo", "torneo", "recuperacion"]);
+  });
+});
+
+describe("adaptWeeks", () => {
+  it("solo baja cerca de torneos y respeta lo que cambiaste a mano", () => {
+    const { weeks } = buildPlan(today, [comp("a", "2026-12-26", 5)], 6);
+    const a = adaptWeeks(weeks, { [weeks[1].start]: 70 });
+    expect(a.map((w) => w.mode)).toEqual(["cap", "set", "cap", "cap", "cap", "restore"]);
+    expect(a[1].pct).toBe(70);
+    expect(a[3]).toMatchObject({ pct: 80, volume: "torneo" });
+    expect(a[2]).toMatchObject({ volume: "descarga" });
   });
 });

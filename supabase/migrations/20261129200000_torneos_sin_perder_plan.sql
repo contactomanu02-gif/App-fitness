@@ -2,8 +2,8 @@
 -- Torneos que se cargan después de asignar una planificación, sin perderla.
 --  * Mover las sesiones que caen en días de torneo (move_sessions).
 --  * Correr lo que falta de la planificación 1 a 4 semanas (shift_plan).
---  * Aprobar el plan hacia competencias cambia el % y TAMBIÉN las series
---    (descarga: 2 o 3; semana de torneo: la mitad) (apply_week_plan).
+--  * El plan se adapta solo al torneo que viene: baja el % y las series según la
+--    importancia (descarga: 2 o 3 series; semana de torneo: la mitad) (apply_week_plan).
 --  * Todo guarda cómo era antes: restore_plan vuelve a la planificación original.
 -- Lo que el alumno ya entrenó (status <> 'planned') o lo de días pasados no se toca nunca.
 -- =====================================================================
@@ -25,11 +25,14 @@ returns smallint language sql immutable set search_path = public as $$
   end
 $$;
 
--- Aprueba el plan: % y series de cada semana en las sesiones pendientes.
--- p_weeks = [{ start: 'AAAA-MM-DD', pct: 80, volume: 'normal' | 'descarga' | 'torneo' }]
+-- Adapta el plan: % y series de cada semana en las sesiones pendientes.
+-- p_weeks = [{ start: 'AAAA-MM-DD', pct: 80, volume: 'normal' | 'descarga' | 'torneo', mode: 'set' | 'cap' | 'restore' }]
+--  set     = ese % (el entrenador lo eligió a mano).
+--  cap     = como mucho ese % (solo baja: si la planificación ya iba más abajo, queda como estaba).
+--  restore = semana sin torneo cerca: vuelve a lo que tenía la planificación.
 create or replace function public.apply_week_plan(p_athlete uuid, p_weeks jsonb)
 returns int language plpgsql security invoker set search_path = public as $$
-declare w jsonb; v_start date; v_pct smallint; v_vol text; v_ids uuid[]; v_n int := 0;
+declare w jsonb; v_start date; v_pct smallint; v_vol text; v_mode text; v_ids uuid[]; v_n int := 0;
 begin
   if not public.is_org_staff(public.athlete_org(p_athlete)) then raise exception 'forbidden'; end if;
   for w in select * from jsonb_array_elements(coalesce(p_weeks, '[]'::jsonb)) loop
@@ -37,7 +40,10 @@ begin
     v_start := (w->>'start')::date;
     v_pct := (w->>'pct')::smallint;
     v_vol := coalesce(w->>'volume', 'normal');
-    if v_pct < 1 or v_pct > 150 or v_vol not in ('normal', 'descarga', 'torneo') then raise exception 'invalid'; end if;
+    v_mode := coalesce(w->>'mode', 'set');
+    if v_pct < 1 or v_pct > 150 or v_vol not in ('normal', 'descarga', 'torneo') or v_mode not in ('set', 'cap', 'restore') then
+      raise exception 'invalid';
+    end if;
 
     select array_agg(s.workout_id) into v_ids
     from public.scheduled_workouts s
@@ -45,13 +51,23 @@ begin
       and s.date >= greatest(v_start, current_date) and s.date < v_start + 7;
     if v_ids is null then continue; end if;
 
+    if v_mode = 'restore' then
+      update public.workouts set intensity_pct = original_pct, original_pct = null, plan_adjusted = false
+      where id = any(v_ids) and plan_adjusted;
+      update public.workout_items set sets = original_sets, original_sets = null
+      where workout_id = any(v_ids) and original_sets is not null;
+      continue;
+    end if;
+
+    -- Siempre desde lo original: adaptar dos veces no baja dos veces.
     update public.workouts set
       original_pct = case when plan_adjusted then original_pct else intensity_pct end,
       plan_adjusted = true,
-      intensity_pct = v_pct
+      intensity_pct = case
+        when v_mode = 'cap' then least(case when plan_adjusted then original_pct else intensity_pct end, v_pct)
+        else v_pct end
     where id = any(v_ids);
 
-    -- Las series siempre se calculan desde las originales: aprobar dos veces no las baja dos veces.
     update public.workout_items set
       original_sets = case when v_vol = 'normal' then null else coalesce(original_sets, sets) end,
       sets = public.sets_for(coalesce(original_sets, sets), v_vol)

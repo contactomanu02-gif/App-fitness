@@ -2,9 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { requireStaff } from "@/lib/session";
 import { isValidISO, isoDow, todayISO } from "@/lib/dates";
-import type { Volume } from "@/lib/tournament-fit";
-
-const VOLUMES: Volume[] = ["normal", "descarga", "torneo"];
+import { adaptPlan } from "@/lib/adapt-plan";
 const refresh = () => {
   revalidatePath("/panel", "layout");
   revalidatePath("/app", "layout");
@@ -54,27 +52,40 @@ export async function restorePlan(athleteId: string): Promise<{ error?: string; 
 export async function setImportance(eventId: string, importance: number) {
   const { supabase, org } = await requireStaff();
   if (!Number.isInteger(importance) || importance < 1 || importance > 5) return { error: "Importancia inválida." };
-  const { error } = await supabase.from("calendar_events").update({ importance }).eq("id", eventId).eq("org_id", org.id).eq("kind", "torneo");
-  if (error) return { error: "No pudimos guardar la importancia." };
-  revalidatePath("/panel", "layout");
-  return {};
+  const { data: ev, error } = await supabase
+    .from("calendar_events")
+    .update({ importance })
+    .eq("id", eventId)
+    .eq("org_id", org.id)
+    .eq("kind", "torneo")
+    .select("athlete_id")
+    .maybeSingle();
+  if (error || !ev) return { error: "No pudimos guardar la importancia." };
+  // Cambió la importancia: la planificación se vuelve a adaptar.
+  const r = await adaptPlan(supabase, ev.athlete_id);
+  refresh();
+  return r.error ? { error: r.error } : {};
 }
 
 export type ApplyInput = {
-  weeks: { start: string; pct: number; volume: Volume }[];
+  /** % que el entrenador cambió a mano, por semana (lunes). */
+  manual: Record<string, number>;
   activation: { templateId: string; dates: string[] } | null;
 };
 
 /** El entrenador aprueba el plan: % por semana en las sesiones pendientes y activaciones el día antes. */
 export async function applyPlan(athleteId: string, input: ApplyInput): Promise<{ error?: string; ok?: string }> {
   const { supabase, org } = await requireStaff();
-  const weeks = input.weeks.filter((w) => isValidISO(w.start) && Number.isInteger(w.pct) && w.pct >= 1 && w.pct <= 150 && VOLUMES.includes(w.volume));
-  if (weeks.length !== input.weeks.length || weeks.length > 30) return { error: "Revisá los % de cada semana (entre 1 y 150)." };
+  const manual = Object.fromEntries(
+    Object.entries(input.manual ?? {}).filter(([d, p]) => isValidISO(d) && Number.isInteger(p) && p >= 1 && p <= 150),
+  );
+  if (Object.keys(manual).length !== Object.keys(input.manual ?? {}).length || Object.keys(manual).length > 30)
+    return { error: "Revisá los % de cada semana (entre 1 y 150)." };
   const { data: a } = await supabase.from("athletes").select("id").eq("id", athleteId).eq("org_id", org.id).maybeSingle();
   if (!a) return { error: "No encontramos al alumno." };
 
-  const { data: changed, error } = await supabase.rpc("apply_week_plan", { p_athlete: athleteId, p_weeks: weeks });
-  if (error) return { error: "No pudimos aplicar el plan." };
+  const r = await adaptPlan(supabase, athleteId, manual);
+  if (r.error) return { error: r.error };
 
   let added = 0;
   if (input.activation?.templateId) {
@@ -96,14 +107,13 @@ export async function applyPlan(athleteId: string, input: ApplyInput): Promise<{
         p_weekdays: [isoDow(d)],
         p_weeks: 1,
       });
-      if (e) return { error: "Se aplicaron los %, pero no pudimos agendar las activaciones." };
+      if (e) return { error: "Se adaptó la planificación, pero no pudimos agendar las activaciones." };
       added++;
     }
   }
   revalidatePath("/panel", "layout");
   revalidatePath("/app", "layout");
-  const n = changed ?? 0;
-  const parts = [`${n} ${n === 1 ? "sesión quedó" : "sesiones quedaron"} con el % y las series del plan`];
+  const parts = [r.summary || "la planificación quedó como la armaste (no hay torneos cerca)"];
   if (added) parts.push(`${added} ${added === 1 ? "activación agendada" : "activaciones agendadas"}`);
-  return { ok: `Plan aprobado: ${parts.join(" y ")}.` };
+  return { ok: `Listo: ${parts.join(" y ")}.` };
 }

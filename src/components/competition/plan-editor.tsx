@@ -7,7 +7,7 @@ import { Badge, Card, CardHeader } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FormError, FormNotice, Select } from "@/components/ui/form";
 import { StarInput, Stars } from "@/components/stars";
-import { PHASES, VOLUME, importanceOf, type Phase, type PlanDay, type PlanWeek } from "@/lib/peaking";
+import { PHASES, importanceOf, type Phase, type PlanDay, type PlanWeek } from "@/lib/peaking";
 import { FitPlan } from "@/components/competition/fit-plan";
 import { shortDate } from "@/lib/dates";
 import { cn } from "@/lib/utils";
@@ -73,7 +73,7 @@ export function PlanEditor({
     setResult(null);
     start(async () => {
       const r = await applyPlan(athleteId, {
-        weeks: weeks.map((w) => ({ start: w.start, pct: pctOf(w), volume: VOLUME[w.phase] })),
+        manual: pcts,
         activation: withActivation && tpl ? { templateId: tpl, dates: activationDays.map((d) => d.date) } : null,
       });
       setResult(r);
@@ -178,7 +178,7 @@ export function PlanEditor({
       </Card>
 
       <Card>
-        <CardHeader title="Semana por semana" subtitle="Podés cambiar el % de cualquier semana antes de aprobar." />
+        <CardHeader title="Semana por semana" subtitle="Podés cambiar el % de cualquier semana y tocar «Adaptar la planificación»." />
         <ol className="divide-y divide-border">
           {weeks.map((w, i) => {
             const list = byWeek.get(w.start) ?? [];
@@ -260,10 +260,10 @@ export function PlanEditor({
       ) : null}
 
       <Card className="border-ink/20 p-5">
-        <p className="kicker text-accent">Tu aprobación</p>
-        <p className="mt-1 font-semibold">Nada cambia hasta que lo apruebes.</p>
+        <p className="kicker text-accent">Se adapta sola</p>
+        <p className="mt-1 font-semibold">Cuando cargás o cambiás un torneo, la planificación se adapta sola.</p>
         <p className="mt-1 text-sm text-muted-fg">
-          Al aprobar, cada sesión pendiente toma el % de su semana. En la semana de descarga las series bajan a 2 o 3 y en la semana de torneo a la mitad. Los ejercicios no se tocan y podés volver a la original cuando quieras.
+          Solo baja la carga, y cuánto depende de las estrellas: cerca del torneo el % queda como mucho en el de cada semana (si tu planificación ya iba más abajo, no se toca), en la descarga las series bajan a 2 o 3 y en la semana de torneo a la mitad. Lejos de los torneos queda como la armaste. Si cambiaste un % a mano o el torneo lo cargó el alumno, tocá «Adaptar la planificación». Siempre podés volver a la original.
         </p>
         {activationDays.length ? (
           <div className="mt-3 space-y-2 rounded-md bg-muted p-3">
@@ -289,7 +289,7 @@ export function PlanEditor({
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           <Button onClick={approve} disabled={pending || (withActivation && !tpl)} className="notch">
-            <Check size={16} /> {pending ? "Aplicando…" : "Aprobar y aplicar"}
+            <Check size={16} /> {pending ? "Adaptando…" : "Adaptar la planificación"}
           </Button>
           <Link href={`/panel/claude?alumno=${athleteId}`} className={buttonVariants({ variant: "outline" })}>
             <Sparkles size={15} /> Armar las sesiones con Claude

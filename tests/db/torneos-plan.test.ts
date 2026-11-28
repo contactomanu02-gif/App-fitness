@@ -73,6 +73,20 @@ describe("torneos sin perder la planificación", () => {
     expect((await rows()).filter((x) => x.date < addDays(mon, 7)).every((x) => x.sets.join() === "4,3" && x.pct === 75)).toBe(true);
   });
 
+  it("cap solo baja y restore vuelve a lo de la planificación", async () => {
+    const w3 = addDays(mon, 14);
+    const pcts = async () => (await rows()).filter((x) => x.date >= w3 && x.date < addDays(w3, 7)).map((x) => x.pct);
+    await a.client.rpc("apply_week_plan", { p_athlete: ath, p_weeks: [{ start: w3, pct: 90, volume: "normal", mode: "cap" }] });
+    expect(await pcts()).toEqual([80, 80, 80]); // no sube
+    await a.client.rpc("apply_week_plan", { p_athlete: ath, p_weeks: [{ start: w3, pct: 65, volume: "descarga", mode: "cap" }] });
+    expect(await pcts()).toEqual([65, 65, 65]);
+    await a.client.rpc("apply_week_plan", { p_athlete: ath, p_weeks: [{ start: w3, pct: 80, volume: "normal", mode: "restore" }] });
+    const r = (await rows()).filter((x) => x.date >= w3 && x.date < addDays(w3, 7));
+    expect(r.every((x) => x.pct === 80 && x.sets.join() === "4,3")).toBe(true);
+    const { error } = await a.client.rpc("apply_week_plan", { p_athlete: ath, p_weeks: [{ start: w3, pct: 80, volume: "normal", mode: "otro" }] });
+    expect(error).not.toBeNull();
+  });
+
   it("corre la planificación una semana", async () => {
     const before = await rows();
     const { data: n } = await a.client.rpc("shift_plan", { p_athlete: ath, p_from: addDays(mon, 14), p_days: 7 });
