@@ -12,12 +12,17 @@ import { labelOf } from "@/lib/athletes";
 import { WEEKDAYS } from "@/lib/programs";
 import { WorkoutEditor, type EditorExercise, type EditorWorkout } from "./editor";
 import { SessionActions } from "./session-actions";
+import { loadWorkoutPreview } from "@/lib/session-data";
+import { StudentPreview } from "@/components/session/student-preview";
+import { ViewToggle } from "@/components/session/view-toggle";
 
 export const metadata = { title: "Sesión" };
 
-export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ importada?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ importada?: string; vista?: string }> }) {
   const { id } = await params;
-  const imported = (await searchParams).importada === "1";
+  const sp = await searchParams;
+  const imported = sp.importada === "1";
+  const student = sp.vista === "alumno";
   const { supabase, org } = await requireStaff();
   const { data: w } = await supabase
     .from("workouts")
@@ -29,7 +34,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!w) notFound();
 
   const used = w.workout_items.map((i) => i.exercise_id);
-  const [{ data: library }, { data: usedRows }] = await Promise.all([
+  // «Vista alumno»: no hace falta la biblioteca del editor (menos trabajo para el servidor).
+  const preview = student ? await loadWorkoutPreview(supabase, w.id, org.id, w.athlete_id) : null;
+  const [{ data: library }, { data: usedRows }] = student ? [{ data: [] as EditorExercise[] }, { data: [] as EditorExercise[] }] : await Promise.all([
     supabase
       .from("exercises")
       .select("id, name, category, equipment, video_url, org_id")
@@ -87,6 +94,19 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           </>
         ) : null}
       </div>
+      <div className="mt-4">
+        <ViewToggle editHref={`/panel/rutinas/sesion/${w.id}`} studentHref={`/panel/rutinas/sesion/${w.id}?vista=alumno`} student={student} />
+      </div>
+      {preview ? (
+        <div className="mt-5">
+          <StudentPreview
+            data={preview}
+            kicker={sched ? longDate(sched.date) : w.program_id ? `${w.program_blocks?.name ?? ""} · Semana ${w.week_index} · ${day?.label ?? ""}` : null}
+            athleteName={w.athletes?.first_name ?? null}
+          />
+        </div>
+      ) : (
+        <>
       {w.athlete_id ? <p className="mt-2 text-sm text-muted-fg">Es la copia de este alumno: los cambios no tocan la plantilla ni a otros alumnos.</p> : null}
       {sched && (sched.status !== "planned" || sched.set_logs.length) ? (
         <Card className="mt-4 p-4" data-testid="registro-alumno">
@@ -126,6 +146,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         schedule={sched ? { id: sched.id, date: sched.date } : null}
         athleteCopy={Boolean(w.athlete_id)}
       />
+        </>
+      )}
     </div>
   );
 }
