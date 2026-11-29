@@ -16,7 +16,7 @@ const ZONE_TONE: Record<string, { solid: string; soft: string; text: string }> =
 const RANGE: Record<string, string> = { suave: "hasta 64 %", moderado: "65 a 77 %", pesado: "78 a 87 %", "muy-pesado": "88 % o más" };
 
 /** Tarjeta arriba de la sesión: qué significa el % de hoy y cómo elegir el peso. */
-export function IntensityCard({ pct, maxes, hasOwn = false }: { pct: number; maxes: MyMaxes; hasOwn?: boolean }) {
+export function IntensityCard({ pct, maxes, hasOwn = false, preview = false }: { pct: number; maxes: MyMaxes; hasOwn?: boolean; preview?: boolean }) {
   const z = zoneOf(pct);
   const t = ZONE_TONE[z.key];
   const hasMaxes = Object.keys(maxes).length > 0 || hasOwn;
@@ -40,8 +40,8 @@ export function IntensityCard({ pct, maxes, hasOwn = false }: { pct: number; max
             El peso justo es el que te deja <b>pocas repeticiones de sobra</b> al terminar cada serie. En cada ejercicio te decimos cuántas{hasMaxes ? " y con cuántos kilos arrancar" : ""}.
           </span>
         </p>
-        {!hasMaxes ? (
-          <Link href="/app/progreso#pesos" className="block rounded-xl border border-dashed border-accent/50 px-3 py-2 text-accent">
+        {!hasMaxes && !preview ? (
+          <Link href="/app/progreso#pesos" className={cn("block rounded-xl border border-dashed border-accent/50 px-3 py-2 text-accent", preview && "pointer-events-none")} tabIndex={preview ? -1 : undefined}>
             Cargá tus pesos del mes (o anotá tus kilos al terminar la sesión) y te calculamos los kilos de cada ejercicio →
           </Link>
         ) : null}
@@ -83,7 +83,7 @@ export function IntensityCard({ pct, maxes, hasOwn = false }: { pct: number; max
             <Lightbulb size={16} className="mt-0.5 shrink-0 text-accent" />
             <span>
               {pct >= 78 ? "Antes de la primera serie hacé 1 o 2 series de aproximación con menos peso y pocas repeticiones. " : ""}
-              Los kilos sugeridos salen de los pesos que cargás cada mes en <Link href="/app/progreso#pesos" className="text-accent underline">Progreso</Link> y de los kilos que anotás al terminar cada sesión: se actualizan solos
+              Los kilos sugeridos salen de los pesos que cargás cada mes en <Link href="/app/progreso#pesos" className={cn("text-accent underline", preview && "pointer-events-none")} tabIndex={preview ? -1 : undefined}>Progreso</Link> y de los kilos que anotás al terminar una sesión (te los pedimos una vez por mes): se actualizan solos
               {squat ? ` (por ejemplo, tu máximo estimado en sentadilla es ${fmtKg(squat)} kg: al ${pct} % son unos ${fmtKg(Math.round((squat * pct) / 250) * 2.5)} kg)` : ""}. Son un punto de partida: lo que manda es cómo te sale cada serie.
             </span>
           </p>
@@ -94,7 +94,7 @@ export function IntensityCard({ pct, maxes, hasOwn = false }: { pct: number; max
 }
 
 /** Línea debajo de un ejercicio con peso: kilos sugeridos y repeticiones que tienen que sobrar. */
-export function LoadHint({ tip, fixedLoad }: { tip: LoadTip; fixedLoad: boolean }) {
+export function LoadHint({ tip, fixedLoad, preview = false }: { tip: LoadTip; fixedLoad: boolean; preview?: boolean }) {
   return (
     <div className="mt-2 flex items-start gap-2 rounded-lg bg-muted px-2.5 py-2 text-[13px]" data-testid="peso-sugerido">
       <Gauge size={16} className="mt-0.5 shrink-0 text-accent" />
@@ -114,7 +114,7 @@ export function LoadHint({ tip, fixedLoad }: { tip: LoadTip; fixedLoad: boolean 
         {tip.needsLift && !fixedLoad ? (
           <>
             {" · "}
-            <Link href="/app/progreso#pesos" className="text-accent underline">Cargá tu {liftLabel(tip.needsLift).toLowerCase()} del mes</Link> para ver los kilos
+            <Link href="/app/progreso#pesos" className={cn("text-accent underline", preview && "pointer-events-none")} tabIndex={preview ? -1 : undefined}>Cargá tu {liftLabel(tip.needsLift).toLowerCase()} del mes</Link> para ver los kilos
           </>
         ) : null}
       </p>

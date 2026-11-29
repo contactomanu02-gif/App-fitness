@@ -5,6 +5,7 @@ import { requireStaff } from "@/lib/session";
 import { addDays, mondayOf, todayISO } from "@/lib/dates";
 import { fullName } from "@/lib/utils";
 import { buildPlan } from "@/lib/peaking";
+import { weekdayNumbers } from "@/lib/adapt-plan";
 import { PlanEditor } from "@/components/competition/plan-editor";
 import { TournamentMode } from "@/components/competition/tournament-mode";
 import { defaultTips } from "@/lib/tournament";
@@ -13,14 +14,15 @@ export const metadata = { title: "Plan hacia competencias" };
 
 const WEEKS = 12;
 
+
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { supabase, org } = await requireStaff();
   const today = todayISO();
   const first = mondayOf(today);
   const last = addDays(first, WEEKS * 7 - 1);
-  const [{ data: athlete }, { data: comps }, { data: sched }, { data: templates }, { data: kits }] = await Promise.all([
-    supabase.from("athletes").select("id, first_name, last_name, sports!athletes_sport_id_fkey(slug)").eq("id", id).eq("org_id", org.id).maybeSingle(),
+  const [{ data: athlete }, { data: comps }, { data: sched }, { data: templates }, { data: changes }, { data: kits }] = await Promise.all([
+    supabase.from("athletes").select("id, first_name, last_name, training_days, sports!athletes_sport_id_fkey(slug)").eq("id", id).eq("org_id", org.id).maybeSingle(),
     supabase
       .from("calendar_events")
       .select("id, title, start_date, end_date, location, importance")
@@ -37,6 +39,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       .lte("date", last)
       .order("date"),
     supabase.from("workouts").select("id, name").eq("org_id", org.id).is("program_id", null).is("athlete_id", null).order("name"),
+    supabase.rpc("plan_changes", { p_athlete: id }),
     supabase
       .from("competition_kits")
       .select("event_id, pre_days, pre_workout_id, day_workout_id, post_workout_id, tips, approved_at, workout_ids")
@@ -60,7 +63,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       </div>
       <h1 className="mt-1 text-4xl">Plan hacia competencias</h1>
       <p className="mt-1 mb-5 text-sm text-muted-fg">
-        Las próximas {WEEKS} semanas de {athlete.first_name}, armadas según la importancia de cada torneo. Revisalo, cambiá lo que quieras y aprobalo: recién ahí se aplica a sus sesiones.
+        Las próximas {WEEKS} semanas de {athlete.first_name}, armadas según la importancia de cada torneo. Cuando cargás un torneo, su planificación se adapta sola y baja la carga según la importancia. Acá ves cómo quedó y podés ajustarla o volver a la original.
       </p>
       <PlanEditor
         athleteId={id}
@@ -69,6 +72,9 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         weeks={plan.weeks}
         days={plan.days}
         sessions={sessions}
+        allComps={list}
+        trainingDays={weekdayNumbers(athlete.training_days)}
+        changes={changes ?? 0}
       />
       <div className="mt-4">
         <TournamentMode

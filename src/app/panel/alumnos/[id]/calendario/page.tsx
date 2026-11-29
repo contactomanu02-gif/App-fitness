@@ -1,6 +1,7 @@
+import { kitWorkoutIds } from "@/lib/adapt-plan";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft } from "lucide-react";
+import { AlertTriangle, ChevronLeft, TrendingDown } from "lucide-react";
 import { requireStaff } from "@/lib/session";
 import { FormNotice } from "@/components/ui/form";
 import { MonthCalendar } from "@/components/calendar/month-calendar";
@@ -8,12 +9,13 @@ import { isValidMonth, monthGrid, monthOf, todayISO } from "@/lib/dates";
 import { fullName } from "@/lib/utils";
 import { loadCalendar } from "@/lib/calendar-data";
 import { routineOptions } from "@/lib/assign-data";
+import { clashes } from "@/lib/tournament-fit";
 import type { AssignChoice } from "@/components/calendar/assign-day-sheet";
 import { assignOnDate, deleteEvent, moveScheduled, saveEvent, type AgendaState } from "../../../agenda-actions";
 
 export const metadata = { title: "Calendario del alumno" };
 
-export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ mes?: string; asignado?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ mes?: string; asignado?: string; nota?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
   const { supabase, org } = await requireStaff();
@@ -21,12 +23,16 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const month = isValidMonth(sp.mes) ? sp.mes : monthOf(today);
 
   const grid = monthGrid(month);
-  const [{ data: athlete }, { sessions, events }, routines] = await Promise.all([
+  const [{ data: athlete }, { sessions, events }, routines, { data: changes }, kitIds] = await Promise.all([
     supabase.from("athletes").select("id, first_name, last_name").eq("id", id).eq("org_id", org.id).maybeSingle(),
     loadCalendar(supabase, id, grid[0][0], grid.at(-1)![6], null),
     routineOptions(supabase, org.id),
+    supabase.rpc("plan_changes", { p_athlete: id }),
+    kitWorkoutIds(supabase, id),
   ]);
   if (!athlete) notFound();
+  const comps = events.filter((e) => e.kind === "torneo");
+  const clash = clashes(today, sessions.map((s) => ({ ...s, fixed: kitIds.has(s.workoutId) })), comps);
 
   async function onMove(sid: string, date: string) {
     "use server";
@@ -55,8 +61,34 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <p className="mb-4 text-sm text-muted-fg">Sesiones, torneos, viajes y descansos de {athlete.first_name}.</p>
       {sp.asignado ? (
         <div className="mb-4">
-          <FormNotice message="Listo, quedó asignado y agendado." />
+          <FormNotice message={`Listo, quedó asignado y agendado.${sp.nota ? ` ${sp.nota.slice(0, 400)}` : ""}`} />
         </div>
+      ) : null}
+      {clash.length ? (
+        <Link
+          href={`/panel/alumnos/${id}/competencias#acomodar`}
+          className="mb-4 flex items-start gap-2 rounded-md border border-warn/40 bg-warn/10 px-4 py-3 text-sm hover:bg-warn/15"
+          data-testid="aviso-torneo-pisa"
+        >
+          <AlertTriangle size={17} className="mt-0.5 shrink-0 text-warn" aria-hidden />
+          <span>
+            <b>
+              {clash.length === 1 ? "1 sesión cae" : `${clash.length} sesiones caen`} en días de torneo o el día antes de uno importante.
+            </b>{" "}
+            Acomodala sin perder la planificación →
+          </span>
+        </Link>
+      ) : changes ? (
+        <Link
+          href={`/panel/alumnos/${id}/competencias`}
+          className="mb-4 flex items-start gap-2 rounded-md border border-border bg-card px-4 py-3 text-sm hover:bg-muted"
+          data-testid="plan-adaptado"
+        >
+          <TrendingDown size={17} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+          <span>
+            <b>Planificación adaptada a sus torneos:</b> {changes === 1 ? "1 sesión tiene" : `${changes} sesiones tienen`} menos carga o cambió de día. Ver cómo quedó o volver a la original →
+          </span>
+        </Link>
       ) : null}
       <MonthCalendar
         month={month}

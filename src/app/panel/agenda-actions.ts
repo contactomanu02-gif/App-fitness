@@ -2,8 +2,9 @@
 import { revalidatePath } from "next/cache";
 import { requireStaff } from "@/lib/session";
 import { isValidISO, isoDow } from "@/lib/dates";
+import { adaptPlan } from "@/lib/adapt-plan";
 import { eventSchema } from "@/lib/calendar";
-import { resolveAthleteIds } from "@/lib/assign-data";
+import { programFitNote, resolveAthleteIds } from "@/lib/assign-data";
 
 export type AgendaState = { error?: string; ok?: string } | undefined;
 
@@ -46,11 +47,14 @@ export async function assignOnDate(date: string, input: AssignOnDate): Promise<A
   const { error } =
     input.kind === "workout"
       ? await supabase.rpc("assign_workout", { p_workout: input.id, p_athletes: athletes, p_start: date, p_weekdays: [isoDow(date)], p_weeks: 1 })
-      : await supabase.rpc("assign_program", { p_program: input.id, p_athletes: athletes, p_start: date });
+      : await supabase.rpc("assign_program", { p_program: input.id, p_athletes: athletes, p_start: date, p_adapt: true });
   if (error) return { error: input.kind === "workout" ? "No pudimos asignar la sesión. Probá de nuevo." : "No pudimos asignar la planificación. Probá de nuevo." };
   refresh();
   const who = athletes.length === 1 ? "1 alumno" : `${athletes.length} alumnos`;
-  return { ok: input.kind === "workout" ? `Listo: sesión asignada a ${who}.` : `Listo: planificación asignada a ${who}, arranca ese día.` };
+  if (input.kind === "workout") return { ok: `Listo: sesión asignada a ${who}.` };
+  const note = await programFitNote(supabase, input.id, athletes);
+  const ok = `Listo: planificación asignada a ${who}, arranca ese día y cae en sus días de entrenamiento.`;
+  return { ok: note ? `${ok} ${note}` : ok };
 }
 
 export async function saveEvent(athleteId: string, eventId: string | null, _: AgendaState, form: FormData): Promise<AgendaState> {
@@ -62,12 +66,21 @@ export async function saveEvent(athleteId: string, eventId: string | null, _: Ag
     : await supabase.from("calendar_events").insert({ ...parsed.data, athlete_id: athleteId, org_id: org.id });
   if (error) return { error: "No pudimos guardar el evento." };
   refresh();
+  // Un torneo nuevo o cambiado: la planificación se adapta sola (baja la carga según la importancia).
+  if (parsed.data.kind === "torneo") {
+    const r = await adaptPlan(supabase, athleteId);
+    if (r.error) return { ok: `Torneo guardado, pero ${r.error.charAt(0).toLowerCase()}${r.error.slice(1)}` };
+    return { ok: `Torneo guardado: ${r.summary}. Lo podés revisar o volver a la original en «Plan hacia competencias».` };
+  }
   return { ok: "Evento guardado." };
 }
 
 export async function deleteEvent(id: string) {
   const { supabase } = await requireStaff();
+  const { data: ev } = await supabase.from("calendar_events").select("athlete_id, kind").eq("id", id).maybeSingle();
   await supabase.from("calendar_events").delete().eq("id", id);
+  // Sin ese torneo, las semanas que ya no tienen uno cerca vuelven a la planificación original.
+  if (ev?.kind === "torneo") await adaptPlan(supabase, ev.athlete_id);
   refresh();
 }
 

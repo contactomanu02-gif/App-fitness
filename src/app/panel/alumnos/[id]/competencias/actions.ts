@@ -1,34 +1,93 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { requireStaff } from "@/lib/session";
-import { isValidISO, isoDow, todayISO } from "@/lib/dates";
-import { DAY_TEMPLATE } from "@/lib/tournament";
+import { addDays, isValidISO, isoDow, mondayOf, todayISO } from "@/lib/dates";
+import { DAY_TEMPLATE, kitSlots } from "@/lib/tournament";
+import { movesForKit } from "@/lib/tournament-fit";
+import { adaptPlan, kitWorkoutIds, weekdayNumbers } from "@/lib/adapt-plan";
+const refresh = () => {
+  revalidatePath("/panel", "layout");
+  revalidatePath("/app", "layout");
+};
+
+async function ownAthlete(athleteId: string) {
+  const ctx = await requireStaff();
+  const { data: a } = await ctx.supabase.from("athletes").select("id").eq("id", athleteId).eq("org_id", ctx.org.id).maybeSingle();
+  return a ? ctx : null;
+}
+
+/** Mueve las sesiones que pisan torneos a los días que aprobó el entrenador. */
+export async function moveForTournaments(athleteId: string, moves: { id: string; date: string }[]): Promise<{ error?: string; ok?: string }> {
+  const ctx = await ownAthlete(athleteId);
+  if (!ctx) return { error: "No encontramos al alumno." };
+  const list = (moves ?? []).filter((m) => typeof m?.id === "string" && isValidISO(m.date) && m.date >= todayISO());
+  if (!list.length || list.length !== moves.length || list.length > 60) return { error: "Elegí a qué día va cada sesión." };
+  const { data: n, error } = await ctx.supabase.rpc("move_sessions", { p_athlete: athleteId, p_moves: list });
+  if (error) return { error: "No pudimos mover las sesiones. Probá de nuevo." };
+  refresh();
+  return { ok: `Listo: ${n === 1 ? "1 sesión movida" : `${n} sesiones movidas`}. La planificación sigue completa.` };
+}
+
+/** Corre todo lo pendiente desde una fecha, 1 a 4 semanas para adelante. */
+export async function shiftPlan(athleteId: string, from: string, weeks: number): Promise<{ error?: string; ok?: string }> {
+  const ctx = await ownAthlete(athleteId);
+  if (!ctx) return { error: "No encontramos al alumno." };
+  if (!isValidISO(from) || !Number.isInteger(weeks) || weeks < 1 || weeks > 4) return { error: "Elegí desde cuándo y cuántas semanas." };
+  const { data: n, error } = await ctx.supabase.rpc("shift_plan", { p_athlete: athleteId, p_from: from, p_days: weeks * 7 });
+  if (error) return { error: "No pudimos correr la planificación. Probá de nuevo." };
+  refresh();
+  if (!n) return { ok: "No había sesiones pendientes desde esa fecha." };
+  return { ok: `Listo: ${n === 1 ? "1 sesión se corrió" : `${n} sesiones se corrieron`} ${weeks === 1 ? "una semana" : `${weeks} semanas`}. No se perdió ninguna.` };
+}
+
+/** Vuelve a la planificación original: días, % y series de lo que sigue pendiente. */
+export async function restorePlan(athleteId: string): Promise<{ error?: string; ok?: string }> {
+  const ctx = await ownAthlete(athleteId);
+  if (!ctx) return { error: "No encontramos al alumno." };
+  const { data: n, error } = await ctx.supabase.rpc("restore_plan", { p_athlete: athleteId });
+  if (error) return { error: "No pudimos volver a la planificación original." };
+  refresh();
+  return { ok: n ? "Listo: la planificación volvió a como estaba antes de los torneos." : "No había cambios para deshacer." };
+}
 
 /** Cambia la importancia (1 a 5) de un torneo desde el plan. */
 export async function setImportance(eventId: string, importance: number) {
   const { supabase, org } = await requireStaff();
   if (!Number.isInteger(importance) || importance < 1 || importance > 5) return { error: "Importancia inválida." };
-  const { error } = await supabase.from("calendar_events").update({ importance }).eq("id", eventId).eq("org_id", org.id).eq("kind", "torneo");
-  if (error) return { error: "No pudimos guardar la importancia." };
-  revalidatePath("/panel", "layout");
-  return {};
+  const { data: ev, error } = await supabase
+    .from("calendar_events")
+    .update({ importance })
+    .eq("id", eventId)
+    .eq("org_id", org.id)
+    .eq("kind", "torneo")
+    .select("athlete_id")
+    .maybeSingle();
+  if (error || !ev) return { error: "No pudimos guardar la importancia." };
+  // Cambió la importancia: la planificación se vuelve a adaptar.
+  const r = await adaptPlan(supabase, ev.athlete_id);
+  refresh();
+  return r.error ? { error: r.error } : {};
 }
 
 export type ApplyInput = {
-  weeks: { start: string; pct: number }[];
+  /** % que el entrenador cambió a mano, por semana (lunes). */
+  manual: Record<string, number>;
   activation: { templateId: string; dates: string[] } | null;
 };
 
 /** El entrenador aprueba el plan: % por semana en las sesiones pendientes y activaciones el día antes. */
 export async function applyPlan(athleteId: string, input: ApplyInput): Promise<{ error?: string; ok?: string }> {
   const { supabase, org } = await requireStaff();
-  const weeks = input.weeks.filter((w) => isValidISO(w.start) && Number.isInteger(w.pct) && w.pct >= 1 && w.pct <= 150);
-  if (weeks.length !== input.weeks.length || weeks.length > 30) return { error: "Revisá los % de cada semana (entre 1 y 150)." };
+  const manual = Object.fromEntries(
+    Object.entries(input.manual ?? {}).filter(([d, p]) => isValidISO(d) && Number.isInteger(p) && p >= 1 && p <= 150),
+  );
+  if (Object.keys(manual).length !== Object.keys(input.manual ?? {}).length || Object.keys(manual).length > 30)
+    return { error: "Revisá los % de cada semana (entre 1 y 150)." };
   const { data: a } = await supabase.from("athletes").select("id").eq("id", athleteId).eq("org_id", org.id).maybeSingle();
   if (!a) return { error: "No encontramos al alumno." };
 
-  const { data: changed, error } = await supabase.rpc("apply_week_intensities", { p_athlete: athleteId, p_weeks: weeks });
-  if (error) return { error: "No pudimos aplicar el plan." };
+  const r = await adaptPlan(supabase, athleteId, manual);
+  if (r.error) return { error: r.error };
 
   let added = 0;
   if (input.activation?.templateId) {
@@ -50,16 +109,15 @@ export async function applyPlan(athleteId: string, input: ApplyInput): Promise<{
         p_weekdays: [isoDow(d)],
         p_weeks: 1,
       });
-      if (e) return { error: "Se aplicaron los %, pero no pudimos agendar las activaciones." };
+      if (e) return { error: "Se adaptó la planificación, pero no pudimos agendar las activaciones." };
       added++;
     }
   }
   revalidatePath("/panel", "layout");
   revalidatePath("/app", "layout");
-  const n = changed ?? 0;
-  const parts = [`${n} ${n === 1 ? "sesión quedó" : "sesiones quedaron"} con el % del plan`];
+  const parts = [r.summary || "la planificación quedó como la armaste (no hay torneos cerca)"];
   if (added) parts.push(`${added} ${added === 1 ? "activación agendada" : "activaciones agendadas"}`);
-  return { ok: `Plan aprobado: ${parts.join(" y ")}.` };
+  return { ok: `Listo: ${parts.join(" y ")}.` };
 }
 
 export type KitInput = {
@@ -78,7 +136,7 @@ export async function approveKit(athleteId: string, input: KitInput): Promise<{ 
   const { supabase, org } = await requireStaff();
   const { data: ev } = await supabase
     .from("calendar_events")
-    .select("id")
+    .select("id, start_date, end_date")
     .eq("id", input.eventId)
     .eq("athlete_id", athleteId)
     .eq("org_id", org.id)
@@ -91,6 +149,37 @@ export async function approveKit(athleteId: string, input: KitInput): Promise<{ 
   const tips = input.tips.map((t) => String(t).trim().slice(0, 200)).filter(Boolean).slice(0, 8);
   if (!pre && !day && !post && !tips.length) return { error: "Elegí al menos una sesión o dejá algún consejo." };
   const preDays = pre ? (input.preDays === 3 ? 3 : 2) : null;
+
+  // Las sesiones de la planificación que caen en esos días pasan a un día libre de la semana (no se pierden).
+  const today = todayISO();
+  const slots = kitSlots(ev, { preDays, pre: !!pre, day: !!day, post: !!post }).filter((x) => x.date >= today);
+  let moved = 0;
+  let replaced = 0;
+  if (slots.length) {
+    const from = slots[0].date;
+    const to = slots.at(-1)!.date;
+    const [{ data: athlete }, { data: sched }, { data: comps }, kitIds] = await Promise.all([
+      supabase.from("athletes").select("training_days").eq("id", athleteId).maybeSingle(),
+      supabase.from("scheduled_workouts").select("id, workout_id, date, status").eq("athlete_id", athleteId).gte("date", addDays(mondayOf(from), 0)).lte("date", addDays(mondayOf(to), 6)),
+      supabase.from("calendar_events").select("id, title, start_date, end_date, importance").eq("athlete_id", athleteId).eq("kind", "torneo").gte("end_date", addDays(from, -7)).lte("start_date", addDays(to, 7)),
+      kitWorkoutIds(supabase, athleteId),
+    ]);
+    // Las del mismo modo torneo se rehacen: no cuentan.
+    const { data: own } = await supabase.from("competition_kits").select("workout_ids").eq("event_id", input.eventId).maybeSingle();
+    const mine = new Set(own?.workout_ids ?? []);
+    const sessions = (sched ?? [])
+      .filter((s) => !mine.has(s.workout_id))
+      .map((s) => ({ id: s.id, date: s.date, status: s.status, name: "", fixed: kitIds.has(s.workout_id) }));
+    const moves = movesForKit(today, sessions, slots.map((x) => x.date), comps ?? [], weekdayNumbers(athlete?.training_days));
+    const ok = moves.filter((m) => m.to);
+    replaced = moves.length - ok.length;
+    if (ok.length) {
+      const { data: n, error } = await supabase.rpc("move_sessions", { p_athlete: athleteId, p_moves: ok.map((m) => ({ id: m.id, date: m.to })) });
+      if (error) return { error: "No pudimos acomodar las sesiones de esos días. Probá de nuevo." };
+      moved = n ?? 0;
+    }
+  }
+
   const { data: n, error } = await supabase.rpc("approve_competition_kit", {
     p_event: input.eventId,
     p_pre_days: preDays as number,
@@ -103,10 +192,14 @@ export async function approveKit(athleteId: string, input: KitInput): Promise<{ 
   revalidatePath("/panel", "layout");
   revalidatePath("/app", "layout");
   const count = n ?? 0;
+  const extra = [
+    moved ? ` ${moved === 1 ? "1 sesión de su planificación pasó" : `${moved} sesiones de su planificación pasaron`} a otro día de esa semana.` : "",
+    replaced ? ` ${replaced === 1 ? "1 sesión no tenía" : `${replaced} sesiones no tenían`} lugar esa semana y se cambió por la del modo torneo.` : "",
+  ].join("");
   return {
     ok: count
-      ? `Modo torneo aprobado: ${count} ${count === 1 ? "sesión agendada" : "sesiones agendadas"}${tips.length ? " y los consejos del día" : ""}. Ya lo ve en su app.`
-      : "Modo torneo aprobado. Ya ve los consejos en su app.",
+      ? `Modo torneo aprobado: ${count} ${count === 1 ? "sesión agendada" : "sesiones agendadas"}${tips.length ? " y los consejos del día" : ""}. Ya lo ve en su app.${extra}`
+      : `Modo torneo aprobado. Ya ve los consejos en su app.${extra}`,
   };
 }
 

@@ -41,7 +41,7 @@ test("modo torneo: el entrenador aprueba y el alumno ve su semana de torneo", as
   await tpl("Antes del torneo · Activación 48 h antes", ["Dead bug", "CMJ (salto con contramovimiento)"]);
   await tpl("Después del torneo · Recuperación 30 min", ["Dead bug", "Gato-vaca"]);
   const otra = await tpl("Tren inferior", ["Sentadilla sin peso"]);
-  // Tenía una sesión pendiente hoy (día de la previa): se cambia por la previa
+  // Tenía una sesión de su planificación hoy (día de la previa): pasa a otro día libre o, si no hay, se cambia
   await coach.client.rpc("assign_workout", { p_workout: otra, p_athletes: [id], p_start: today, p_weekdays: [((new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7) + 1], p_weeks: 1 });
   const start = addDays(today, 2);
   await coach.client.from("calendar_events").insert({
@@ -79,14 +79,18 @@ test("modo torneo: el entrenador aprueba y el alumno ve su semana de torneo", as
   }
   await card.getByRole("button", { name: "Aprobar modo torneo" }).click();
   await expect(card.getByText(/Modo torneo aprobado: 3 sesiones agendadas y los consejos del día/)).toBeVisible();
+  await expect(card.getByText(/sesión de su planificación pasó a otro día|no tenía lugar esa semana/)).toBeVisible();
   await expect(card.getByText("Aprobado", { exact: true })).toBeVisible();
 
   const { data: rows } = await admin.from("scheduled_workouts").select("date, workouts(name, est_duration_min)").eq("athlete_id", id).order("date");
-  expect(rows!.map((r) => [r.date, (r.workouts as unknown as { name: string }).name])).toEqual([
+  const named = rows!.map((r) => [r.date, (r.workouts as unknown as { name: string }).name]);
+  expect(named.filter(([, n]) => n !== "Tren inferior")).toEqual([
     [today, "Antes del torneo · Activación 48 h antes"],
     [start, "Día de torneo · Activación 15 min"],
     [addDays(start, 1), "Después del torneo · Recuperación 30 min"],
   ]);
+  // La de la planificación no queda en un día del modo torneo (se movió o, sin lugar, se cambió)
+  for (const [d] of named.filter(([, n]) => n === "Tren inferior")) expect([today, addDays(today, 1), start, addDays(start, 1)]).not.toContain(d);
   // La activación modelo respeta las reglas: zona media primero y bloques de 3 o 4
   const { data: model } = await admin
     .from("workouts")

@@ -108,3 +108,76 @@ begin
 end $$;
 revoke execute on function public.remove_competition_kit(uuid) from public, anon;
 grant execute on function public.remove_competition_kit(uuid) to authenticated;
+
+-- ---------------------------------------------------------------------
+-- Convivencia con «Torneos sin perder la planificación»: las sesiones que agendó
+-- el modo torneo ya están pensadas para el torneo, así que la adaptación automática
+-- no les cambia el % ni las series, y correr la planificación no las mueve.
+create or replace function public.is_kit_workout(p_workout uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.competition_kits k where p_workout = any(k.workout_ids))
+$$;
+revoke execute on function public.is_kit_workout(uuid) from public, anon;
+grant execute on function public.is_kit_workout(uuid) to authenticated;
+
+create or replace function public.apply_week_plan(p_athlete uuid, p_weeks jsonb)
+returns int language plpgsql security invoker set search_path = public as $$
+declare w jsonb; v_start date; v_pct smallint; v_vol text; v_mode text; v_ids uuid[]; v_n int := 0;
+begin
+  if not public.is_org_staff(public.athlete_org(p_athlete)) then raise exception 'forbidden'; end if;
+  for w in select * from jsonb_array_elements(coalesce(p_weeks, '[]'::jsonb)) loop
+    if (w->>'start') !~ '^\d{4}-\d{2}-\d{2}$' or (w->>'pct') !~ '^\d{1,3}$' then raise exception 'invalid'; end if;
+    v_start := (w->>'start')::date;
+    v_pct := (w->>'pct')::smallint;
+    v_vol := coalesce(w->>'volume', 'normal');
+    v_mode := coalesce(w->>'mode', 'set');
+    if v_pct < 1 or v_pct > 150 or v_vol not in ('normal', 'descarga', 'torneo') or v_mode not in ('set', 'cap', 'restore') then
+      raise exception 'invalid';
+    end if;
+
+    select array_agg(s.workout_id) into v_ids
+    from public.scheduled_workouts s
+    where s.athlete_id = p_athlete and s.status = 'planned'
+      and s.date >= greatest(v_start, current_date) and s.date < v_start + 7
+      and not public.is_kit_workout(s.workout_id);
+    if v_ids is null then continue; end if;
+
+    if v_mode = 'restore' then
+      update public.workouts set intensity_pct = original_pct, original_pct = null, plan_adjusted = false
+      where id = any(v_ids) and plan_adjusted;
+      update public.workout_items set sets = original_sets, original_sets = null
+      where workout_id = any(v_ids) and original_sets is not null;
+      continue;
+    end if;
+
+    -- Siempre desde lo original: adaptar dos veces no baja dos veces.
+    update public.workouts set
+      original_pct = case when plan_adjusted then original_pct else intensity_pct end,
+      plan_adjusted = true,
+      intensity_pct = case
+        when v_mode = 'cap' then least(case when plan_adjusted then original_pct else intensity_pct end, v_pct)
+        else v_pct end
+    where id = any(v_ids);
+
+    update public.workout_items set
+      original_sets = case when v_vol = 'normal' then null else coalesce(original_sets, sets) end,
+      sets = public.sets_for(coalesce(original_sets, sets), v_vol)
+    where workout_id = any(v_ids) and sets is not null;
+
+    v_n := v_n + cardinality(v_ids);
+  end loop;
+  return v_n;
+end $$;
+
+create or replace function public.shift_plan(p_athlete uuid, p_from date, p_days int)
+returns int language plpgsql security invoker set search_path = public as $$
+declare v_n int;
+begin
+  if not public.is_org_staff(public.athlete_org(p_athlete)) then raise exception 'forbidden'; end if;
+  if p_from is null or p_days is null or p_days < 1 or p_days > 28 then raise exception 'invalid'; end if;
+  update public.scheduled_workouts set original_date = coalesce(original_date, date), date = date + p_days
+  where athlete_id = p_athlete and status = 'planned' and date >= greatest(p_from, current_date)
+    and not public.is_kit_workout(workout_id);
+  get diagnostics v_n = row_count;
+  return v_n;
+end $$;

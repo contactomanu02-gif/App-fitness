@@ -722,14 +722,14 @@ isOneToOne: false
                   ]
                 },"scheduled_workouts": {
                   Row: {
-                    "athlete_id": string,"comment": string | null,"completed_at": string | null,"created_at": string,"date": string,"duration_min": number | null,"id": string,"org_id": string,"pain": boolean,"pain_area": string | null,"pain_level": number | null,"program_id": string | null,"session_rpe": number | null,"started_at": string | null,"status": string,"updated_at": string,"workout_id": string
+                    "athlete_id": string,"comment": string | null,"completed_at": string | null,"created_at": string,"date": string,"duration_min": number | null,"id": string,"org_id": string,"original_date": string | null,"pain": boolean,"pain_area": string | null,"pain_level": number | null,"program_id": string | null,"session_rpe": number | null,"started_at": string | null,"status": string,"updated_at": string,"workout_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "athlete_id": string,"comment"?: string | null,"completed_at"?: string | null,"created_at"?: string,"date": string,"duration_min"?: number | null,"id"?: string,"org_id": string,"pain"?: boolean,"pain_area"?: string | null,"pain_level"?: number | null,"program_id"?: string | null,"session_rpe"?: number | null,"started_at"?: string | null,"status"?: string,"updated_at"?: string,"workout_id": string
+                    "athlete_id": string,"comment"?: string | null,"completed_at"?: string | null,"created_at"?: string,"date": string,"duration_min"?: number | null,"id"?: string,"org_id": string,"original_date"?: string | null,"pain"?: boolean,"pain_area"?: string | null,"pain_level"?: number | null,"program_id"?: string | null,"session_rpe"?: number | null,"started_at"?: string | null,"status"?: string,"updated_at"?: string,"workout_id": string
                   }
                   Update: {
-                    "athlete_id"?: string,"comment"?: string | null,"completed_at"?: string | null,"created_at"?: string,"date"?: string,"duration_min"?: number | null,"id"?: string,"org_id"?: string,"pain"?: boolean,"pain_area"?: string | null,"pain_level"?: number | null,"program_id"?: string | null,"session_rpe"?: number | null,"started_at"?: string | null,"status"?: string,"updated_at"?: string,"workout_id"?: string
+                    "athlete_id"?: string,"comment"?: string | null,"completed_at"?: string | null,"created_at"?: string,"date"?: string,"duration_min"?: number | null,"id"?: string,"org_id"?: string,"original_date"?: string | null,"pain"?: boolean,"pain_area"?: string | null,"pain_level"?: number | null,"program_id"?: string | null,"session_rpe"?: number | null,"started_at"?: string | null,"status"?: string,"updated_at"?: string,"workout_id"?: string
                   }
                   Relationships: [
                     {
@@ -764,10 +764,10 @@ isOneToOne: true
                   }
                   ComputedFields: never
                   Insert: {
-                    "athlete_id": string,"done"?: boolean,"est_max_kg"?: number | null,"feel"?: string | null,"exercise_id": string,"id"?: string,"load_kg"?: number | null,"logged_at"?: string,"org_id": string,"reps"?: number | null,"scheduled_id": string,"set_number": number,"workout_item_id"?: string | null
+                    "athlete_id": string,"done"?: boolean,"est_max_kg"?: number | null,"exercise_id": string,"feel"?: string | null,"id"?: string,"load_kg"?: number | null,"logged_at"?: string,"org_id": string,"reps"?: number | null,"scheduled_id": string,"set_number": number,"workout_item_id"?: string | null
                   }
                   Update: {
-                    "athlete_id"?: string,"done"?: boolean,"est_max_kg"?: number | null,"feel"?: string | null,"exercise_id"?: string,"id"?: string,"load_kg"?: number | null,"logged_at"?: string,"org_id"?: string,"reps"?: number | null,"scheduled_id"?: string,"set_number"?: number,"workout_item_id"?: string | null
+                    "athlete_id"?: string,"done"?: boolean,"est_max_kg"?: number | null,"exercise_id"?: string,"feel"?: string | null,"id"?: string,"load_kg"?: number | null,"logged_at"?: string,"org_id"?: string,"reps"?: number | null,"scheduled_id"?: string,"set_number"?: number,"workout_item_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -902,14 +902,14 @@ isOneToOne: false
                   ]
                 },"workout_items": {
                   Row: {
-                    "exercise_id": string,"group_label": string | null,"id": string,"load": string | null,"notes": string | null,"org_id": string,"reps": string | null,"rest_sec": number | null,"rpe": number | null,"sets": number | null,"sort_order": number,"tempo": string | null,"workout_id": string
+                    "exercise_id": string,"group_label": string | null,"id": string,"load": string | null,"notes": string | null,"org_id": string,"original_sets": number | null,"reps": string | null,"rest_sec": number | null,"rpe": number | null,"sets": number | null,"sort_order": number,"tempo": string | null,"workout_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "exercise_id": string,"group_label"?: string | null,"id"?: string,"load"?: string | null,"notes"?: string | null,"org_id": string,"reps"?: string | null,"rest_sec"?: number | null,"rpe"?: number | null,"sets"?: number | null,"sort_order"?: number,"tempo"?: string | null,"workout_id": string
+                    "exercise_id": string,"group_label"?: string | null,"id"?: string,"load"?: string | null,"notes"?: string | null,"org_id": string,"original_sets"?: number | null,"reps"?: string | null,"rest_sec"?: number | null,"rpe"?: number | null,"sets"?: number | null,"sort_order"?: number,"tempo"?: string | null,"workout_id": string
                   }
                   Update: {
-                    "exercise_id"?: string,"group_label"?: string | null,"id"?: string,"load"?: string | null,"notes"?: string | null,"org_id"?: string,"reps"?: string | null,"rest_sec"?: number | null,"rpe"?: number | null,"sets"?: number | null,"sort_order"?: number,"tempo"?: string | null,"workout_id"?: string
+                    "exercise_id"?: string,"group_label"?: string | null,"id"?: string,"load"?: string | null,"notes"?: string | null,"org_id"?: string,"original_sets"?: number | null,"reps"?: string | null,"rest_sec"?: number | null,"rpe"?: number | null,"sets"?: number | null,"sort_order"?: number,"tempo"?: string | null,"workout_id"?: string
                   }
                   Relationships: [
                     {
@@ -934,14 +934,14 @@ isOneToOne: false
                   ]
                 },"workouts": {
                   Row: {
-                    "athlete_id": string | null,"block_id": string | null,"created_at": string,"day_index": number | null,"est_duration_min": number | null,"focus": (string)[],"goal": string | null,"id": string,"intensity_pct": number | null,"name": string,"notes": string | null,"org_id": string,"program_id": string | null,"sort_order": number,"tags": (string)[],"updated_at": string,"week_index": number | null
+                    "athlete_id": string | null,"block_id": string | null,"created_at": string,"day_index": number | null,"est_duration_min": number | null,"focus": (string)[],"goal": string | null,"id": string,"intensity_pct": number | null,"name": string,"notes": string | null,"org_id": string,"original_pct": number | null,"plan_adjusted": boolean,"program_id": string | null,"sort_order": number,"tags": (string)[],"updated_at": string,"week_index": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "athlete_id"?: string | null,"block_id"?: string | null,"created_at"?: string,"day_index"?: number | null,"est_duration_min"?: number | null,"focus"?: (string)[],"goal"?: string | null,"id"?: string,"intensity_pct"?: number | null,"name": string,"notes"?: string | null,"org_id": string,"program_id"?: string | null,"sort_order"?: number,"tags"?: (string)[],"updated_at"?: string,"week_index"?: number | null
+                    "athlete_id"?: string | null,"block_id"?: string | null,"created_at"?: string,"day_index"?: number | null,"est_duration_min"?: number | null,"focus"?: (string)[],"goal"?: string | null,"id"?: string,"intensity_pct"?: number | null,"name": string,"notes"?: string | null,"org_id": string,"original_pct"?: number | null,"plan_adjusted"?: boolean,"program_id"?: string | null,"sort_order"?: number,"tags"?: (string)[],"updated_at"?: string,"week_index"?: number | null
                   }
                   Update: {
-                    "athlete_id"?: string | null,"block_id"?: string | null,"created_at"?: string,"day_index"?: number | null,"est_duration_min"?: number | null,"focus"?: (string)[],"goal"?: string | null,"id"?: string,"intensity_pct"?: number | null,"name"?: string,"notes"?: string | null,"org_id"?: string,"program_id"?: string | null,"sort_order"?: number,"tags"?: (string)[],"updated_at"?: string,"week_index"?: number | null
+                    "athlete_id"?: string | null,"block_id"?: string | null,"created_at"?: string,"day_index"?: number | null,"est_duration_min"?: number | null,"focus"?: (string)[],"goal"?: string | null,"id"?: string,"intensity_pct"?: number | null,"name"?: string,"notes"?: string | null,"org_id"?: string,"original_pct"?: number | null,"plan_adjusted"?: boolean,"program_id"?: string | null,"sort_order"?: number,"tags"?: (string)[],"updated_at"?: string,"week_index"?: number | null
                   }
                   Relationships: [
                     {
@@ -982,17 +982,23 @@ isOneToOne: false
 "apply_week_intensities":
 { Args: { "p_athlete": string,"p_weeks": Json }; Returns: number
                            },
+"apply_week_plan":
+{ Args: { "p_athlete": string,"p_weeks": Json }; Returns: number
+                           },
 "approve_competition_kit":
 { Args: { "p_day": string,"p_event": string,"p_post": string,"p_pre": string,"p_pre_days": number,"p_tips": (string)[] }; Returns: number
                            },
 "assign_program":
-{ Args: { "p_athletes": (string)[],"p_program": string,"p_start": string }; Returns: number
+{ Args: { "p_adapt"?: boolean,"p_athletes": (string)[],"p_program": string,"p_start": string }; Returns: number
                            },
 "assign_workout":
 { Args: { "p_athletes": (string)[],"p_start": string,"p_weekdays": (number)[],"p_weeks": number,"p_workout": string }; Returns: number
                            },
 "athlete_org":
 { Args: { "p_athlete": string }; Returns: string
+                           },
+"athlete_weekdays":
+{ Args: { "p_athlete": string }; Returns: (number)[]
                            },
 "can_manage_athlete_photo":
 { Args: { "p_name": string }; Returns: boolean
@@ -1027,6 +1033,9 @@ isOneToOne: false
 "finish_session":
 { Args: { "p_comment": string,"p_duration": number,"p_pain": boolean,"p_pain_area": string,"p_pain_level": number,"p_rpe": number,"p_scheduled": string,"p_status": string }; Returns: undefined
                            },
+"fit_program_to_athlete":
+{ Args: { "p_athlete": string,"p_program": string }; Returns: number
+                           },
 "get_invitation":
 { Args: { "p_token": string }; Returns: {
               "athlete_first_name": string,"email": string,"expires_at": string,"org_name": string
@@ -1043,6 +1052,9 @@ isOneToOne: false
                            },
 "init_assessment_tests":
 { Args: { "p_org": string }; Returns: undefined
+                           },
+"is_kit_workout":
+{ Args: { "p_workout": string }; Returns: boolean
                            },
 "is_my_scheduled_workout":
 { Args: { "p_workout": string }; Returns: boolean
@@ -1071,6 +1083,12 @@ isOneToOne: false
 "log_set":
 { Args: { "p_done": boolean,"p_item": string,"p_load": number,"p_reps": number,"p_scheduled": string,"p_set": number }; Returns: undefined
                            },
+"map_weekdays":
+{ Args: { "p_avail": (number)[],"p_tpl": (number)[] }; Returns: (number)[]
+                           },
+"move_sessions":
+{ Args: { "p_athlete": string,"p_moves": Json }; Returns: number
+                           },
 "my_schedule":
 { Args: { "p_scheduled": string }; Returns: {
               "athlete_id": string,
@@ -1081,6 +1099,7 @@ isOneToOne: false
 "duration_min": number | null,
 "id": string,
 "org_id": string,
+"original_date": string | null,
 "pain": boolean,
 "pain_area": string | null,
 "pain_level": number | null,
@@ -1100,6 +1119,9 @@ isOneToOne: false
 "new_join_code":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"plan_changes":
+{ Args: { "p_athlete": string }; Returns: number
+                           },
 "program_org":
 { Args: { "p": string }; Returns: string
                            },
@@ -1115,17 +1137,20 @@ isOneToOne: false
 "report_exercise":
 { Args: { "p_item": string,"p_note": string,"p_reason": string,"p_replacement": string,"p_scheduled": string }; Returns: undefined
                            },
+"restore_plan":
+{ Args: { "p_athlete": string }; Returns: number
+                           },
 "save_assessment":
 { Args: { "p_assessment": string,"p_athlete": string,"p_date": string,"p_notes": string,"p_results": Json }; Returns: string
                            },
 "save_my_lifts":
 { Args: { "p_athlete": string,"p_items": Json,"p_month": string }; Returns: undefined
                            },
-"save_session_loads":
-{ Args: { "p_items": Json,"p_scheduled": string }; Returns: undefined
-                           },
 "save_push_subscription":
 { Args: { "p_auth": string,"p_endpoint": string,"p_p256dh": string,"p_ua": string }; Returns: undefined
+                           },
+"save_session_loads":
+{ Args: { "p_items": Json,"p_scheduled": string }; Returns: undefined
                            },
 "save_tpi_screen":
 { Args: { "p_athlete": string,"p_date": string,"p_notes": string,"p_report_name": string,"p_report_path": string,"p_report_type": string,"p_results": Json,"p_screen": string }; Returns: string
@@ -1144,6 +1169,12 @@ isOneToOne: false
                            },
 "set_week_intensity":
 { Args: { "p_block": string,"p_pct": number,"p_week": number }; Returns: number
+                           },
+"sets_for":
+{ Args: { "p_sets": number,"p_volume": string }; Returns: number
+                           },
+"shift_plan":
+{ Args: { "p_athlete": string,"p_days": number,"p_from": string }; Returns: number
                            },
 "start_session":
 { Args: { "p_scheduled": string }; Returns: undefined

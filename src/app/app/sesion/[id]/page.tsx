@@ -1,20 +1,16 @@
 import Link from "next/link";
-import { Fragment } from "react";
 import { notFound } from "next/navigation";
-import { ArrowDown, ChevronLeft, CircleCheckBig, Clock } from "lucide-react";
+import { ArrowDown, ChevronLeft, CircleCheckBig } from "lucide-react";
 import { FinishForm } from "./cerrar/finish-form";
 import { requireAthlete } from "@/lib/session";
-import { CategoryBadge } from "@/components/category-badge";
 import { Badge, Card } from "@/components/ui/card";
-import { VideoEmbed } from "@/components/exercises/video-embed";
 import { labelOf } from "@/lib/athletes";
 import { SCHEDULE_STATUS } from "@/lib/calendar";
-import { displayLabels, prescription, tracksLoad } from "@/lib/programs";
-import { combinedMaxes, isFeel, loadTip, ownMaxes, perHandName, refOf, repsNumber } from "@/lib/intensity";
-import { IntensityCard, LoadHint } from "@/components/session/intensity-guide";
-import { splitBlocks, toneOf } from "@/lib/blocks";
-import { BlockPause, BlockSection } from "@/components/session/block-parts";
-import { longDate, todayISO } from "@/lib/dates";
+import { tipMaker, withWeight } from "@/lib/session-tips";
+import { RM_REFRESH_DAYS, combinedMaxes, isFeel, ownMaxes, perHandName, refOf, repsNumber } from "@/lib/intensity";
+import { IntensityCard } from "@/components/session/intensity-guide";
+import { SessionBadges, SessionBlocks } from "@/components/session/session-view";
+import { addDays, longDate, todayISO } from "@/lib/dates";
 import { fmtKg } from "@/lib/progress";
 import { loadAthleteSession } from "@/lib/session-data";
 import { FormNotice } from "@/components/ui/form";
@@ -51,24 +47,19 @@ export default async function Page({
   // Ayuda con el %: kilos sugeridos con los pesos del mes y con lo que anotó al cerrar cada sesión.
   const own = ownMaxes(logged ?? []);
   const maxes = combinedMaxes(lifts ?? [], own);
-  const withWeight = (it: (typeof items)[number]) => {
-    const ex = it.exercises;
-    if (!ex || !tracksLoad(ex.category, it.load)) return false;
-    const bodyOnly = ex.equipment.length > 0 && ex.equipment.every((e) => e === "Solo peso corporal");
-    return !bodyOnly && !/sin peso/i.test(ex.name);
-  };
-  const tipFor = (it: (typeof items)[number]) =>
-    w.intensity_pct && withWeight(it) ? loadTip({ pct: w.intensity_pct, reps: it.reps, name: it.exercises?.name, maxes, own: it.exercises ? own[it.exercises.id] : null }) : null;
+  const tipFor = tipMaker(w.intensity_pct, maxes, own);
   const weighted = items.filter(withWeight);
-  const labels = displayLabels(items.map((i) => i.group_label));
-  const blocks = splitBlocks(
-    items.map((it) => ({ ...it, category: it.exercises?.category ?? null })),
-  );
   const today = todayISO();
   const open = s.status === "planned";
   // Ejercicios con peso donde puede anotar los kilos al cerrar (se necesitan repeticiones para calcular).
+  // Como con los básicos: pregunta una vez y vuelve a preguntar recién al mes (o si ya lo anotó en esta sesión, para corregir).
+  const askSince = addDays(today, -RM_REFRESH_DAYS);
   const loads = weighted
     .filter((it) => it.exercises && repsNumber(it.reps))
+    .filter((it) => {
+      const mine = own[it.exercises!.id];
+      return !mine || mine.date < askSince || s.set_logs.some((l) => l.workout_item_id === it.id && l.load_kg !== null);
+    })
     .map((it) => {
       const tip = tipFor(it);
       const prev = s.set_logs.find((l) => l.workout_item_id === it.id && l.load_kg !== null);
@@ -79,6 +70,8 @@ export default async function Page({
         suggested: tip?.kg ? (tip.kg.from === tip.kg.to ? fmtKg(tip.kg.to) : `${fmtKg(tip.kg.from)} a ${fmtKg(tip.kg.to)}`) : null,
         perHand: refOf(name)?.perHand ?? perHandName(name),
         kg: prev ? Number(prev.load_kg) : null,
+        reps: prev?.reps ?? repsNumber(it.reps)!,
+        pct: w.intensity_pct,
         feel: prev && isFeel(prev.feel) ? prev.feel : null,
       };
     });
@@ -100,23 +93,9 @@ export default async function Page({
           {s.date === today ? "Hoy" : longDate(s.date)}
         </p>
         <h1 className="mt-1 text-[40px]">{w.name}</h1>
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {w.intensity_pct ? (
-            <Badge tone="accent">Intensidad {w.intensity_pct}%</Badge>
-          ) : null}
-          {w.est_duration_min ? (
-            <Badge>
-              <Clock size={12} /> {w.est_duration_min} min
-            </Badge>
-          ) : null}
-          <Badge>{items.length} ejercicios</Badge>
-          {w.focus.map((f) => (
-            <CategoryBadge key={f} category={f} />
-          ))}
-          {s.status !== "planned" ? (
-            <Badge tone="accent">{labelOf(SCHEDULE_STATUS, s.status)}</Badge>
-          ) : null}
-        </div>
+        <SessionBadges pct={w.intensity_pct} minutes={w.est_duration_min} count={items.length} focus={w.focus}>
+          {s.status !== "planned" ? <Badge tone="accent">{labelOf(SCHEDULE_STATUS, s.status)}</Badge> : null}
+        </SessionBadges>
         {w.goal ? <p className="mt-3 text-sm">{w.goal}</p> : null}
       </div>
       {cerrada ? (
@@ -161,100 +140,27 @@ export default async function Page({
         <IntensityCard pct={w.intensity_pct} maxes={maxes} hasOwn={Object.keys(own).length > 0} />
       ) : null}
 
-      <div className="space-y-3">
-        {blocks.map((b, n) => (
-          <Fragment key={b.key}>
-            {n > 0 ? <BlockPause next={b.letter} nextN={n} /> : null}
-            <BlockSection
-              n={n}
-              letter={b.letter}
-              title={b.title}
-              rounds={b.rounds}
-              count={b.items.length}
-            >
-              {b.items.map(({ item: it, index: i }) => {
-                const ex = it.exercises;
-                const url = photoOf(it);
-                const logs = logsFor(it.id);
-                const tip = tipFor(it);
-                return (
-                  <Card key={it.id} className="overflow-hidden" data-testid="ejercicio">
-                    <div className="flex gap-3 p-4">
-                      <span className={`grid h-9 min-w-10 shrink-0 -skew-x-[8deg] place-items-center rounded-md px-1.5 font-display text-lg font-extrabold ${toneOf(n).soft} ${toneOf(n).text}`}>
-                        {labels[i] || i + 1}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[17px] leading-snug font-semibold">{ex?.name}</p>
-                        <p className="mt-1 font-display text-[22px] leading-none font-bold text-accent">
-                          {prescription({
-                            ...it,
-                            rpe: it.rpe === null ? null : Number(it.rpe),
-                          }) || "Según indicación"}
-                        </p>
-                        {it.tempo ? (
-                          <p className="text-xs text-muted-fg">
-                            Tempo {it.tempo}
-                          </p>
-                        ) : null}
-                        {tip ? <LoadHint tip={tip} fixedLoad={Boolean(it.load)} /> : null}
-                        {it.notes ? (
-                          <p className="mt-2 text-sm whitespace-pre-line">
-                            {it.notes}
-                          </p>
-                        ) : null}
-                        {it.swap ? <SwapNote swap={it.swap} /> : null}
-                        {logs.length ? (
-                          <p className="mt-2 text-xs text-muted-fg">
-                            Hiciste:{" "}
-                            {logs
-                              .map(
-                                (l) =>
-                                  `${l.reps ?? "–"}${l.load_kg !== null ? ` × ${Number(l.load_kg)} kg` : ""}`,
-                              )
-                              .join(" · ")}
-                          </p>
-                        ) : null}
-                      </div>
-                      {url ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={url}
-                          alt={`Foto de ${ex?.name}`}
-                          className="h-16 w-16 shrink-0 rounded-xl object-cover"
-                        />
-                      ) : null}
-                    </div>
-                    {ex &&
-                    (ex.video_url || ex.instructions || ex.coaching_cues) ? (
-                      <details className="border-t border-border px-4 py-3">
-                        <summary className="w-fit cursor-pointer font-condensed text-[13px] font-bold tracking-[0.08em] text-accent uppercase">
-                          Cómo se hace
-                        </summary>
-                        <div className="mt-3 space-y-3 text-sm">
-                          <VideoEmbed url={ex.video_url} title={ex.name} />
-                          {ex.instructions ? (
-                            <p className="whitespace-pre-line">
-                              {ex.instructions}
-                            </p>
-                          ) : null}
-                          {ex.coaching_cues ? (
-                            <p className="whitespace-pre-line text-muted-fg">
-                              {ex.coaching_cues}
-                            </p>
-                          ) : null}
-                        </div>
-                      </details>
-                    ) : null}
-                    {open && ex ? (
-                      <ExerciseIssue scheduledId={s.id} itemId={it.id} exerciseId={ex.id} exerciseName={ex.name} />
-                    ) : null}
-                  </Card>
-                );
-              })}
-            </BlockSection>
-          </Fragment>
-        ))}
-      </div>
+      <SessionBlocks
+        items={items}
+        photoOf={photoOf}
+        tipFor={tipFor}
+        below={(it) => {
+          const logs = logsFor(it.id);
+          return (
+            <>
+              {it.swap ? <SwapNote swap={it.swap} /> : null}
+              {logs.length ? (
+                <p className="mt-2 text-xs text-muted-fg">
+                  Hiciste: {logs.map((l) => `${l.reps ?? "–"}${l.load_kg !== null ? ` × ${Number(l.load_kg)} kg` : ""}`).join(" · ")}
+                </p>
+              ) : null}
+            </>
+          );
+        }}
+        footer={(it) =>
+          open && it.exercises ? <ExerciseIssue scheduledId={s.id} itemId={it.id} exerciseId={it.exercises.id} exerciseName={it.exercises.name} /> : null
+        }
+      />
 
       {open ? (
         <section id="cerrar" className="scroll-mt-20 overflow-hidden rounded-2xl border-2 border-success/40 bg-success-soft">

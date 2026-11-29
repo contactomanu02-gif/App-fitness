@@ -10,13 +10,18 @@ import { labelOf } from "@/lib/athletes";
 import { fullName } from "@/lib/utils";
 import { ProgramForm } from "../program-form";
 import { tagLabel } from "@/lib/routine-tags";
+import { loadWorkoutPreview } from "@/lib/session-data";
+import { StudentPreview } from "@/components/session/student-preview";
+import { ViewToggle } from "@/components/session/view-toggle";
 import { AddBlockButton, AddSessionMenu, AssignedControls, BlockHeader, CopyWeekForm, ProgramActions, WeekIntensity } from "./parts";
 
 export const metadata = { title: "Planificación" };
 
-export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ importada?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ importada?: string; vista?: string; semana?: string; sesion?: string }> }) {
   const { id } = await params;
-  const imported = (await searchParams).importada === "1";
+  const sp = await searchParams;
+  const imported = sp.importada === "1";
+  const student = sp.vista === "alumno";
   const { supabase, org } = await requireStaff();
   const [{ data: program }, { data: templates }] = await Promise.all([
     supabase
@@ -41,6 +46,22 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     const vals = [...new Set(program.workouts.filter((x) => x.block_id === blockId && x.week_index === w).map((x) => x.intensity_pct))];
     return vals.length === 1 ? vals[0] : null;
   };
+
+  // «Vista alumno»: una semana por vez y una sesión por vez, como la ve el alumno (así el servidor arma poco).
+  const weeks = blocks.flatMap((b) =>
+    Array.from({ length: b.weeks }, (_, i) => ({ key: `${b.id}:${i + 1}`, block: b, week: i + 1 })).filter((x) => program.workouts.some((y) => y.block_id === b.id && y.week_index === x.week)),
+  );
+  const pickedWeek = student ? weeks.find((x) => x.key === sp.semana) ?? weeks[0] : undefined;
+  const weekSessions = pickedWeek
+    ? program.workouts
+        .filter((x) => x.block_id === pickedWeek.block.id && x.week_index === pickedWeek.week)
+        .sort((a, b) => (a.day_index ?? 9) - (b.day_index ?? 9) || a.sort_order - b.sort_order || a.name.localeCompare(b.name))
+    : [];
+  const pickedSession = weekSessions.find((x) => x.id === sp.sesion) ?? weekSessions[0];
+  const preview = pickedSession ? await loadWorkoutPreview(supabase, pickedSession.id, org.id, program.athlete_id) : null;
+  const studentHref = (week?: string, session?: string) =>
+    `/panel/rutinas/${program.id}?vista=alumno${week ? `&semana=${encodeURIComponent(week)}` : ""}${session ? `&sesion=${session}` : ""}`;
+  const weekLabel = (x: (typeof weeks)[number]) => `${blocks.length > 1 ? `${x.block.name} · ` : ""}Semana ${x.week}`;
 
   return (
     <div>
@@ -75,10 +96,71 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               <CalendarDays size={15} /> Ver calendario
             </Link>
           )}
-          <ProgramActions programId={program.id} />
+          <ProgramActions programId={program.id} athleteName={program.athlete_id && program.athletes ? program.athletes.first_name : null} />
         </div>
       </div>
 
+      <div className="mt-4">
+        <ViewToggle editHref={`/panel/rutinas/${program.id}`} studentHref={studentHref()} student={student} />
+      </div>
+
+      {student ? (
+        <div className="mt-5 space-y-4">
+          {weeks.length ? (
+            <>
+              <div className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
+                <div className="flex w-max gap-1.5" role="list" aria-label="Semanas">
+                  {weeks.map((x) => {
+                    const on = x.key === pickedWeek?.key;
+                    const pct = weekIntensity(x.block.id, x.week);
+                    return (
+                      <Link
+                        key={x.key}
+                        role="listitem"
+                        href={studentHref(x.key)}
+                        scroll={false}
+                        aria-current={on ? "true" : undefined}
+                        className={`rounded-full border px-3 py-1.5 text-sm whitespace-nowrap ${on ? "border-accent bg-accent text-white" : "border-border bg-card text-muted-fg hover:text-fg"}`}
+                      >
+                        {weekLabel(x)}
+                        {pct ? <span className="opacity-80"> · {pct}%</span> : null}
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-1.5" role="list" aria-label="Sesiones de la semana">
+                {weekSessions.map((x) => {
+                  const on = x.id === pickedSession?.id;
+                  return (
+                    <Link
+                      key={x.id}
+                      role="listitem"
+                      href={studentHref(pickedWeek?.key, x.id)}
+                      scroll={false}
+                      aria-current={on ? "true" : undefined}
+                      className={`max-w-full rounded-lg border px-3 py-2 text-left text-sm ${on ? "border-fg bg-fg text-bg" : "border-border bg-card hover:border-fg/40"}`}
+                    >
+                      <span className="block text-[10px] font-bold tracking-[0.14em] uppercase opacity-70">{WEEKDAYS.find((d) => d.v === x.day_index)?.label}</span>
+                      <span className="line-clamp-1 font-semibold">{x.name}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+              {preview && pickedWeek && pickedSession ? (
+                <StudentPreview
+                  data={preview}
+                  kicker={`${weekLabel(pickedWeek)} · ${WEEKDAYS.find((d) => d.v === pickedSession.day_index)?.label ?? ""}`}
+                  athleteName={program.athlete_id ? program.athletes?.first_name ?? null : null}
+                />
+              ) : null}
+            </>
+          ) : (
+            <p className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-fg">Esta planificación todavía no tiene sesiones.</p>
+          )}
+        </div>
+      ) : (
+        <>
       {program.athlete_id ? <AssignedControls programId={program.id} status={program.status} startDate={program.start_date} /> : null}
 
       <details className="group mt-4">
@@ -151,6 +233,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <div className="mt-4">
         <AddBlockButton programId={program.id} />
       </div>
+        </>
+      )}
     </div>
   );
 }

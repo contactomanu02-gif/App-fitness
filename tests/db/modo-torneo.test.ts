@@ -83,6 +83,25 @@ describe("modo torneo", () => {
     ]);
   });
 
+  it("adaptar la planificación por torneos no toca el % ni las series del modo torneo", async () => {
+    await a.client.rpc("approve_competition_kit", { p_event: event, p_pre_days: 2, p_pre: tpl.pre, p_day: tpl.day, p_post: tpl.post, p_tips: [] });
+    const { data: before } = await a.client.from("scheduled_workouts").select("workout_id, workouts(intensity_pct)").eq("athlete_id", ath).eq("date", inDays(5)).single();
+    const monday = (() => {
+      const d = new Date(`${inDays(5)}T12:00:00Z`);
+      d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+      return d.toISOString().slice(0, 10);
+    })();
+    const { error } = await a.client.rpc("apply_week_plan", { p_athlete: ath, p_weeks: [{ start: monday, pct: 55, volume: "torneo", mode: "set" }] });
+    expect(error).toBeNull();
+    const { data: after } = await a.client.from("workouts").select("intensity_pct, plan_adjusted").eq("id", before!.workout_id).single();
+    expect(after!.plan_adjusted).toBe(false);
+    expect(after!.intensity_pct).toBe((before!.workouts as unknown as { intensity_pct: number | null }).intensity_pct);
+    // Correr la planificación tampoco mueve las sesiones del modo torneo
+    await a.client.rpc("shift_plan", { p_athlete: ath, p_from: inDays(0), p_days: 7 });
+    const { data: still } = await a.client.from("scheduled_workouts").select("date").eq("workout_id", before!.workout_id).single();
+    expect(still!.date).toBe(inDays(5));
+  });
+
   it("sacar el modo torneo borra lo pendiente y los consejos", async () => {
     const { error } = await a.client.rpc("remove_competition_kit", { p_event: event });
     expect(error).toBeNull();
