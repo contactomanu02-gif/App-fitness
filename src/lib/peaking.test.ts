@@ -21,7 +21,7 @@ describe("buildPlan", () => {
     expect(weeks[3].pct).toBe(80); // mismo %, la mitad de series
     expect(VOLUME[weeks[3].phase]).toBe("torneo");
     expect(VOLUME[weeks[2].phase]).toBe("descarga");
-    expect(days.map((d) => [d.date, d.kind])).toEqual([["2026-12-25", "activacion"], ["2026-12-26", "torneo"]]);
+    expect(days.map((d) => [d.date, d.kind])).toEqual([["2026-12-24", "previa"], ["2026-12-26", "torneo"], ["2026-12-27", "recuperacion"]]);
   });
 
   it("torneo de 1 estrella: se entrena normal", () => {

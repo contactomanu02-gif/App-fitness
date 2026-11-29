@@ -3,7 +3,7 @@
  * La planificación no se pierde: las sesiones que caen en días de torneo se mueven
  * al día libre más cercano de esa misma semana. Nunca van:
  *  - a un día de torneo,
- *  - al día antes de un torneo de 3 estrellas o más (ese día es de activación),
+ *  - al día antes de un torneo de 3 estrellas o más (ese día descansa; la activación es el mismo día del torneo),
  *  - al día después de un torneo de 4 o 5 estrellas (recuperación),
  *  - a un día que ya tiene otra sesión.
  * Si esa semana no tiene lugar, se avisa y el entrenador puede correr la planificación.
@@ -12,7 +12,8 @@
 import { addDays, mondayOf } from "@/lib/dates";
 
 export type FitComp = { id: string; title: string; start_date: string; end_date: string; importance: number | null };
-export type FitSession = { id: string; date: string; status: string; name: string };
+/** fixed = sesión del modo torneo (previa, activación, recuperación): ocupa el día pero no se mueve. */
+export type FitSession = { id: string; date: string; status: string; name: string; fixed?: boolean };
 /** torneo = se juega ese día; activacion = día antes de un torneo de 3 estrellas o más. */
 export type ClashKind = "torneo" | "activacion";
 export type Move = { id: string; name: string; from: string; to: string | null; comp: FitComp; kind: ClashKind };
@@ -47,7 +48,7 @@ export function blockedDays(comps: FitComp[]): Set<string> {
 export function clashes(today: string, sessions: FitSession[], comps: FitComp[]) {
   const out: { s: FitSession; comp: FitComp; kind: ClashKind }[] = [];
   for (const s of sessions) {
-    if (s.status !== "planned" || s.date < today) continue;
+    if (s.status !== "planned" || s.date < today || s.fixed) continue;
     const c = compOn(s.date, comps);
     if (c) {
       out.push({ s, comp: c, kind: "torneo" });
@@ -97,4 +98,34 @@ export function setsFor(original: number, volume: Volume): number {
   if (volume === "torneo") return Math.max(1, Math.ceil(original / 2));
   if (volume === "descarga") return original >= 4 ? 3 : original >= 2 ? 2 : original;
   return original;
+}
+
+/**
+ * Modo torneo: las sesiones de la planificación que caen en un día que el modo torneo
+ * va a usar (previa, activación, recuperación) se pasan al día libre más cercano de esa
+ * semana, así no se pierden. Si no hay lugar, to = null.
+ */
+export function movesForKit(today: string, sessions: FitSession[], kitDays: string[], comps: FitComp[], trainingDays: number[] = []) {
+  const kit = new Set(kitDays);
+  const blocked = blockedDays(comps);
+  for (const d of kit) blocked.add(d);
+  const taken = new Set([...sessions.map((s) => s.date), ...kit]);
+  const prefer = new Set(trainingDays);
+  const out: { id: string; from: string; to: string | null }[] = [];
+  for (const s of [...sessions].sort((a, b) => a.date.localeCompare(b.date))) {
+    if (s.status !== "planned" || s.fixed || s.date < today || !kit.has(s.date)) continue;
+    const monday = mondayOf(s.date);
+    let best: { d: string; score: number } | null = null;
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(monday, i);
+      if (d < today || blocked.has(d) || taken.has(d)) continue;
+      let score = Math.abs(i + 1 - dowOf(s.date)) * 4 + (d < s.date ? 0 : 1);
+      if (prefer.size && !prefer.has(i + 1)) score += 2;
+      if (taken.has(addDays(d, -1)) || taken.has(addDays(d, 1))) score += 1;
+      if (!best || score < best.score) best = { d, score };
+    }
+    if (best) taken.add(best.d);
+    out.push({ id: s.id, from: s.date, to: best?.d ?? null });
+  }
+  return out;
 }

@@ -6,6 +6,12 @@ import { PHASES, adaptWeeks, buildPlan } from "@/lib/peaking";
 import { proposeMoves } from "@/lib/tournament-fit";
 
 export const PLAN_WEEKS = 12;
+
+/** Sesiones que agendó el modo torneo: no se mueven ni se les cambia el % o las series. */
+export async function kitWorkoutIds(supabase: SupabaseClient<Database>, athleteId: string): Promise<Set<string>> {
+  const { data } = await supabase.from("competition_kits").select("workout_ids").eq("athlete_id", athleteId);
+  return new Set((data ?? []).flatMap((k) => k.workout_ids));
+}
 const DOW: Record<string, number> = { lun: 1, mar: 2, mie: 3, jue: 4, vie: 5, sab: 6, dom: 7 };
 export const weekdayNumbers = (days: string[] | null | undefined) => (days ?? []).map((d) => DOW[d]).filter(Boolean);
 
@@ -24,7 +30,7 @@ export async function adaptPlan(
   const today = todayISO();
   const first = mondayOf(today);
   const last = addDays(first, PLAN_WEEKS * 7 - 1);
-  const [{ data: athlete }, { data: comps }, { data: sched }] = await Promise.all([
+  const [{ data: athlete }, { data: comps }, { data: sched }, kitIds] = await Promise.all([
     supabase.from("athletes").select("training_days").eq("id", athleteId).maybeSingle(),
     supabase
       .from("calendar_events")
@@ -33,10 +39,11 @@ export async function adaptPlan(
       .eq("kind", "torneo")
       .gte("end_date", addDays(first, -14))
       .lte("start_date", last),
-    supabase.from("scheduled_workouts").select("id, date, status, workouts(name)").eq("athlete_id", athleteId).gte("date", today).lte("date", last),
+    supabase.from("scheduled_workouts").select("id, workout_id, date, status, workouts(name)").eq("athlete_id", athleteId).gte("date", today).lte("date", last),
+    kitWorkoutIds(supabase, athleteId),
   ]);
   const list = comps ?? [];
-  const sessions = (sched ?? []).map((s) => ({ id: s.id, date: s.date, status: s.status, name: s.workouts?.name ?? "Sesión" }));
+  const sessions = (sched ?? []).map((s) => ({ id: s.id, date: s.date, status: s.status, name: s.workouts?.name ?? "Sesión", fixed: kitIds.has(s.workout_id) }));
   const moves = proposeMoves(today, sessions, list, weekdayNumbers(athlete?.training_days)).filter((m) => m.to);
   if (moves.length) {
     const { error } = await supabase.rpc("move_sessions", { p_athlete: athleteId, p_moves: moves.map((m) => ({ id: m.id, date: m.to })) });

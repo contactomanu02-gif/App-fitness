@@ -1,3 +1,4 @@
+import { kitWorkoutIds } from "@/lib/adapt-plan";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertTriangle, ChevronLeft, TrendingDown } from "lucide-react";
@@ -22,15 +23,16 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const month = isValidMonth(sp.mes) ? sp.mes : monthOf(today);
 
   const grid = monthGrid(month);
-  const [{ data: athlete }, { sessions, events }, routines, { data: changes }] = await Promise.all([
+  const [{ data: athlete }, { sessions, events }, routines, { data: changes }, kitIds] = await Promise.all([
     supabase.from("athletes").select("id, first_name, last_name").eq("id", id).eq("org_id", org.id).maybeSingle(),
     loadCalendar(supabase, id, grid[0][0], grid.at(-1)![6], null),
     routineOptions(supabase, org.id),
     supabase.rpc("plan_changes", { p_athlete: id }),
+    kitWorkoutIds(supabase, id),
   ]);
   if (!athlete) notFound();
   const comps = events.filter((e) => e.kind === "torneo");
-  const clash = clashes(today, sessions, comps);
+  const clash = clashes(today, sessions.map((s) => ({ ...s, fixed: kitIds.has(s.workoutId) })), comps);
 
   async function onMove(sid: string, date: string) {
     "use server";
