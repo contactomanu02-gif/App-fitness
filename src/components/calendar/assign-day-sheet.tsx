@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { CalendarPlus, CalendarRange, Check, ChevronLeft, ListChecks, Search, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FormError, Input, Select } from "@/components/ui/form";
-import { DURATIONS, TAG_GROUPS, matchesFilters, tagLabel, type RoutineFilters } from "@/lib/routine-tags";
+import { DURATIONS, TAG_GROUPS, dayOptions, daysLabel, matchesFilters, tagLabel, type RoutineFilters } from "@/lib/routine-tags";
 import { longDate } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import type { RoutineOption } from "@/lib/assign-data";
@@ -62,8 +62,11 @@ export function AssignDaySheet({
   }, [onClose]);
 
   const list = kind === "workout" ? config.workouts : config.programs;
-  const shown = useMemo(() => list.filter((r) => matchesFilters(r, filters)), [list, filters]);
-  const activeFilters = filters.tags.length + (filters.dur ? 1 : 0);
+  // «Días por semana» es solo de las planificaciones.
+  const days = useMemo(() => (kind === "program" ? dayOptions(config.programs) : []), [kind, config.programs]);
+  const applied = useMemo(() => (kind === "program" ? filters : { ...filters, dias: undefined }), [kind, filters]);
+  const shown = useMemo(() => list.filter((r) => matchesFilters(r, applied)), [list, applied]);
+  const activeFilters = applied.tags.length + (applied.dur ? 1 : 0) + (applied.dias ? 1 : 0);
 
   const setTag = (key: string, v: string) => {
     const next = { ...tagBy, [key]: v };
@@ -159,6 +162,19 @@ export function AssignDaySheet({
               </div>
               {showFilters ? (
                 <div className="grid grid-cols-2 gap-2">
+                  {days.length ? (
+                    <Select
+                      value={filters.dias ? String(filters.dias) : ""}
+                      onChange={(e) => setFilters((f) => ({ ...f, dias: Number(e.target.value) || undefined }))}
+                      aria-label="Días por semana"
+                      className="col-span-2 h-10 text-sm"
+                    >
+                      <option value="">Días por semana: todos</option>
+                      {days.map((d) => (
+                        <option key={d} value={d}>{daysLabel(d)}</option>
+                      ))}
+                    </Select>
+                  ) : null}
                   {TAG_GROUPS.map((g) => (
                     <Select key={g.key} value={tagBy[g.key] ?? ""} onChange={(e) => setTag(g.key, e.target.value)} aria-label={g.label} className="h-10 text-sm">
                       <option value="">{SHORT[g.key]}: todos</option>

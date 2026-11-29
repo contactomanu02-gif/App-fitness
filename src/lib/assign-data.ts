@@ -19,14 +19,14 @@ export async function assignOptions(supabase: SupabaseClient<Database>, orgId: s
 }
 
 /** Una rutina para elegir en «Asignar este día» (se filtra en el celular con los mismos filtros de Rutinas). */
-export type RoutineOption = { id: string; name: string; goal: string | null; tags: string[]; minutes: number[]; meta: string };
+export type RoutineOption = { id: string; name: string; goal: string | null; tags: string[]; minutes: number[]; days?: number; meta: string };
 
 /** Sesiones sueltas y planificaciones guardadas (plantillas) del espacio. */
 export async function routineOptions(supabase: SupabaseClient<Database>, orgId: string) {
   const [{ data: programs }, { data: workouts }] = await Promise.all([
     supabase
       .from("programs")
-      .select("id, name, goal, tags, program_blocks(weeks), workouts(id, est_duration_min)")
+      .select("id, name, goal, tags, program_blocks(weeks), workouts(id, est_duration_min, block_id, week_index, day_index)")
       .eq("org_id", orgId)
       .is("athlete_id", null)
       .neq("status", "archived")
@@ -51,13 +51,15 @@ export async function routineOptions(supabase: SupabaseClient<Database>, orgId: 
     })),
     programs: (programs ?? []).map<RoutineOption>((p) => {
       const weeks = p.program_blocks.reduce((s, b) => s + b.weeks, 0);
+      const days = maxDaysPerWeek(p.workouts);
       return {
         id: p.id,
         name: p.name,
         goal: p.goal,
         tags: p.tags,
         minutes: p.workouts.map((w) => w.est_duration_min ?? 60),
-        meta: `${plural(weeks, "semana", "semanas")} · ${plural(p.workouts.length, "sesión", "sesiones")}`,
+        days,
+        meta: `${plural(weeks, "semana", "semanas")}${days ? ` · ${plural(days, "día", "días")} por semana` : ""} · ${plural(p.workouts.length, "sesión", "sesiones")}`,
       };
     }),
   };

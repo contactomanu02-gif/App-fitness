@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanTags, matchesFilters, parseFilters } from "./routine-tags";
+import { anyFilter, cleanTags, dayOptions, daysLabel, matchesFilters, parseFilters } from "./routine-tags";
 
 describe("etiquetas de rutinas", () => {
   it("limpia etiquetas desconocidas y ordena", () => {
@@ -22,5 +22,20 @@ describe("etiquetas de rutinas", () => {
     expect(matchesFilters(r, { tags: ["descarga"] })).toBe(false);
     expect(matchesFilters(r, { tags: [], dur: "corta" })).toBe(true);
     expect(matchesFilters(r, { tags: [], dur: "larga" })).toBe(false);
+  });
+
+  it("filtra planificaciones por días de entrenamiento por semana", () => {
+    expect(parseFilters({ dias: "4" }).dias).toBe(4);
+    expect(parseFilters({ dias: "9" }).dias).toBeUndefined();
+    expect(parseFilters({ dias: "x" }).dias).toBeUndefined();
+    const p = { name: "Fuerza · 4 días", goal: null, tags: [], days: 4 };
+    expect(matchesFilters(p, { tags: [], dias: 4 })).toBe(true);
+    expect(matchesFilters(p, { tags: [], dias: 3 })).toBe(false);
+    expect(matchesFilters({ ...p, days: undefined }, { tags: [], dias: 4 })).toBe(false);
+    expect(anyFilter({ tags: [], dias: 2 })).toBe(true);
+    expect(anyFilter({ tags: [] })).toBe(false);
+    expect(dayOptions([{ days: 5 }, { days: 2 }, { days: 0 }, {}, { days: 2 }])).toEqual([2, 5]);
+    expect(daysLabel(1)).toBe("1 día por semana");
+    expect(daysLabel(3)).toBe("3 días por semana");
   });
 });
