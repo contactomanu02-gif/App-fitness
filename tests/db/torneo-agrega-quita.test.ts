@@ -103,4 +103,19 @@ describe("torneo: agregar y quitar sesiones", () => {
     });
     expect(n).toBe(0);
   });
+
+  it("el día que juega va una sola rutina: si el modo torneo puso la activación, «Durante el torneo» no va", async () => {
+    await a.client.rpc("sync_tournament_sessions", { p_athlete: ath, p_template: tpl, p_days: [{ date: inDays(5), event }, { date: inDays(6), event }] });
+    expect((await rows()).filter((r) => r.auto_event)).toHaveLength(2);
+    // Aprobar el modo torneo con activación cada día reemplaza las «Durante el torneo»
+    const { error } = await a.client.rpc("approve_competition_kit", { p_event: event, p_pre_days: null as unknown as number, p_pre: null as unknown as string, p_day: tpl, p_post: null as unknown as string, p_tips: [] });
+    expect(error).toBeNull();
+    const day = (await rows()).filter((r) => r.date === inDays(5) || r.date === inDays(6));
+    expect(day.filter((r) => r.auto_event)).toEqual([]);
+    // Y no se vuelven a agregar mientras esté la activación
+    expect((await a.client.rpc("sync_tournament_sessions", { p_athlete: ath, p_template: tpl, p_days: [{ date: inDays(5), event }, { date: inDays(6), event }] })).data).toBe(0);
+    // Sin el modo torneo, vuelven
+    await a.client.rpc("remove_competition_kit", { p_event: event });
+    expect((await a.client.rpc("sync_tournament_sessions", { p_athlete: ath, p_template: tpl, p_days: [{ date: inDays(5), event }, { date: inDays(6), event }] })).data).toBe(2);
+  });
 });

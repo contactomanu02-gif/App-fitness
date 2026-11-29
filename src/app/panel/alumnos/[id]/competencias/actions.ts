@@ -201,6 +201,8 @@ export async function approveKit(athleteId: string, input: KitInput): Promise<{ 
     p_tips: tips,
   });
   if (error) return { error: error.message.includes("past") ? "Ese torneo ya pasó." : "No pudimos aprobar el modo torneo. Probá de nuevo." };
+  // Una sola rutina por día de torneo: donde no hay activación, va «Durante el torneo».
+  await adaptPlan(supabase, athleteId);
   revalidatePath("/panel", "layout");
   revalidatePath("/app", "layout");
   const count = n ?? 0;
@@ -222,6 +224,8 @@ export async function removeKit(athleteId: string, eventId: string): Promise<{ e
   if (!ev) return { error: "No encontramos el torneo." };
   const { error } = await supabase.rpc("remove_competition_kit", { p_event: eventId });
   if (error) return { error: "No pudimos sacarlo. Probá de nuevo." };
+  // Sin la activación, los días de torneo vuelven a llevar la sesión «Durante el torneo».
+  await adaptPlan(supabase, athleteId);
   revalidatePath("/panel", "layout");
   revalidatePath("/app", "layout");
   return { ok: "Listo: sacamos el modo torneo de ese torneo." };

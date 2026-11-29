@@ -58,6 +58,16 @@ begin
   return v_n;
 end $$;
 
+-- ¿Ese día ya tiene una sesión del modo torneo (activación)? Entonces no va «Durante el torneo»:
+-- el día que juega, una sola rutina (Manu, 2026-11-29: «Solo 1»).
+create or replace function public.has_kit_session(p_athlete uuid, p_date date)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.scheduled_workouts s join public.competition_kits k on s.workout_id = any(k.workout_ids)
+    where s.athlete_id = p_athlete and s.date = p_date and k.athlete_id = p_athlete
+  )
+$$;
+
 -- Deja agendadas exactamente las sesiones «Durante el torneo» que corresponden.
 -- p_days = [{ date: 'AAAA-MM-DD', event: <calendar_events.id> }]. Devuelve cuántas agregó.
 create or replace function public.sync_tournament_sessions(p_athlete uuid, p_template uuid, p_days jsonb)
@@ -77,10 +87,10 @@ begin
   delete from public.workouts w using public.scheduled_workouts s
   where s.workout_id = w.id and s.athlete_id = p_athlete and s.status = 'planned' and s.auto_event is not null
     and s.date >= v_today
-    and not exists (
+    and (public.has_kit_session(p_athlete, s.date) or not exists (
       select 1 from jsonb_array_elements(coalesce(p_days, '[]'::jsonb)) x
       where (x->>'date')::date = s.date and (x->>'event')::uuid = s.auto_event
-    );
+    ));
 
   if p_template is null then return 0; end if;
   for d in select * from jsonb_array_elements(coalesce(p_days, '[]'::jsonb)) loop
@@ -90,6 +100,7 @@ begin
     if v_date < v_today then continue; end if;
     if not exists (select 1 from public.calendar_events where id = v_event and athlete_id = p_athlete and kind = 'torneo') then continue; end if;
     if exists (select 1 from public.scheduled_workouts where athlete_id = p_athlete and date = v_date and auto_event = v_event) then continue; end if;
+    if public.has_kit_session(p_athlete, v_date) then continue; end if;
     v_new := public.copy_workout(p_template, null, null, null, null);
     update public.workouts set athlete_id = p_athlete where id = v_new;
     insert into public.scheduled_workouts (org_id, athlete_id, workout_id, date, auto_event) values (v_org, p_athlete, v_new, v_date, v_event);
@@ -158,7 +169,8 @@ returns int language sql stable security invoker set search_path = public as $$
   )
 $$;
 
--- El modo torneo no reemplaza las sesiones agregadas por el torneo.
+-- El modo torneo reemplaza lo pendiente de ese día, también la sesión «Durante el torneo»:
+-- el día que juega va una sola rutina, la activación.
 create or replace function public.approve_competition_kit(
   p_event uuid, p_pre_days smallint, p_pre uuid, p_day uuid, p_post uuid, p_tips text[]
 ) returns int language plpgsql security invoker set search_path = public as $$
@@ -202,11 +214,9 @@ begin
     if exists (select 1 from public.scheduled_workouts where athlete_id = e.athlete_id and date = v_slot.date and status <> 'planned') then
       continue;
     end if;
-    -- Lo que tenía pendiente ese día (de la planificación) se cambia por la sesión del modo torneo.
-    -- Las sesiones «Durante el torneo» se quedan.
+    -- Lo que tenía pendiente ese día se cambia por la sesión del modo torneo.
     delete from public.workouts w using public.scheduled_workouts s
-    where s.workout_id = w.id and s.athlete_id = e.athlete_id and s.date = v_slot.date and s.status = 'planned'
-      and s.auto_event is null;
+    where s.workout_id = w.id and s.athlete_id = e.athlete_id and s.date = v_slot.date and s.status = 'planned';
     v_new := public.copy_workout(v_slot.tpl, null, null, null, null);
     update public.workouts set athlete_id = e.athlete_id where id = v_new;
     insert into public.scheduled_workouts (org_id, athlete_id, workout_id, date) values (e.org_id, e.athlete_id, v_new, v_slot.date);
@@ -222,6 +232,8 @@ begin
   return cardinality(v_ids);
 end $$;
 
+revoke execute on function public.has_kit_session(uuid, date) from public, anon;
+grant execute on function public.has_kit_session(uuid, date) to authenticated;
 revoke execute on function public.remove_sessions(uuid, uuid[], uuid) from public, anon;
 revoke execute on function public.sync_tournament_sessions(uuid, uuid, jsonb) from public, anon;
 grant execute on function public.remove_sessions(uuid, uuid[], uuid) to authenticated;

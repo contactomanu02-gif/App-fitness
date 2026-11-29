@@ -1085,6 +1085,9 @@ isOneToOne: false
 "group_org":
 { Args: { "p_group": string }; Returns: string
                            },
+"has_kit_session":
+{ Args: { "p_athlete": string,"p_date": string }; Returns: boolean
+                           },
 "import_routine":
 { Args: { "p_data": Json,"p_org": string }; Returns: Json
                            },

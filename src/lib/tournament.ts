@@ -121,6 +121,7 @@ export const DAY_TEMPLATE = {
  * Sesión que la app agrega sola en cada día de un torneo de 3 estrellas o más cuando
  * reestructura la planificación: movilidad, algo de fuerza liviana, técnica aplicada en el
  * gimnasio y stretching. Empieza por zona media, bloques de 3 o 4 ejercicios, solo %.
+ * Una sola rutina por día: si el modo torneo ya puso la activación ese día, esta no va.
  */
 export const DURING_TEMPLATE = {
   nombre: "Durante el torneo · Movilidad, fuerza y técnica 30 min",
