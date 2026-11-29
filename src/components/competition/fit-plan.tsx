@@ -7,10 +7,11 @@ import { Button } from "@/components/ui/button";
 import { FormError, FormNotice, Input, Select } from "@/components/ui/form";
 import { addDays, mondayOf, shortDate } from "@/lib/dates";
 import { blockedDays, proposeMoves, type FitComp, type FitSession } from "@/lib/tournament-fit";
-import { moveForTournaments, restorePlan, shiftPlan } from "@/app/panel/alumnos/[id]/competencias/actions";
+import { moveForTournaments, removeForTournaments, restorePlan, shiftPlan } from "@/app/panel/alumnos/[id]/competencias/actions";
 
 type Result = { error?: string; ok?: string } | null;
 const KEEP = "";
+const REMOVE = "__quitar";
 
 /**
  * «Acomodar la planificación»: cuando se carga un torneo después de asignar la planificación.
@@ -56,7 +57,25 @@ export function FitPlan({
     });
   }
 
-  const chosen = moves.map((m) => ({ id: m.id, date: targetOf(m.id, m.to) })).filter((m) => m.date !== KEEP);
+  const picked = moves.map((m) => ({ id: m.id, date: targetOf(m.id, m.to) }));
+  const chosen = picked.filter((m) => m.date !== KEEP && m.date !== REMOVE);
+  const removing = picked.filter((m) => m.date === REMOVE).map((m) => m.id);
+  const total = chosen.length + removing.length;
+
+  async function apply(): Promise<Result> {
+    const done: string[] = [];
+    if (chosen.length) {
+      const r = await moveForTournaments(athleteId, chosen);
+      if (r.error) return r;
+      done.push(chosen.length === 1 ? "1 sesión movida" : `${chosen.length} sesiones movidas`);
+    }
+    if (removing.length) {
+      const r = await removeForTournaments(athleteId, removing);
+      if (r.error) return r;
+      done.push(removing.length === 1 ? "1 sesión quitada" : `${removing.length} sesiones quitadas`);
+    }
+    return { ok: `Listo: ${done.join(" y ")}.${removing.length ? " Si cambiás de idea, «Volver a la original» las devuelve." : " La planificación sigue completa."}` };
+  }
   const stuck = moves.filter((m) => !m.to);
 
   return (
@@ -73,7 +92,7 @@ export function FitPlan({
           {moves.length ? (
             <>
               <p className="mt-1 text-sm text-muted-fg">
-                Te propongo el día libre más cercano de esa semana. Nunca el día antes de un torneo importante (activación) ni el día después de uno grande (recuperación).
+                Te propongo el día libre más cercano de esa semana. Nunca el día antes de un torneo importante (activación) ni el día después de uno grande (recuperación). Si no conviene hacerla, la podés quitar: queda guardada.
               </p>
               <ul className="mt-2 divide-y divide-border rounded-md border border-border">
                 {moves.map((m) => {
@@ -94,13 +113,14 @@ export function FitPlan({
                         aria-label={`Nuevo día para ${m.name}`}
                         value={targetOf(m.id, m.to)}
                         onChange={(e) => setChoice((c) => ({ ...c, [m.id]: e.target.value }))}
-                        className="h-9 w-full text-sm sm:w-48"
+                        className="h-9 w-full text-sm sm:w-60"
                       >
                         {options.map((d) => (
                           <option key={d} value={d}>
                             Pasarla al {shortDate(d)}
                           </option>
                         ))}
+                        <option value={REMOVE}>Quitarla por el torneo</option>
                         <option value={KEEP}>Dejarla ese día</option>
                       </Select>
                     </li>
@@ -109,15 +129,15 @@ export function FitPlan({
               </ul>
               {stuck.length ? (
                 <p className="mt-2 text-sm text-warn">
-                  {stuck.length === 1 ? "Una sesión no tiene" : `${stuck.length} sesiones no tienen`} día libre esa semana. Podés dejarla o correr la planificación (abajo).
+                  {stuck.length === 1 ? "Una sesión no tiene" : `${stuck.length} sesiones no tienen`} día libre esa semana. Podés quitarla, dejarla o correr la planificación (abajo).
                 </p>
               ) : null}
               <Button
                 className="mt-3"
-                disabled={pending || !chosen.length}
-                onClick={() => run(() => moveForTournaments(athleteId, chosen))}
+                disabled={pending || !total}
+                onClick={() => run(apply)}
               >
-                <MoveRight size={16} /> {pending ? "Moviendo…" : chosen.length === 1 ? "Mover 1 sesión" : `Mover ${chosen.length} sesiones`}
+                <MoveRight size={16} /> {pending ? "Guardando…" : buttonLabel(chosen.length, removing.length)}
               </Button>
             </>
           ) : (
@@ -161,7 +181,7 @@ export function FitPlan({
               <RotateCcw size={16} className="text-accent" aria-hidden /> Volver a la planificación original
             </h3>
             <p className="mt-1 text-sm text-muted-fg">
-              {changes === 1 ? "1 sesión pendiente tiene" : `${changes} sesiones pendientes tienen`} cambios por torneos (día, % o series). Si el torneo se suspende o cambia de fecha, la dejás como estaba.
+              {changes === 1 ? "1 sesión pendiente tiene" : `${changes} sesiones pendientes tienen`} cambios por torneos (día, % o series, sesiones agregadas o quitadas). Si el torneo se suspende o cambia de fecha, la dejás como estaba.
             </p>
             <Button variant="outline" className="mt-2" disabled={pending} onClick={() => run(() => restorePlan(athleteId))}>
               <RotateCcw size={16} /> Volver a la original
@@ -176,4 +196,12 @@ export function FitPlan({
       </div>
     </Card>
   );
+}
+
+function buttonLabel(move: number, remove: number) {
+  const m = move === 1 ? "Mover 1 sesión" : `Mover ${move} sesiones`;
+  const r = remove === 1 ? "quitar 1" : `quitar ${remove}`;
+  if (move && remove) return `${m} y ${r}`;
+  if (remove) return remove === 1 ? "Quitar 1 sesión" : `Quitar ${remove} sesiones`;
+  return m;
 }

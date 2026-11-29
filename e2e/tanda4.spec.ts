@@ -151,12 +151,13 @@ test("asignar planificación y sesiones, calendario del entrenador y del alumno"
   await page.getByLabel("Hasta").fill(addDays(friday, 2));
   await page.getByRole("button", { name: "Guardar evento" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: new RegExp(`^${label(addDays(friday, 1))}, Abierto del club`) })).toBeVisible();
+  // Los días de torneo la planificación suma sola la sesión «Durante el torneo»
+  await expect(page.getByRole("button", { name: new RegExp(`^${label(addDays(friday, 1))}, 1 sesión, Abierto del club`) })).toBeVisible();
   await page.getByRole("button", { name: "Asignar rutina" }).click();
   await page.getByRole("dialog").getByRole("button", { name: /Activación pre-ronda/ }).click();
   await page.getByRole("button", { name: "Asignar este día" }).click();
   await expect(page.getByText("Listo: sesión asignada a 1 alumno.")).toBeVisible();
-  await expect(page.getByRole("button", { name: new RegExp(`^${label(friday)}, 1 sesión, Abierto del club`) })).toBeVisible();
+  await expect(page.getByRole("button", { name: new RegExp(`^${label(friday)}, 2 sesiones, Abierto del club`) })).toBeVisible();
 
   // Sesión suelta al grupo: martes y jueves durante 2 semanas
   await page.goto(`${looseUrl}/asignar`);
