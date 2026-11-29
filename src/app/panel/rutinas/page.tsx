@@ -7,7 +7,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { NewSessionForm } from "./new-session-form";
 import { RoutineFilterBar } from "./filter-bar";
-import { matchesFilters, parseFilters, tagLabel } from "@/lib/routine-tags";
+import { anyFilter, dayOptions, daysLabel, matchesFilters, parseFilters, tagLabel } from "@/lib/routine-tags";
+import { maxDaysPerWeek } from "@/lib/programs";
 
 export const metadata = { title: "Rutinas" };
 
@@ -20,7 +21,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const [{ data: programs }, { data: workouts }] = await Promise.all([
     supabase
       .from("programs")
-      .select("id, name, goal, tags, updated_at, program_blocks(weeks), workouts(id, est_duration_min)")
+      .select("id, name, goal, tags, updated_at, program_blocks(weeks), workouts(id, est_duration_min, block_id, week_index, day_index)")
       .eq("org_id", org.id)
       .is("athlete_id", null)
       .neq("status", "archived")
@@ -34,13 +35,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       .order("updated_at", { ascending: false }),
   ]);
 
-  const allPrograms = programs ?? [];
+  const allPrograms = (programs ?? []).map((p) => ({ ...p, days: maxDaysPerWeek(p.workouts) }));
   const allWorkouts = workouts ?? [];
   const shownPrograms = allPrograms.filter((p) =>
     matchesFilters({ ...p, minutes: p.workouts.map((w) => w.est_duration_min ?? 60) }, filters),
   );
-  const shownWorkouts = allWorkouts.filter((w) => matchesFilters({ ...w, minutes: [w.est_duration_min ?? 60] }, filters));
-  const filtering = !!(filters.q || filters.dur || filters.tags.length);
+  // «Días por semana» es de las planificaciones: en sesiones sueltas no se aplica.
+  const sessionFilters = { ...filters, dias: undefined };
+  const shownWorkouts = allWorkouts.filter((w) => matchesFilters({ ...w, minutes: [w.est_duration_min ?? 60] }, sessionFilters));
+  const filtering = anyFilter(sessions ? sessionFilters : filters);
 
   const tabClass = (active: boolean) =>
     cn("flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium", active ? "bg-card shadow-sm text-fg" : "text-muted-fg hover:text-fg");
@@ -76,7 +79,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         </Link>
       </div>
 
-      <RoutineFilterBar key={JSON.stringify(filters)} tab={sessions ? "sesiones" : undefined} filters={filters} />
+      <RoutineFilterBar
+        key={JSON.stringify(filters)}
+        tab={sessions ? "sesiones" : undefined}
+        filters={sessions ? sessionFilters : filters}
+        days={sessions ? undefined : dayOptions(allPrograms)}
+      />
       {filtering ? (
         <p className="mt-3 text-sm text-muted-fg" data-testid="resultados">
           {sessions
@@ -99,6 +107,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                       <div className="mt-3 flex flex-wrap gap-1.5">
                         <Badge>{p.program_blocks.length === 1 ? "1 bloque" : `${p.program_blocks.length} bloques`}</Badge>
                         <Badge>{weeks === 1 ? "1 semana" : `${weeks} semanas`}</Badge>
+                        {p.days ? <Badge>{daysLabel(p.days)}</Badge> : null}
                         <Badge tone="accent">{p.workouts.length === 1 ? "1 sesión" : `${p.workouts.length} sesiones`}</Badge>
                         {p.tags.map((t) => (
                           <Badge key={t}>{tagLabel(t)}</Badge>

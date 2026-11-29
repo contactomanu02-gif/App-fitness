@@ -1,6 +1,8 @@
 // Etiquetas fijas de rutinas y planificaciones, para filtrarlas en «Rutinas».
 // Se guardan en programs.tags y workouts.tags (text[]).
 
+export const anyFilter = (f: RoutineFilters) => !!(f.q || f.dur || f.dias || f.tags.length);
+
 export type TagGroup = { key: string; label: string; tags: { v: string; label: string }[] };
 
 export const TAG_GROUPS: TagGroup[] = [
@@ -69,20 +71,33 @@ export const DURATIONS = [
   { v: "larga", label: "Más de 65 min", test: (m: number) => m > 65 },
 ] as const;
 
-export type RoutineFilters = { q?: string; dur?: string; tags: string[] };
+/** Días de entrenamiento por semana de una planificación (filtro «Días»). */
+export const daysLabel = (n: number) => (n === 1 ? "1 día por semana" : `${n} días por semana`);
+
+/** Las cantidades de días que hay en la lista, de menor a mayor (así el filtro solo ofrece opciones con resultados). */
+export const dayOptions = (rs: { days?: number }[]) =>
+  [...new Set(rs.map((r) => r.days ?? 0).filter((d) => d > 0))].sort((a, b) => a - b);
+
+export type RoutineFilters = { q?: string; dur?: string; dias?: number; tags: string[] };
 
 export function parseFilters(sp: Record<string, string | string[] | undefined>): RoutineFilters {
   const one = (k: string) => (Array.isArray(sp[k]) ? sp[k]?.[0] : sp[k]) as string | undefined;
   const tags = TAG_GROUPS.map((g) => one(g.key)).filter((v): v is string => !!v && ALL_TAGS.has(v));
   const dur = one("dur");
-  return { q: one("q")?.trim() || undefined, dur: DURATIONS.some((d) => d.v === dur) ? dur : undefined, tags };
+  const dias = Number(one("dias"));
+  return {
+    q: one("q")?.trim() || undefined,
+    dur: DURATIONS.some((d) => d.v === dur) ? dur : undefined,
+    dias: Number.isInteger(dias) && dias >= 1 && dias <= 7 ? dias : undefined,
+    tags,
+  };
 }
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-/** ¿La rutina cumple los filtros? «Cualquier deporte» entra en todos los deportes. */
+/** ¿La rutina cumple los filtros? «Cualquier deporte» entra en todos los deportes. `days` solo lo tienen las planificaciones. */
 export function matchesFilters(
-  r: { name: string; goal: string | null; tags: string[]; minutes?: number[] },
+  r: { name: string; goal: string | null; tags: string[]; minutes?: number[]; days?: number },
   f: RoutineFilters,
 ): boolean {
   if (f.q && !norm(`${r.name} ${r.goal ?? ""}`).includes(norm(f.q))) return false;
@@ -94,5 +109,6 @@ export function matchesFilters(
     const d = DURATIONS.find((x) => x.v === f.dur)!;
     if (!(r.minutes ?? []).some((m) => d.test(m))) return false;
   }
+  if (f.dias && r.days !== f.dias) return false;
   return true;
 }
