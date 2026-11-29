@@ -27,13 +27,15 @@ test("torneos sin perder la planificación", async ({ page }, info) => {
   await coach.client.rpc("save_workout", { p_workout: w!.id, p_data: { name: "Fuerza total", intensity_pct: 80, items: [{ exercise_id: ex![0].id, sets: "4", reps: "6" }] } });
   await coach.client.rpc("assign_workout", { p_workout: w!.id, p_athletes: [id], p_start: monday, p_weekdays: [1, 3, 5], p_weeks: 4 });
   const fri = addDays(monday, 7 + 4);
-  const dates = async () => (await admin.from("scheduled_workouts").select("date").eq("athlete_id", id).order("date")).data!.map((r) => r.date);
+  const dates = async () => (await admin.from("scheduled_workouts").select("date").eq("athlete_id", id).is("auto_event", null).order("date")).data!.map((r) => r.date);
+  const extra = async () => (await admin.from("scheduled_workouts").select("date, workouts(name)").eq("athlete_id", id).not("auto_event", "is", null)).data!;
   const week = async (from: string) =>
     (
       await admin
         .from("scheduled_workouts")
         .select("date, workouts(intensity_pct, workout_items(sets))")
         .eq("athlete_id", id)
+        .is("auto_event", null)
         .gte("date", from)
         .lt("date", addDays(from, 7))
     ).data!.map((r) => {
@@ -64,6 +66,8 @@ test("torneos sin perder la planificación", async ({ page }, info) => {
   const after = await dates();
   expect(after).not.toContain(fri);
   expect(after.length).toBe(original.length);
+  // El día del torneo se agregó la sesión «Durante el torneo»
+  expect((await extra()).map((r) => [r.date, (r.workouts as unknown as { name: string }).name])).toEqual([[fri, "Durante el torneo · Movilidad, fuerza y técnica 30 min"]]);
   expect(await week(monday)).toEqual([[70, 3], [70, 3], [70, 3]]); // descarga: 70 % y 3 series
   expect(await week(addDays(monday, 7))).toEqual([[80, 2], [80, 2], [80, 2]]); // semana de torneo: mismo %, mitad de series
   expect((await week(addDays(monday, 14))).every(([, sets]) => sets === 4)).toBe(true); // después: series normales
@@ -84,6 +88,7 @@ test("torneos sin perder la planificación", async ({ page }, info) => {
   await expect(page.getByText("Listo: la planificación volvió a como estaba antes de los torneos.")).toBeVisible();
   expect(await dates()).toEqual(original);
   expect(await week(addDays(monday, 7))).toEqual([[80, 4], [80, 4], [80, 4]]);
+  expect(await extra()).toEqual([]);
   await expect(page.getByTestId("volver-original")).toHaveCount(0);
 
   // Con la original, la sesión vuelve a pisar el torneo: se mueve a mano y se adapta con el botón

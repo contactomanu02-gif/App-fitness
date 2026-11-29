@@ -33,7 +33,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       .order("start_date"),
     supabase
       .from("scheduled_workouts")
-      .select("id, date, status, workout_id, workouts(name, intensity_pct)")
+      .select("id, date, status, workout_id, auto_event, workouts(name, intensity_pct)")
       .eq("athlete_id", id)
       .gte("date", first)
       .lte("date", last)
@@ -51,7 +51,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const kitWorkouts = new Set((kits ?? []).flatMap((k) => k.workout_ids));
   const sessions = (sched ?? [])
     .filter((s) => s.workouts)
-    .map((s) => ({ id: s.id, date: s.date, status: s.status, name: s.workouts!.name, pct: s.workouts!.intensity_pct, kit: kitWorkouts.has(s.workout_id) }));
+    .map((s) => ({ id: s.id, date: s.date, status: s.status, name: s.workouts!.name, pct: s.workouts!.intensity_pct, kit: kitWorkouts.has(s.workout_id) || !!s.auto_event }));
 
   return (
     <div className="mx-auto max-w-3xl">

@@ -634,6 +634,44 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"plan_removed": {
+                  Row: {
+                    "athlete_id": string,"date": string,"event_id": string | null,"id": string,"org_id": string,"program_id": string | null,"removed_at": string,"workout_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "athlete_id": string,"date": string,"event_id"?: string | null,"id"?: string,"org_id": string,"program_id"?: string | null,"removed_at"?: string,"workout_id": string
+                  }
+                  Update: {
+                    "athlete_id"?: string,"date"?: string,"event_id"?: string | null,"id"?: string,"org_id"?: string,"program_id"?: string | null,"removed_at"?: string,"workout_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "plan_removed_athlete_id_fkey"
+      columns: ["athlete_id"]
+isOneToOne: false
+      referencedRelation: "athletes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "plan_removed_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "plan_removed_program_id_fkey"
+      columns: ["program_id"]
+isOneToOne: false
+      referencedRelation: "programs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "plan_removed_workout_id_fkey"
+      columns: ["workout_id"]
+isOneToOne: true
+      referencedRelation: "workouts"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"profiles": {
                   Row: {
                     "avatar_url": string | null,"created_at": string,"email": string | null,"full_name": string,"id": string,"timezone": string,"updated_at": string
@@ -722,14 +760,14 @@ isOneToOne: false
                   ]
                 },"scheduled_workouts": {
                   Row: {
-                    "athlete_id": string,"comment": string | null,"completed_at": string | null,"created_at": string,"date": string,"duration_min": number | null,"id": string,"org_id": string,"original_date": string | null,"pain": boolean,"pain_area": string | null,"pain_level": number | null,"program_id": string | null,"session_rpe": number | null,"started_at": string | null,"status": string,"updated_at": string,"workout_id": string
+                    "athlete_id": string,"auto_event": string | null,"comment": string | null,"completed_at": string | null,"created_at": string,"date": string,"duration_min": number | null,"id": string,"org_id": string,"original_date": string | null,"pain": boolean,"pain_area": string | null,"pain_level": number | null,"program_id": string | null,"session_rpe": number | null,"started_at": string | null,"status": string,"updated_at": string,"workout_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "athlete_id": string,"comment"?: string | null,"completed_at"?: string | null,"created_at"?: string,"date": string,"duration_min"?: number | null,"id"?: string,"org_id": string,"original_date"?: string | null,"pain"?: boolean,"pain_area"?: string | null,"pain_level"?: number | null,"program_id"?: string | null,"session_rpe"?: number | null,"started_at"?: string | null,"status"?: string,"updated_at"?: string,"workout_id": string
+                    "athlete_id": string,"auto_event"?: string | null,"comment"?: string | null,"completed_at"?: string | null,"created_at"?: string,"date": string,"duration_min"?: number | null,"id"?: string,"org_id": string,"original_date"?: string | null,"pain"?: boolean,"pain_area"?: string | null,"pain_level"?: number | null,"program_id"?: string | null,"session_rpe"?: number | null,"started_at"?: string | null,"status"?: string,"updated_at"?: string,"workout_id": string
                   }
                   Update: {
-                    "athlete_id"?: string,"comment"?: string | null,"completed_at"?: string | null,"created_at"?: string,"date"?: string,"duration_min"?: number | null,"id"?: string,"org_id"?: string,"original_date"?: string | null,"pain"?: boolean,"pain_area"?: string | null,"pain_level"?: number | null,"program_id"?: string | null,"session_rpe"?: number | null,"started_at"?: string | null,"status"?: string,"updated_at"?: string,"workout_id"?: string
+                    "athlete_id"?: string,"auto_event"?: string | null,"comment"?: string | null,"completed_at"?: string | null,"created_at"?: string,"date"?: string,"duration_min"?: number | null,"id"?: string,"org_id"?: string,"original_date"?: string | null,"pain"?: boolean,"pain_area"?: string | null,"pain_level"?: number | null,"program_id"?: string | null,"session_rpe"?: number | null,"started_at"?: string | null,"status"?: string,"updated_at"?: string,"workout_id"?: string
                   }
                   Relationships: [
                     {
@@ -1092,6 +1130,7 @@ isOneToOne: false
 "my_schedule":
 { Args: { "p_scheduled": string }; Returns: {
               "athlete_id": string,
+"auto_event": string | null,
 "comment": string | null,
 "completed_at": string | null,
 "created_at": string,
@@ -1131,6 +1170,9 @@ isOneToOne: false
 "remove_competition_kit":
 { Args: { "p_event": string }; Returns: undefined
                            },
+"remove_sessions":
+{ Args: { "p_athlete": string,"p_event"?: string,"p_ids": (string)[] }; Returns: number
+                           },
 "reopen_session":
 { Args: { "p_scheduled": string }; Returns: undefined
                            },
@@ -1139,6 +1181,9 @@ isOneToOne: false
                            },
 "restore_plan":
 { Args: { "p_athlete": string }; Returns: number
+                           },
+"return_removed":
+{ Args: { "p_athlete": string,"p_ids": (string)[] }; Returns: number
                            },
 "save_assessment":
 { Args: { "p_assessment": string,"p_athlete": string,"p_date": string,"p_notes": string,"p_results": Json }; Returns: string
@@ -1184,6 +1229,9 @@ isOneToOne: false
                            },
 "storage_org":
 { Args: { "p_name": string }; Returns: string
+                           },
+"sync_tournament_sessions":
+{ Args: { "p_athlete": string,"p_days": Json,"p_template": string }; Returns: number
                            },
 "trigger_daily_push":
 { Args: Record<PropertyKey, never>; Returns: undefined

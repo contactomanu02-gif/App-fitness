@@ -116,3 +116,58 @@ export const DAY_TEMPLATE = {
     { name: "Swing en potencia", group_label: "D", sets: 1, reps: "5", notes: "Con tu palo, de suave a fuerte. Terminá con dos swings a tu velocidad de juego." },
   ],
 };
+
+/**
+ * Sesión que la app agrega sola en cada día de un torneo de 3 estrellas o más cuando
+ * reestructura la planificación: movilidad, algo de fuerza liviana, técnica aplicada en el
+ * gimnasio y stretching. Empieza por zona media, bloques de 3 o 4 ejercicios, solo %.
+ */
+export const DURING_TEMPLATE = {
+  nombre: "Durante el torneo · Movilidad, fuerza y técnica 30 min",
+  objetivo: "Mantenerte suelto y fuerte durante el torneo sin cansarte",
+  duracion_min: 30,
+  intensidad: 60,
+  notas: "Para los días de torneo: hacela después de jugar o en un rato libre del día, nunca justo antes de salir. Peso liviano, todo controlado y sin llegar al cansancio.",
+  tags: ["competencia", "durante-torneo", "movilidad", "poco-equipo", "golf"],
+  items: [
+    { name: "Dead bug", group_label: "A", sets: 2, reps: "10", notes: "Zona media suave." },
+    { name: "Bird dog", group_label: "A", sets: 2, reps: "8 c/lado", notes: null },
+    { name: "Plancha lateral", group_label: "A", sets: 2, reps: "20 s c/lado", notes: null },
+    { name: "Sentadilla sin peso", group_label: "B", sets: 1, reps: "10", notes: "Sin peso." },
+    { name: "Estocada lateral", group_label: "B", sets: 1, reps: "6 c/lado", notes: "Sin peso." },
+    { name: "Rotación de cadera 90/90", group_label: "B", sets: 1, reps: "5 c/lado", notes: null },
+    { name: "Libro abierto (open book)", group_label: "B", sets: 1, reps: "6 c/lado", notes: null },
+    { name: "Sentadilla goblet", group_label: "C", sets: 2, reps: "8", notes: "Liviano: te tienen que sobrar muchas repeticiones." },
+    { name: "Remo sentado en polea", group_label: "C", sets: 2, reps: "10", notes: null },
+    { name: "Press Pallof", group_label: "C", sets: 2, reps: "8 c/lado", notes: null },
+    { name: "Swing en polea", group_label: "D", sets: 2, reps: "6 c/lado", notes: "Copiá tu swing con poco peso, buscando la secuencia." },
+    { name: "Rotación con palo en postura de golf", group_label: "D", sets: 2, reps: "8 c/lado", notes: null },
+    { name: "Lanzamiento rotacional de pelota medicinal", group_label: "D", sets: 2, reps: "4 c/lado", notes: "Pelota liviana, al 60 %." },
+    { name: "Estiramiento de glúteo (figura 4)", group_label: "E", sets: 1, reps: "30 s c/lado", notes: null },
+    { name: "Estiramiento de isquiotibiales con banda", group_label: "E", sets: 1, reps: "30 s c/lado", notes: null },
+    { name: "Estiramiento de psoas", group_label: "E", sets: 1, reps: "30 s c/lado", notes: null },
+    { name: "Postura del niño", group_label: "E", sets: 1, reps: "40 s", notes: null },
+  ],
+};
+
+/** Torneos que llevan sesión «Durante el torneo» (3 estrellas o más). */
+export const DURING_MIN_IMPORTANCE = 3;
+
+/** Días en que va la sesión «Durante el torneo» (cada día de juego, hasta 7, de hoy en adelante). */
+export function duringDays(
+  comps: { id: string; start_date: string; end_date: string; importance: number | null }[],
+  today: string,
+): { date: string; event: string }[] {
+  const seen = new Set<string>();
+  const out: { date: string; event: string }[] = [];
+  const sorted = [...comps].sort((a, b) => (b.importance ?? 3) - (a.importance ?? 3));
+  for (const c of sorted) {
+    if ((c.importance ?? 3) < DURING_MIN_IMPORTANCE) continue;
+    for (let d = c.start_date, i = 0; d <= c.end_date && i < 7; d = addDays(d, 1), i++) {
+      if (d < today || seen.has(d)) continue;
+      seen.add(d);
+      out.push({ date: d, event: c.id });
+    }
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}

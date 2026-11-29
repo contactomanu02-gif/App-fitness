@@ -86,7 +86,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         >
           <TrendingDown size={17} className="mt-0.5 shrink-0 text-accent" aria-hidden />
           <span>
-            <b>Planificación adaptada a sus torneos:</b> {changes === 1 ? "1 sesión tiene" : `${changes} sesiones tienen`} menos carga o cambió de día. Ver cómo quedó o volver a la original →
+            <b>Planificación adaptada a sus torneos:</b> {changes === 1 ? "1 sesión cambió" : `${changes} sesiones cambiaron`} (menos carga, otro día, agregada o quitada por el torneo). Ver cómo quedó o volver a la original →
           </span>
         </Link>
       ) : null}

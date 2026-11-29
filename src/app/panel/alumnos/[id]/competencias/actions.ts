@@ -4,7 +4,7 @@ import { requireStaff } from "@/lib/session";
 import { addDays, isValidISO, isoDow, mondayOf, todayISO } from "@/lib/dates";
 import { DAY_TEMPLATE, kitSlots } from "@/lib/tournament";
 import { movesForKit } from "@/lib/tournament-fit";
-import { adaptPlan, kitWorkoutIds, weekdayNumbers } from "@/lib/adapt-plan";
+import { adaptPlan, ensureLibrarySession, kitWorkoutIds, weekdayNumbers } from "@/lib/adapt-plan";
 const refresh = () => {
   revalidatePath("/panel", "layout");
   revalidatePath("/app", "layout");
@@ -26,6 +26,18 @@ export async function moveForTournaments(athleteId: string, moves: { id: string;
   if (error) return { error: "No pudimos mover las sesiones. Probá de nuevo." };
   refresh();
   return { ok: `Listo: ${n === 1 ? "1 sesión movida" : `${n} sesiones movidas`}. La planificación sigue completa.` };
+}
+
+/** Quita sesiones que pisan un torneo (quedan guardadas: vuelven con «Volver a la original»). */
+export async function removeForTournaments(athleteId: string, ids: string[]): Promise<{ error?: string; ok?: string }> {
+  const ctx = await ownAthlete(athleteId);
+  if (!ctx) return { error: "No encontramos al alumno." };
+  const list = (ids ?? []).filter((id) => typeof id === "string");
+  if (!list.length || list.length !== ids.length || list.length > 60) return { error: "Elegí qué sesiones quitar." };
+  const { data: n, error } = await ctx.supabase.rpc("remove_sessions", { p_athlete: athleteId, p_ids: list });
+  if (error) return { error: "No pudimos quitar las sesiones. Probá de nuevo." };
+  refresh();
+  return { ok: `Listo: ${n === 1 ? "1 sesión quitada" : `${n} sesiones quitadas`} por el torneo. Si cambiás de idea, «Volver a la original» las devuelve.` };
 }
 
 /** Corre todo lo pendiente desde una fecha, 1 a 4 semanas para adelante. */
@@ -95,10 +107,10 @@ export async function applyPlan(athleteId: string, input: ApplyInput): Promise<{
     const dates = [...new Set(input.activation.dates)].filter((d) => isValidISO(d) && d >= today).slice(0, 20);
     // Si ese día ya tenía sesiones pendientes, se reemplazan por la activación (la plantilla queda).
     const { data: busy } = dates.length
-      ? await supabase.from("scheduled_workouts").select("workout_id, date, status").eq("athlete_id", athleteId).in("date", dates)
+      ? await supabase.from("scheduled_workouts").select("workout_id, date, status, auto_event").eq("athlete_id", athleteId).in("date", dates)
       : { data: [] };
     const done = new Set((busy ?? []).filter((b) => b.status !== "planned").map((b) => b.date));
-    const replace = (busy ?? []).filter((b) => b.status === "planned").map((b) => b.workout_id);
+    const replace = (busy ?? []).filter((b) => b.status === "planned" && !b.auto_event).map((b) => b.workout_id);
     if (replace.length) await supabase.from("workouts").delete().in("id", replace).eq("athlete_id", athleteId);
     for (const d of dates) {
       if (done.has(d)) continue; // ya entrenó ese día: no se toca
@@ -218,40 +230,7 @@ export async function removeKit(athleteId: string, eventId: string): Promise<{ e
 /** Crea en la biblioteca la sesión modelo de activación para el día del torneo. */
 export async function createDayTemplate(): Promise<{ error?: string; id?: string; name?: string }> {
   const { supabase, org } = await requireStaff();
-  const { data: existing } = await supabase
-    .from("workouts")
-    .select("id, name")
-    .eq("org_id", org.id)
-    .is("program_id", null)
-    .is("athlete_id", null)
-    .eq("name", DAY_TEMPLATE.nombre)
-    .maybeSingle();
-  if (existing) return existing;
-  const names = [...new Set(DAY_TEMPLATE.items.map((i) => i.name))];
-  const { data: lib } = await supabase
-    .from("exercises")
-    .select("id, name, org_id")
-    .or(`org_id.is.null,org_id.eq.${org.id}`)
-    .eq("archived", false)
-    .in("name", names);
-  const ids = new Map<string, string>();
-  for (const e of lib ?? []) if (!ids.has(e.name.toLowerCase()) || e.org_id) ids.set(e.name.toLowerCase(), e.id);
-  const missing = names.filter((n) => !ids.has(n.toLowerCase()));
-  if (missing.length) return { error: `Faltan en la biblioteca: ${missing.join(", ")}.` };
-  const { data: res, error } = await supabase.rpc("import_routine", {
-    p_org: org.id,
-    p_data: {
-      tipo: "sesion",
-      nombre: DAY_TEMPLATE.nombre,
-      objetivo: DAY_TEMPLATE.objetivo,
-      duracion_min: DAY_TEMPLATE.duracion_min,
-      notas: DAY_TEMPLATE.notas,
-      items: DAY_TEMPLATE.items.map((i) => ({ exercise_id: ids.get(i.name.toLowerCase()), group_label: i.group_label, sets: i.sets, reps: i.reps, notes: i.notes })),
-    } as never,
-  });
-  if (error || !res) return { error: "No pudimos crear la sesión. Probá de nuevo." };
-  const id = (res as { id: string }).id;
-  await supabase.from("workouts").update({ tags: DAY_TEMPLATE.tags }).eq("id", id);
-  revalidatePath("/panel/rutinas", "layout");
-  return { id, name: DAY_TEMPLATE.nombre };
+  const r = await ensureLibrarySession(supabase, org.id, DAY_TEMPLATE);
+  if (r.created) revalidatePath("/panel/rutinas", "layout");
+  return { error: r.error, id: r.id, name: r.name };
 }
