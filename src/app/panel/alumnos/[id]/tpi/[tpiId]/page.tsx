@@ -77,7 +77,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; t
         </p>
       ) : null}
 
-      <div className="mt-5 grid gap-4 lg:grid-cols-[1fr_320px]">
+      <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-[1fr_320px]">
         <div className="space-y-4">
           <section>
             <h2 className="mb-3 text-2xl">Propuesta de correctivos</h2>

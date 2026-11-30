@@ -52,7 +52,7 @@ export function ResetLinkPanel({
     <form action={formAction} className="space-y-2">
       <FormError message={state?.error} />
       <p className="text-sm text-muted-fg">¿Se olvidó la contraseña? Generá un enlace y mandáselo por WhatsApp.</p>
-      <SubmitButton size="sm" variant="outline" pendingText="Generando…">
+      <SubmitButton size="sm" variant="outline" pendingText="Generando…" className="h-auto min-h-9 max-w-full py-1.5 whitespace-normal">
         <KeyRound size={16} /> Enlace para contraseña nueva
       </SubmitButton>
     </form>

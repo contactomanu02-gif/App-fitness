@@ -12,7 +12,7 @@ export function ChallengeForm({ action, initial, submitLabel = "Guardar" }: { ac
   const k = initial?.title ?? "nuevo";
   return (
     <form onSubmit={onSubmit} className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-[1fr_160px_110px]">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_160px_110px]">
         <Field label="Nombre" htmlFor={`t-${k}`}>
           <Input id={`t-${k}`} name="title" defaultValue={initial?.title} required maxLength={80} placeholder="Ej.: De la cinta al trote" />
         </Field>

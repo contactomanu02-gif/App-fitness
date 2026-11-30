@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { Archivo, Geist_Mono } from "next/font/google";
 import { ThemeProvider } from "@/components/theme";
 import { ServiceWorkerRegister } from "@/components/sw-register";
+import { ZoomLock } from "@/components/zoom-lock";
 import { Splash } from "@/components/brand/splash";
 import "./globals.css";
 
@@ -35,6 +36,9 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  // Zoom fijo (pedido de Manu): sin pellizcar ni zoom automático al tocar un campo en iPhone
+  maximumScale: 1,
+  userScalable: false,
   viewportFit: "cover",
   themeColor: "#0b0b0b",
 };
@@ -47,6 +51,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ThemeProvider>{children}</ThemeProvider>
         <NavProgress />
         <ServiceWorkerRegister />
+        <ZoomLock />
       </body>
     </html>
   );

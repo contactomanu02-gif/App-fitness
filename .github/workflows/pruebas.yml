@@ -54,6 +54,7 @@ jobs:
           pnpm start > /tmp/next.log 2>&1 &
           for i in $(seq 60); do curl -sf -o /dev/null http://localhost:3000/ingresar && break; sleep 1; done
           npx playwright test --trace off
+          npx playwright test --config playwright.desborde.config.ts --trace off
           pkill -f next-server || true
       - name: Versión para Cloudflare
         run: |

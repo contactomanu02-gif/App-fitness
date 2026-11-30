@@ -183,7 +183,7 @@ export default async function Page() {
             </Card>
           ) : null}
 
-          <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
             <Card>
               <CardHeader title="Baja adherencia" subtitle="Menos del 60% en los últimos 14 días" />
               {low.length ? (

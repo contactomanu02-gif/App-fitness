@@ -114,7 +114,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       <WeeklyLoadCard className="mt-4" weeks={load.weeks} warnings={load.warnings} />
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader title="Cumplimiento semanal" subtitle="Sesiones hechas sobre las agendadas hasta hoy" />
           <div className="px-4 pb-4">

@@ -113,7 +113,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
         </Card>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader title="Nuevo desafío" subtitle="Armalo a tu medida" />
           <div className="px-5 pb-5">

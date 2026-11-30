@@ -102,6 +102,15 @@
 /* La pantalla queda fija: sin rebote ni "estirarse" al llegar arriba o abajo */
 html, body {
   overscroll-behavior: none;
+  /* Zoom fijo: se puede desplazar pero no pellizcar ni tocar dos veces para agrandar */
+  touch-action: pan-x pan-y;
+}
+
+/* Nunca desplazamiento hacia los costados: si algo es más ancho que la pantalla,
+   se recorta en vez de correr toda la página (clip no rompe los encabezados fijos) */
+html, body {
+  max-width: 100%;
+  overflow-x: clip;
 }
 
 body {
