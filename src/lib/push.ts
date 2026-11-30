@@ -64,15 +64,15 @@ export function dailyMessage(firstName: string, sessions: { id: string; name: st
   };
 }
 
-/** Texto del recordatorio de la tarde, cuando la sesión de hoy todavía no está marcada. */
+/** Texto del recordatorio de la tarde, cuando la sesión de hoy todavía no está marcada (texto elegido por Manu). */
 export function pendingMessage(firstName: string, sessions: { id: string; name: string }[]): PushMessage {
   const [first] = sessions;
   const body =
     sessions.length === 1
-      ? `Todavía te queda ${first.name}. Cuando termines, marcala en la app.`
-      : `Todavía te quedan ${sessions.length} sesiones: ${sessions.map((s) => s.name).join(", ")}.`;
+      ? `${firstName ? `${firstName}, t` : "T"}odavía te queda ${first.name}. Si ya entrenaste, marcala en la app.`
+      : `${firstName ? `${firstName}, t` : "T"}odavía te quedan ${sessions.length} sesiones: ${sessions.map((s) => s.name).join(", ")}.`;
   return {
-    title: `${firstName ? `${firstName}, ` : ""}¿llegás a entrenar hoy?`,
+    title: "No me digas que no fuiste a entrenar! 😡",
     body,
     url: sessions.length === 1 ? `/app/sesion/${first.id}` : "/app",
     tag: "sesion-pendiente",
