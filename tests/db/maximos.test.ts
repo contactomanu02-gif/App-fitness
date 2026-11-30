@@ -54,7 +54,7 @@ describe("test de máximos (1RM)", () => {
   it("el alumno lo lee pero no lo puede cambiar; otro entrenador no lo ve", async () => {
     const mine = await st.from("max_test_results").select("est_max_kg, max_tests(tested_on)");
     expect(mine.data).toHaveLength(1);
-    expect(mine.data![0].max_tests?.tested_on).toBe("2026-11-30");
+    expect((mine.data![0].max_tests as unknown as { tested_on: string }).tested_on).toBe("2026-11-30");
     const hack = await st.rpc("save_max_test", { p_test: null as unknown as string, p_athlete: athleteId, p_date: "2026-11-30", p_notes: "", p_results: [{ exercise_id: squat, weight_kg: 300, reps: 1 }] });
     expect(hack.error).not.toBeNull();
     await st.from("max_test_results").update({ est_max_kg: 300 }).eq("athlete_id", athleteId);
