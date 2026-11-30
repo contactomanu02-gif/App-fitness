@@ -49,15 +49,16 @@ export async function pushToStaff(orgId: string, msg: PushMessage) {
   }
 }
 
-/** Texto del aviso de la mañana según las sesiones del día. */
+/** Texto del aviso de la mañana según las sesiones del día (título elegido por Manu). */
 export function dailyMessage(firstName: string, sessions: { id: string; name: string }[]): PushMessage {
   const [first] = sessions;
+  const who = firstName ? `${firstName}, h` : "H";
   const body =
     sessions.length === 1
-      ? `Hoy te toca ${first.name}. ¡A entrenar!`
-      : `Hoy tenés ${sessions.length} sesiones: ${sessions.map((s) => s.name).join(", ")}.`;
+      ? `${who}oy te toca ${first.name}.`
+      : `${who}oy tenés ${sessions.length} sesiones: ${sessions.map((s) => s.name).join(", ")}.`;
   return {
-    title: `${firstName ? `${firstName}, ` : ""}hoy tenés entrenamiento`,
+    title: "A entrenar!",
     body,
     url: sessions.length === 1 ? `/app/sesion/${first.id}` : "/app",
     tag: "sesion-hoy",

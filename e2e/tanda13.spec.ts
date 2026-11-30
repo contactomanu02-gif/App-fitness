@@ -53,7 +53,7 @@ test("avisos en el celular y enlace de contraseña nueva por WhatsApp", async ({
   const res = await request.post("/api/avisos/diario", { headers: { Authorization: `Bearer ${secret!.value}` } });
   expect(res.status()).toBe(200);
   await expect.poll(() => athletePhone.received.length).toBeGreaterThan(0);
-  expect(athletePhone.received[0]).toMatchObject({ title: "Sofía, hoy tenés entrenamiento", body: "Hoy te toca Tren inferior. ¡A entrenar!" });
+  expect(athletePhone.received[0]).toMatchObject({ title: "A entrenar!", body: "Sofía, hoy te toca Tren inferior." });
   expect(athletePhone.received[0].url).toMatch(/^\/app\/sesion\//);
   expect(athletePhone.authHeaders[0]).toMatch(/^vapid t=.+, k=.+/);
   expect(coachPhone.received).toHaveLength(0);
