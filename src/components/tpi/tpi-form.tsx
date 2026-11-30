@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Field, FormError, Input, Textarea } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 import { useFormAction } from "@/components/use-form-action";
-import { createClient } from "@/lib/supabase/client";
+// El cliente de Supabase (~60 KB) se baja recién al subir un archivo, no al abrir la pantalla.
 import { RATINGS, TPI_TESTS, parseReportText, type Rating, type TpiResult, type TpiSide } from "@/lib/tpi";
 import { cn } from "@/lib/utils";
 
@@ -20,7 +20,7 @@ async function compress(file: File): Promise<Blob> {
   canvas.height = Math.round(bitmap.height * scale);
   canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
-  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("compress"))), "image/webp", 0.85));
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("compress"))), "image/jpeg", 0.85));
 }
 
 /** Saca el texto de un PDF en el navegador (no sale del equipo del entrenador). */
@@ -83,14 +83,15 @@ export function TpiForm({
       let ext = "pdf";
       if (!isPdf) {
         blob = await compress(file);
-        type = "image/webp";
-        ext = "webp";
+        type = "image/jpeg"; // JPEG: Safari (iPhone) no sabe generar WebP y mandaba un PNG pesado
+        ext = "jpg";
       }
       if (blob.size > 10 * 1024 * 1024) {
         setFileError("El archivo pesa más de 10 MB. Probá con una versión más liviana.");
         return;
       }
       const path = `${orgId}/${athleteId}/${crypto.randomUUID()}.${ext}`;
+      const { createClient } = await import("@/lib/supabase/client");
       const { error } = await createClient().storage.from("tpi-reports").upload(path, blob, { contentType: type });
       if (error) {
         setFileError("No pudimos subir el archivo. Probá de nuevo.");

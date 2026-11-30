@@ -7,7 +7,7 @@ import { FormError, FormNotice, Select } from "@/components/ui/form";
 import { SubmitButton } from "@/components/submit-button";
 import { ConfirmAction } from "@/components/confirm-action";
 import { useFormAction } from "@/components/use-form-action";
-import { WEEKDAYS } from "@/lib/programs";
+import { WEEKDAYS } from "@/lib/shared/programs";
 import { moveScheduledForm, type AgendaState } from "../../../agenda-actions";
 import { Field, Input } from "@/components/ui/form";
 import { deleteWorkout, duplicateWorkout, placeWorkout, saveAsTemplate, type FormState } from "../../actions";

@@ -6,7 +6,7 @@ import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { useFormAction } from "@/components/use-form-action";
 import { Field, FormError, Input, Select, Textarea } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
-import { DAYS, LEVELS, type SportField } from "@/lib/athletes";
+import { DAYS, LEVELS, type SportField } from "@/lib/shared/athletes";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { checkAccount, registerAthlete } from "./actions";

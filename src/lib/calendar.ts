@@ -1,12 +1,7 @@
 import { z } from "@/lib/zod";
 import { isValidISO } from "@/lib/dates";
 
-export const EVENT_KINDS = [
-  { v: "torneo", label: "Torneo" },
-  { v: "viaje", label: "Viaje" },
-  { v: "descanso", label: "Descanso" },
-  { v: "otro", label: "Otro" },
-] as const;
+export * from "@/lib/shared/calendar";
 
 const optText = (max: number) =>
   z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : typeof v === "string" ? v.trim() : v ?? null), z.string().max(max).nullable());
@@ -29,10 +24,3 @@ export const eventSchema = z
     message: "Un evento puede durar hasta 60 días",
     path: ["end_date"],
   });
-
-export const SCHEDULE_STATUS = [
-  { v: "planned", label: "Pendiente" },
-  { v: "done", label: "Completada" },
-  { v: "partial", label: "Hecha en parte" },
-  { v: "skipped", label: "No realizada" },
-] as const;

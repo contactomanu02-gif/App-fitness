@@ -4,10 +4,10 @@ import { Card } from "@/components/ui/card";
 import { Field, FormError, Input, Textarea } from "@/components/ui/form";
 import { SubmitButton } from "@/components/submit-button";
 import { useFormAction } from "@/components/use-form-action";
-import { FINISH_STATUS, RPE_HINT } from "@/lib/tracking";
+import { FINISH_STATUS, RPE_HINT } from "@/lib/shared/tracking";
 import { cn } from "@/lib/utils";
 import { FEELS, maxFromSession, type Feel } from "@/lib/intensity";
-import { fmtKg } from "@/lib/progress";
+import { fmtKg } from "@/lib/shared/progress";
 import { finishSession, type FinishState } from "../../../actions";
 
 // Escala de esfuerzo: verde (fácil) → amarillo → rojo (máximo). Clases literales para Tailwind.

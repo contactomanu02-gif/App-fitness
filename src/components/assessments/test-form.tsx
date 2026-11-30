@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Field, FormError, FormNotice, Input, Select, Textarea } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 import { useFormAction } from "@/components/use-form-action";
-import { TEST_CATEGORIES, TEST_KINDS, fmtNum, type AssessmentTest } from "@/lib/assessments";
+import { TEST_CATEGORIES, TEST_KINDS, fmtNum, type AssessmentTest } from "@/lib/shared/assessments";
 
 type State = { error?: string; ok?: string } | undefined;
 

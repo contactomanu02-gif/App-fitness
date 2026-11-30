@@ -17,7 +17,7 @@ export async function saveTpi(athleteId: string, screenId: string | null, _: Tpi
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Elegí la fecha del test." };
   const path = String(form.get("report_path") ?? "").trim();
   const type = String(form.get("report_type") ?? "");
-  const validPath = path && path.startsWith(`${org.id}/${athleteId}/`) && /^[0-9a-f-]+\/[0-9a-f-]+\/[0-9a-f-]+\.(pdf|webp)$/.test(path) && TYPES.has(type);
+  const validPath = path && path.startsWith(`${org.id}/${athleteId}/`) && /^[0-9a-f-]+\/[0-9a-f-]+\/[0-9a-f-]+\.(pdf|webp|jpg)$/.test(path) && TYPES.has(type);
   const { data: id, error } = await supabase.rpc("save_tpi_screen", {
     p_screen: screenId as string,
     p_athlete: athleteId,

@@ -2,7 +2,7 @@
 import { useState, useTransition } from "react";
 import { Check, Lock, Trophy, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { challengeProgress, type ChallengeStep } from "@/lib/challenges";
+import { challengeProgress, type ChallengeStep } from "@/lib/shared/challenges";
 import { cn } from "@/lib/utils";
 import { logChallenge, undoChallenge } from "@/app/app/actions";
 import { CHALLENGE_TONES, ChallengeIcon } from "./challenge-icon";

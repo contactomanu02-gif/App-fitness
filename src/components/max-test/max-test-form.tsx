@@ -6,7 +6,7 @@ import { Field, FormError, Input, Select, Textarea } from "@/components/ui/form"
 import { Button } from "@/components/ui/button";
 import { useFormAction } from "@/components/use-form-action";
 import { MAX_TEST_REPS, testMax } from "@/lib/max-test";
-import { fmtKg } from "@/lib/progress";
+import { fmtKg } from "@/lib/shared/progress";
 
 type State = { error?: string } | undefined;
 export type TestRow = { id: string; name: string; kg: number | null; reps: number | null; prev?: { max: number; date: string } | null };

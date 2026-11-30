@@ -5,7 +5,7 @@ import { Check, ClipboardCopy, ExternalLink } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Textarea } from "@/components/ui/form";
-import { buildExport, type ExportInput } from "@/lib/claude-bridge";
+import { buildExport, type ExportInput } from "@/lib/shared/claude-bridge";
 
 export function ExportPanel({ input }: { input: ExportInput }) {
   const [request, setRequest] = useState("");

@@ -3,7 +3,7 @@
  * cuántas repeticiones le tienen que sobrar y cuántos kilos poner en cada
  * ejercicio a partir de los pesos que carga una vez por mes.
  */
-import { estimated1RM, type Lift } from "@/lib/progress";
+import { estimated1RM, type Lift } from "@/lib/shared/progress";
 
 /**
  * Repeticiones máximas que se pueden hacer con cada % del máximo

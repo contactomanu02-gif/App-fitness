@@ -36,9 +36,9 @@ import {
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
 import { Field, FormError, Input, Textarea } from "@/components/ui/form";
-import { CATEGORIES } from "@/lib/exercises";
-import { labelOf } from "@/lib/athletes";
-import { displayLabels, groupLabels } from "@/lib/programs";
+import { CATEGORIES } from "@/lib/shared/exercises";
+import { labelOf } from "@/lib/shared/athletes";
+import { displayLabels, groupLabels } from "@/lib/shared/programs";
 import { cn } from "@/lib/utils";
 import { saveWorkout } from "../../actions";
 import { TagPicker } from "@/components/tag-picker";
