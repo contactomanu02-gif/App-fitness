@@ -3,7 +3,7 @@
  * con 2 a 10 se estima con la calculadora de RM (Wathan), la misma de toda la app.
  * Los resultados mandan sobre los kilos sugeridos hasta que haya algo más nuevo.
  */
-import { estimated1RM } from "@/lib/progress";
+import { estimated1RM } from "@/lib/shared/progress";
 import type { OwnMaxes } from "@/lib/intensity";
 
 /** Ejercicios que se proponen en cada test (el entrenador puede sumar otros de la biblioteca). */

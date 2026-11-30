@@ -1,5 +1,5 @@
-import { CATEGORIES } from "@/lib/exercises";
-import { labelOf } from "@/lib/athletes";
+import { CATEGORIES } from "@/lib/shared/exercises";
+import { labelOf } from "@/lib/shared/athletes";
 import { cn } from "@/lib/utils";
 
 // Un color por tipo de ejercicio (clases literales para que Tailwind las genere).

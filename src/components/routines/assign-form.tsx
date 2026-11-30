@@ -4,7 +4,7 @@ import { Card } from "@/components/ui/card";
 import { Field, FormError, FormNotice, Input } from "@/components/ui/form";
 import { SubmitButton } from "@/components/submit-button";
 import { useFormAction } from "@/components/use-form-action";
-import { WEEKDAYS } from "@/lib/programs";
+import { WEEKDAYS } from "@/lib/shared/programs";
 import { cn } from "@/lib/utils";
 
 type State = { error?: string; ok?: string } | undefined;

@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState, useTransition } from "react";
 import { ImagePlus, X } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+// El cliente de Supabase (~60 KB) se baja recién al subir un archivo, no al abrir la pantalla.
 import { addExerciseMedia, removeExerciseMedia } from "@/app/panel/ejercicios/actions";
 import { FormError } from "@/components/ui/form";
 
@@ -37,8 +37,9 @@ export function MediaUploader({
     if (!files?.length) return;
     setError(null);
     setBusy(true);
-    const supabase = createClient();
     try {
+      const { createClient } = await import("@/lib/supabase/client");
+      const supabase = createClient();
       for (const file of Array.from(files).slice(0, 6)) {
         if (!file.type.startsWith("image/")) {
           setError("Solo se pueden subir imágenes.");

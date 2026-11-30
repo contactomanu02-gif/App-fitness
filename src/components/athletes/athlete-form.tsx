@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useFormAction } from "@/components/use-form-action";
-import { DAYS, LEVELS, type SportField } from "@/lib/athletes";
+import { DAYS, LEVELS, type SportField } from "@/lib/shared/athletes";
 import { Field, FormError, Input, Select, Textarea } from "@/components/ui/form";
 import { Card } from "@/components/ui/card";
 import { SubmitButton } from "@/components/submit-button";

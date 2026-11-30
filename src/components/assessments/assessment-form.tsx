@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Field, FormError, Input, Textarea } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 import { useFormAction } from "@/components/use-form-action";
-import { SIDES, TEST_CATEGORIES, fmtNum, sidesOf, type AssessmentTest, type ResultRow } from "@/lib/assessments";
+import { SIDES, TEST_CATEGORIES, fmtNum, sidesOf, type AssessmentTest, type ResultRow } from "@/lib/shared/assessments";
 import { cn } from "@/lib/utils";
 
 type State = { error?: string } | undefined;

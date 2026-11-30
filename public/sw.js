@@ -37,6 +37,14 @@ self.addEventListener("activate", (e) =>
       .then(() => self.clients.claim()),
   ),
 );
+// Cada publicación trae archivos nuevos: para que no se acumulen en el celular con los meses,
+// se guardan como máximo MAX_FILES (se borran primero los más viejos; si hacen falta, se vuelven a bajar).
+const MAX_FILES = 250;
+async function trim(c) {
+  const keys = await c.keys();
+  const extra = keys.filter((k) => isStatic(new URL(k.url))).slice(0, Math.max(0, keys.length - MAX_FILES));
+  await Promise.all(extra.map((k) => c.delete(k)));
+}
 // Archivos con nombre único por versión: si ya están guardados, se usan sin ir a internet.
 const isStatic = (url) => url.origin === self.location.origin && url.pathname.startsWith("/_next/static/");
 self.addEventListener("fetch", (e) => {
@@ -62,7 +70,7 @@ self.addEventListener("fetch", (e) => {
         (hit) =>
           (hit && !hit.redirected && hit) ||
           fetch(req).then((res) => {
-            if (res.ok && res.type === "basic" && !res.redirected) c.put(req, res.clone());
+            if (res.ok && res.type === "basic" && !res.redirected) c.put(req, res.clone()).then(() => trim(c)).catch(() => {});
             return res;
           }),
       ),

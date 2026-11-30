@@ -2,7 +2,7 @@
 
 import { Maximize, Minimize, Pause, Play, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { parseVideoUrl } from "@/lib/exercises";
+import { parseVideoUrl } from "@/lib/shared/exercises";
 
 /* Reproductor de YouTube con controles propios.
  * El video de YouTube queda debajo de una capa de la app que recibe todos los toques,

@@ -3,7 +3,7 @@ import { useTransition } from "react";
 import { Badge } from "@/components/ui/card";
 import { Select } from "@/components/ui/form";
 import { ConfirmAction } from "@/components/confirm-action";
-import { INJURY_STATUS, SEVERITIES, labelOf } from "@/lib/athletes";
+import { INJURY_STATUS, SEVERITIES, labelOf } from "@/lib/shared/athletes";
 import { formatDate } from "@/lib/utils";
 
 export type Injury = {

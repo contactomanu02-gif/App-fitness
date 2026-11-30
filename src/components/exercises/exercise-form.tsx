@@ -1,6 +1,6 @@
 "use client";
 import { useFormAction } from "@/components/use-form-action";
-import { CATEGORIES, EQUIPMENT, MUSCLE_GROUPS } from "@/lib/exercises";
+import { CATEGORIES, EQUIPMENT, MUSCLE_GROUPS } from "@/lib/shared/exercises";
 import { Field, FormError, Input, Select, Textarea } from "@/components/ui/form";
 import { Card } from "@/components/ui/card";
 import { SubmitButton } from "@/components/submit-button";

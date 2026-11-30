@@ -2,7 +2,7 @@
 import { Button } from "@/components/ui/button";
 import { Field, FormError, Input, Select, Textarea } from "@/components/ui/form";
 import { useFormAction } from "@/components/use-form-action";
-import { CHALLENGE_ICONS, CHALLENGE_ICON_LABELS } from "@/lib/challenges";
+import { CHALLENGE_ICONS, CHALLENGE_ICON_LABELS } from "@/lib/shared/challenges";
 import type { ChallengeState } from "./actions";
 
 type Initial = { title: string; description: string | null; icon: string; points: number; stepsText: string };

@@ -3,7 +3,7 @@ import { Input } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form";
 import { useFormAction } from "@/components/use-form-action";
-import { LIFTS, fmtKg } from "@/lib/progress";
+import { LIFTS, fmtKg } from "@/lib/shared/progress";
 
 type Values = Partial<Record<string, { kg: number; reps: number }>>;
 type State = { error?: string; ok?: number } | undefined;

@@ -2,7 +2,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Camera } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+// El cliente de Supabase (~60 KB) se baja recién al subir un archivo, no al abrir la pantalla.
 import { Avatar } from "@/components/ui/card";
 import { setAthletePhoto } from "@/app/foto-actions";
 import { cn } from "@/lib/utils";
@@ -77,6 +77,7 @@ export function PhotoPicker({
     try {
       const blob = await squareJpeg(file);
       const path = `${orgId}/${athleteId}/${crypto.randomUUID()}.jpg`;
+      const { createClient } = await import("@/lib/supabase/client");
       const supabase = createClient();
       const { error: upErr } = await supabase.storage
         .from("athlete-photos")
