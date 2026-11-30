@@ -9,6 +9,8 @@ import { weekdayNumbers } from "@/lib/adapt-plan";
 import { PlanEditor } from "@/components/competition/plan-editor";
 import { TournamentMode } from "@/components/competition/tournament-mode";
 import { defaultTips } from "@/lib/tournament";
+import { loadWeeklyLoad } from "@/lib/weekly-load-data";
+import { WeeklyLoadCard } from "@/components/charts/weekly-load-card";
 
 export const metadata = { title: "Plan hacia competencias" };
 
@@ -21,7 +23,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const today = todayISO();
   const first = mondayOf(today);
   const last = addDays(first, WEEKS * 7 - 1);
-  const [{ data: athlete }, { data: comps }, { data: sched }, { data: templates }, { data: changes }, { data: kits }] = await Promise.all([
+  const [{ data: athlete }, { data: comps }, { data: sched }, { data: templates }, { data: changes }, { data: kits }, load] = await Promise.all([
     supabase.from("athletes").select("id, first_name, last_name, training_days, sports!athletes_sport_id_fkey(slug)").eq("id", id).eq("org_id", org.id).maybeSingle(),
     supabase
       .from("calendar_events")
@@ -44,6 +46,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       .from("competition_kits")
       .select("event_id, pre_days, pre_workout_id, day_workout_id, post_workout_id, tips, approved_at, workout_ids")
       .eq("athlete_id", id),
+    loadWeeklyLoad(supabase, id, today, 4, WEEKS - 1),
   ]);
   if (!athlete) notFound();
   const list = comps ?? [];
@@ -76,6 +79,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         trainingDays={weekdayNumbers(athlete.training_days)}
         changes={changes ?? 0}
       />
+      <WeeklyLoadCard className="mt-4" weeks={load.weeks} warnings={load.warnings} />
       <div className="mt-4">
         <TournamentMode
           athleteId={id}
