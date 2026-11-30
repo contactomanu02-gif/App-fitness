@@ -17,20 +17,10 @@ jobs:
       API: https://api.supabase.com/v1/projects/jixprysxcuyzpvreohgi
     steps:
       - uses: actions/checkout@v4
-      - name: Base de datos
+      - name: Consultas
         run: |
-          for f in base consultas; do
-            echo "=== $f"
-            jq -n --rawfile q scripts/diagnostico/$f.sql '{query:$q}' > b.json
-            curl -sS -X POST "$API/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data @b.json | jq '.[0].r // .'
-          done
-      - name: Consejos de Supabase
-        run: |
-          for t in performance security; do
-            echo "=== $t"
-            curl -sS "$API/advisors/$t" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
-              | jq -r '.lints[]? | "\(.level) \(.name) \(.metadata.schema // "").\(.metadata.name // "") \(.detail[0:140])"' | sort | uniq -c | sort -rn | head -80
-          done
+          jq -n --rawfile q scripts/diagnostico/consultas.sql '{query:$q}' > b.json
+          curl -sS -X POST "$API/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data @b.json | jq -c '.[0].r[]? | [.calls,.total_ms,.media_ms,.rows,(.q|gsub("[0-9a-f]{8}-[0-9a-f-]{27}";":id"))]'
       - name: Cloudflare
         run: |
           desde=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
@@ -47,7 +37,7 @@ jobs:
             curl -sS -X POST "https://api.cloudflare.com/client/v4/accounts/$CF/workers/observability/telemetry/query" \
               -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' --data @o.json > out.json
             jq -c '.result.calculations[]? | {calc: .calculation, rows: [.aggregates[]? | {g: (.groups[0].value // "-" | tostring | gsub("[0-9a-f]{8}-[0-9a-f-]{27}";":id")), v: .value}] | sort_by(-.v) | .[0:45]}' out.json || head -c 1500 out.json
-            jq -c '.success, .errors' out.json
+            jq -c '.success, .errors, .messages' out.json; head -c 600 out.json; echo
           done
           echo "=== errores (nivel error) por ruta"
           jq -n --argjson f "$from" --argjson t "$to" '{queryId:"diag2",timeframe:{from:$f,to:$t},view:"calculations",
@@ -56,3 +46,18 @@ jobs:
           curl -sS -X POST "https://api.cloudflare.com/client/v4/accounts/$CF/workers/observability/telemetry/query" \
             -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' --data @o.json \
             | jq -c '.result.calculations[]? | [.aggregates[]? | {g: (.groups[0].value // "-" | tostring | gsub("[0-9a-f]{8}-[0-9a-f-]{27}";":id")), v: .value}] | sort_by(-.v)' 
+          echo "=== mensajes de error (recortados, sin ids ni emails)"
+          jq -n --argjson f "$from" --argjson t "$to" '{queryId:"diag3",timeframe:{from:$f,to:$t},view:"calculations",
+            parameters:{datasets:["cloudflare-workers"],filters:[{key:"$metadata.service",operation:"eq",type:"string",value:"app"},{key:"$metadata.level",operation:"eq",type:"string",value:"error"}],
+            calculations:[{operator:"count"}],groupBys:[{type:"string",value:"$metadata.message"}],limit:40}}' > o.json
+          curl -sS -X POST "https://api.cloudflare.com/client/v4/accounts/$CF/workers/observability/telemetry/query" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' --data @o.json \
+            | jq -r '.result.calculations[]? | .aggregates[]? | "\(.value)  \(.groups[0].value // "-" | tostring | gsub("[0-9a-f]{8}-[0-9a-f-]{27}";":id") | gsub("[^ @]+@[^ ]+";"<email>") | .[0:220])"'
+          echo "=== cpu por ruta (eventos)"
+          jq -n --argjson f "$from" --argjson t "$to" '{queryId:"diag4",timeframe:{from:$f,to:$t},view:"calculations",
+            parameters:{datasets:["cloudflare-workers"],filters:[{key:"$metadata.service",operation:"eq",type:"string",value:"app"}],
+            calculations:[{operator:"count"},{operator:"avg",key:"$workers.cpuTimeMs",keyType:"number"}],groupBys:[{type:"string",value:"$workers.event.request.path"}],limit:60}}' > o.json
+          curl -sS -X POST "https://api.cloudflare.com/client/v4/accounts/$CF/workers/observability/telemetry/query" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' --data @o.json > out.json
+          head -c 800 out.json; echo
+          jq -c '.result.calculations[]? | {calc: .calculation, rows: [.aggregates[]? | {g: (.groups[0].value // "-" | tostring | gsub("[0-9a-f]{8}-[0-9a-f-]{27}";":id")), v: .value}] | sort_by(-.v) | .[0:45]}' out.json
