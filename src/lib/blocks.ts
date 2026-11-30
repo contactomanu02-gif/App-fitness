@@ -61,7 +61,11 @@ export function splitBlocks<T extends { group_label: string | null; sets: number
     return {
       ...b,
       letter: String(n + 1),
-      title: isWarm ? "Entrada en calor" : tops[n] || "Ejercicios",
+      title: isWarm
+        ? "Entrada en calor"
+        : n === 0 && tops[n] === "Zona media" && b.items.some(({ item }) => item.category && item.category !== "core")
+          ? "Zona media y entrada en calor"
+          : tops[n] || "Ejercicios",
       rounds: Math.max(1, ...b.items.map(({ item }) => item.sets ?? 1)),
     };
   });
