@@ -169,7 +169,7 @@ export function maxFromSession(input: { kg: number; reps: number | null; pct: nu
 /** Cada cuántos días se le vuelve a pedir los kilos de un ejercicio (como los pesos del mes). */
 export const RM_REFRESH_DAYS = 28;
 
-export type OwnMax = { max: number; kg: number; date: string; name?: string | null };
+export type OwnMax = { max: number; kg: number; date: string; name?: string | null; reps?: number | null; source?: "test" | "session" };
 export type OwnMaxes = Record<string, OwnMax>;
 
 type LogRow = { exercise_id: string; est_max_kg: number | string | null; load_kg: number | string | null; logged_at: string; exercises?: { name: string } | null };
@@ -181,6 +181,19 @@ export function ownMaxes(rows: LogRow[]): OwnMaxes {
   for (const r of sorted) {
     if (r.est_max_kg === null || r.load_kg === null) continue;
     out[r.exercise_id] = { max: Number(r.est_max_kg), kg: Number(r.load_kg), date: r.logged_at.slice(0, 10), name: r.exercises?.name ?? null };
+  }
+  return out;
+}
+
+/**
+ * Junta los máximos del test que toma el entrenador con los que salen de lo que anota el
+ * alumno al cerrar sesiones: en cada ejercicio vale el más nuevo y, si son del mismo día, el test.
+ */
+export function mergeMaxes(tests: OwnMaxes, logs: OwnMaxes): OwnMaxes {
+  const out: OwnMaxes = { ...logs };
+  for (const [id, t] of Object.entries(tests)) {
+    const l = out[id];
+    if (!l || t.date >= l.date) out[id] = t;
   }
   return out;
 }

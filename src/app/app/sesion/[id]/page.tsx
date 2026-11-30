@@ -7,7 +7,8 @@ import { Badge, Card } from "@/components/ui/card";
 import { labelOf } from "@/lib/athletes";
 import { SCHEDULE_STATUS } from "@/lib/calendar";
 import { tipMaker, withWeight } from "@/lib/session-tips";
-import { RM_REFRESH_DAYS, combinedMaxes, isFeel, ownMaxes, perHandName, refOf, repsNumber } from "@/lib/intensity";
+import { testMaxes } from "@/lib/max-test";
+import { RM_REFRESH_DAYS, combinedMaxes, isFeel, mergeMaxes, ownMaxes, perHandName, refOf, repsNumber } from "@/lib/intensity";
 import { IntensityCard } from "@/components/session/intensity-guide";
 import { SessionBadges, SessionBlocks } from "@/components/session/session-view";
 import { addDays, longDate, todayISO } from "@/lib/dates";
@@ -29,7 +30,7 @@ export default async function Page({
   const { id } = await params;
   const { cerrada } = await searchParams;
   const { supabase, athlete } = await requireAthlete();
-  const [data, { data: lifts }, { data: logged }] = await Promise.all([
+  const [data, { data: lifts }, { data: logged }, { data: tests }] = await Promise.all([
     loadAthleteSession(supabase, id, athlete.id, athlete.org_id),
     supabase.from("lift_records").select("month, lift, weight_kg, reps, updated_at").eq("athlete_id", athlete.id),
     // Kilos que anotó al cerrar otras sesiones (los de esta no cuentan, para no pisar la sugerencia de hoy).
@@ -41,11 +42,13 @@ export default async function Page({
       .not("est_max_kg", "is", null)
       .order("logged_at", { ascending: false })
       .limit(400),
+    // Test de máximos que le tomó el entrenador.
+    supabase.from("max_test_results").select("exercise_id, weight_kg, reps, est_max_kg, max_tests(tested_on), exercises(name)").eq("athlete_id", athlete.id),
   ]);
   if (!data) notFound();
   const { s, w, items, photoOf } = data;
-  // Ayuda con el %: kilos sugeridos con los pesos del mes y con lo que anotó al cerrar cada sesión.
-  const own = ownMaxes(logged ?? []);
+  // Ayuda con el %: kilos sugeridos con el test de máximos, los pesos del mes y lo que anotó al cerrar cada sesión.
+  const own = mergeMaxes(testMaxes(tests ?? []), ownMaxes(logged ?? []));
   const maxes = combinedMaxes(lifts ?? [], own);
   const tipFor = tipMaker(w.intensity_pct, maxes, own);
   const weighted = items.filter(withWeight);
