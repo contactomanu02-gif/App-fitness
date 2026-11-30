@@ -288,7 +288,9 @@ export function buildExport(input: ExportInput, request?: string) {
   L.push("");
   L.push("## Reglas de mis rutinas");
   L.push("- Toda sesión empieza con un bloque de zona media (abdominales y espinales).");
-  L.push("- Entrada en calor sin caminatas: sentadillas sin peso, estocadas laterales y frontales sin peso, y 30 abdominales + 20 espinales por 3 vueltas.");
+  L.push("- Toda sesión: 30 abdominales + 20 espinales por 3 vueltas. Entrada en calor sin caminatas.");
+  L.push("- Sesiones full body o de tren inferior: entrada en calor con sentadillas sin peso y estocadas frontales y laterales sin peso.");
+  L.push("- Sesiones de solo tren superior: nada de sentadillas ni estocadas; entrada en calor de tren superior (dislocaciones de hombro con palo, activación escapular en pared, rotadores externos con banda, movilidad de columna torácica).");
   L.push("- Bloques siempre de 3 o 4 ejercicios. Sin gemelos. Mucho ejercicio básico combinado con máquinas y poleas.");
   L.push("- Nombres de ejercicios como en el gimnasio; decí «pelota», nunca «balón».");
   L.push("");

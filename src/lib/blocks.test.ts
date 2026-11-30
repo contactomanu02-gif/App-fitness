@@ -29,6 +29,16 @@ describe("bloques de la sesión", () => {
       { group_label: "C", sets: 4, category: "fuerza" },
     ]);
     expect(calor.map((x) => x.title)).toEqual(["Zona media", "Entrada en calor", "Fuerza"]);
+    // Sesión de tren superior: dislocaciones, activación escapular, flexiones inclinadas y libro abierto.
+    const superior = splitBlocks([
+      { group_label: "A", sets: 3, category: "core" },
+      { group_label: "B", sets: 2, category: "movilidad" },
+      { group_label: "B", sets: 2, category: "activacion" },
+      { group_label: "B", sets: 2, category: "fuerza" },
+      { group_label: "B", sets: 2, category: "movilidad" },
+      { group_label: "C", sets: 4, category: "fuerza" },
+    ]);
+    expect(superior.map((x) => x.title)).toEqual(["Zona media", "Entrada en calor", "Fuerza"]);
     const movilidad = splitBlocks([
       { group_label: "A", sets: 1, category: "core" },
       { group_label: "B", sets: 1, category: "movilidad" },
