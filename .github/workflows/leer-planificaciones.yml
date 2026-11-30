@@ -43,6 +43,14 @@ jobs:
               from public.programs pr) p),
             'sesiones_sueltas', (select coalesce(json_agg(json_build_object('id', id, 'name', name, 'goal', goal, 'notes', notes)), '[]')
               from public.workouts where program_id is null and athlete_id is null),
+            'todas', (select coalesce(json_agg(json_build_object('id', wo.id, 'name', wo.name, 'program', pr.name, 'program_id', wo.program_id, 'athlete', wo.athlete_id is not null or pr.athlete_id is not null,
+                'week', wo.week_index, 'day', wo.day_index, 'min', wo.est_duration_min, 'pct', wo.intensity_pct,
+                'hist', public.workout_has_history(wo.id),
+                'fechas', (select json_agg(json_build_object('d', s.date, 'st', s.status)) from public.scheduled_workouts s where s.workout_id = wo.id),
+                'items', (select coalesce(json_agg(json_build_object('g', wi.group_label, 'e', ex.name, 'c', ex.category, 'm', ex.muscle_groups, 'q', ex.equipment, 's', wi.sets, 'r', wi.reps, 'n', wi.notes) order by wi.sort_order), '[]')
+                          from public.workout_items wi join public.exercises ex on ex.id = wi.exercise_id where wi.workout_id = wo.id))), '[]')
+              from public.workouts wo left join public.programs pr on pr.id = wo.program_id),
+            'catalogo', (select coalesce(json_agg(json_build_object('name', e.name, 'c', e.category, 'm', e.muscle_groups, 'q', e.equipment)), '[]') from public.exercises e where not e.archived),
             'ejercicios', (select coalesce(json_agg(json_build_object('id', e.id, 'name', e.name, 'category', e.category, 'propio', e.org_id is not null) order by e.name), '[]')
               from public.exercises e where not e.archived)
           ) as datos
