@@ -12,6 +12,8 @@ import { fullName } from "@/lib/utils";
 import { ExercisePicker } from "./exercise-picker";
 import { FEELS, ownMaxes } from "@/lib/intensity";
 import { fmtKg } from "@/lib/progress";
+import { loadWeeklyLoad } from "@/lib/weekly-load-data";
+import { WeeklyLoadCard } from "@/components/charts/weekly-load-card";
 
 export const metadata = { title: "Seguimiento" };
 
@@ -22,7 +24,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const today = todayISO();
   const from = addDays(today, -7 * 12);
 
-  const [{ data: athlete }, { data: rows }, { data: logs }, { data: maxLogs }] = await Promise.all([
+  const [{ data: athlete }, { data: rows }, { data: logs }, { data: maxLogs }, load] = await Promise.all([
     supabase.from("athletes").select("id, first_name, last_name").eq("id", id).eq("org_id", org.id).maybeSingle(),
     supabase
       .from("scheduled_workouts")
@@ -43,6 +45,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       .not("est_max_kg", "is", null)
       .order("logged_at", { ascending: false })
       .limit(400),
+    loadWeeklyLoad(supabase, id, today),
   ]);
   if (!athlete) notFound();
   const list = rows ?? [];
@@ -106,6 +109,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <p className="text-xs text-muted-fg">sesiones</p>
         </Card>
       </div>
+
+      <WeeklyLoadCard className="mt-4" weeks={load.weeks} warnings={load.warnings} />
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <Card>
