@@ -42,6 +42,7 @@ import { displayLabels, groupLabels } from "@/lib/programs";
 import { cn } from "@/lib/utils";
 import { saveWorkout } from "../../actions";
 import { TagPicker } from "@/components/tag-picker";
+import { blocksFrom, durationWarning, estimateMinutes } from "@/lib/duration";
 
 export type EditorExercise = {
   id: string;
@@ -136,6 +137,16 @@ export function WorkoutEditor({
     [library],
   );
   const labels = displayLabels(groupLabels(items.map((i) => i.linked)));
+  // Duración real con los descansos (lib/duration.ts): avisa si la sesión no entra en sus minutos.
+  const realMin = useMemo(() => {
+    const g = groupLabels(items.map((i) => i.linked));
+    const list = items.map((i, k) => {
+      const ex = exById.get(i.exercise_id);
+      return { name: ex?.name ?? "", category: ex?.category ?? null, sets: Number(i.sets) || 1, reps: i.reps || null, group: g[k] };
+    });
+    return list.length ? estimateMinutes(blocksFrom(list), Number(intensity) || null) : 0;
+  }, [items, exById, intensity]);
+  const realWarning = durationWarning(realMin, Number(duration) || 60);
 
   useEffect(() => {
     if (!dirty) return;
@@ -329,6 +340,11 @@ export function WorkoutEditor({
         <h2 className="font-semibold">
           Ejercicios{" "}
           <span className="font-normal text-muted-fg">{items.length}</span>
+          {items.length ? (
+            <span className="ml-2 text-sm font-normal text-muted-fg" data-testid="real-min">
+              · ≈ {realMin} min con descansos
+            </span>
+          ) : null}
         </h2>
         <Button
           variant="outline"
@@ -338,6 +354,12 @@ export function WorkoutEditor({
           <Plus size={16} /> Agregar ejercicio
         </Button>
       </div>
+
+      {realWarning ? (
+        <p role="status" className="mt-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-800 dark:text-amber-200">
+          {realWarning}
+        </p>
+      ) : null}
 
       {items.length ? (
         <DndContext
