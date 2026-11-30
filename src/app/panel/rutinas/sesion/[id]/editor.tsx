@@ -235,7 +235,7 @@ export function WorkoutEditor({
 
   return (
     <div className="mt-3 pb-24">
-      <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_300px]">
         <div className="space-y-3">
           <Input
             aria-label="Nombre de la sesión"

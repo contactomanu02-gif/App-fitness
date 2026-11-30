@@ -52,7 +52,7 @@ export function SessionActions({
             </Button>
           ) : null}
           {inProgram || athleteCopy ? (
-            <Button variant="outline" size="sm" disabled={pending} onClick={() => run("tpl", () => saveAsTemplate(workoutId))}>
+            <Button variant="outline" size="sm" className="h-auto min-h-9 max-w-full py-1.5 whitespace-normal" disabled={pending} onClick={() => run("tpl", () => saveAsTemplate(workoutId))}>
               <Save size={15} /> {busy === "tpl" ? "Guardando…" : "Guardar copia como sesión suelta"}
             </Button>
           ) : null}

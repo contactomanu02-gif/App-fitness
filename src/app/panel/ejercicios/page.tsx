@@ -56,7 +56,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
         </Link>
       </div>
 
-      <form className="mt-5 grid gap-2 sm:grid-cols-[1fr_200px_200px]" role="search">
+      <form className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_200px_200px]" role="search">
         <div className="relative">
           <Search size={16} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted-fg" />
           <Input name="q" defaultValue={sp.q} placeholder="Buscar ejercicio" className="pl-10" aria-label="Buscar ejercicio" />

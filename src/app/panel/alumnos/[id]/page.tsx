@@ -145,7 +145,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         </div>
       </div>
 
-      <div className="mt-6 grid gap-4 lg:grid-cols-[1fr_340px]">
+      <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-[1fr_340px]">
         <div className="space-y-4">
           <Card>
             <CardHeader
@@ -177,7 +177,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                   <div className="flex flex-wrap gap-2">
                     {programs.map((p) => (
                       <Link key={p.id} href={`/panel/rutinas/${p.id}`}>
-                        <Badge tone={p.status === "active" ? "accent" : "neutral"}>
+                        <Badge tone={p.status === "active" ? "accent" : "neutral"} className="whitespace-normal">
                           {p.name}
                           {p.start_date ? ` · desde ${shortDate(p.start_date)}` : ""}
                           {p.status !== "active" ? ` · ${labelOf(PROGRAM_STATUS, p.status).toLowerCase()}` : ""}

@@ -128,7 +128,7 @@ export function TpiForm({
   return (
     <form onSubmit={onSubmit} className="space-y-5">
       <Card className="space-y-4 p-5">
-        <div className="grid gap-4 sm:grid-cols-[200px_1fr]">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-[200px_1fr]">
           <Field label="Fecha del test" htmlFor="date">
             <Input id="date" name="date" type="date" defaultValue={initial.date} required />
           </Field>

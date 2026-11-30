@@ -61,7 +61,7 @@ export function BlockHeader({ block, first, last }: { block: Block; first: boole
     return (
       <form onSubmit={onSubmit} className="space-y-3 p-4">
         <FormError message={state?.error} />
-        <div className="grid gap-3 sm:grid-cols-[1fr_1fr_120px]">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_120px]">
           <Field label="Nombre del bloque" htmlFor={`bn-${block.id}`}>
             <Input id={`bn-${block.id}`} name="name" defaultValue={block.name} required maxLength={80} />
           </Field>

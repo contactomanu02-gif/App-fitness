@@ -2,6 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "e2e",
+  // sin-desborde corre aparte (iPhone y Android chico): playwright.desborde.config.ts
+  testIgnore: "sin-desborde.spec.ts",
   timeout: 60_000,
   fullyParallel: false,
   workers: 1,
