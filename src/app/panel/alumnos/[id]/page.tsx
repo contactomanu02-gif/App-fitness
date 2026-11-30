@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarDays, ChevronLeft, ClipboardCheck, FileDown, Flag, LineChart as LineChartIcon, Pencil, ScanLine, Sparkles, Trophy } from "lucide-react";
+import { CalendarDays, ChevronLeft, ClipboardCheck, Dumbbell, FileDown, Flag, LineChart as LineChartIcon, Pencil, ScanLine, Sparkles, Trophy } from "lucide-react";
 import { shortDate, todayISO } from "@/lib/dates";
 import { PROGRAM_STATUS } from "@/lib/programs";
 import { requireStaff } from "@/lib/session";
@@ -15,6 +15,7 @@ import { InjuryForm } from "@/components/athletes/injury-form";
 import { InjuryList } from "@/components/athletes/injury-list";
 import { DAYS, LEVELS, labelOf } from "@/lib/athletes";
 import { emailConfigured } from "@/lib/email";
+import { retestStatus } from "@/lib/max-test";
 import { ageFrom, formatDate, fullName, initials } from "@/lib/utils";
 import {
   addInjury,
@@ -48,7 +49,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { id } = await params;
   const { supabase } = await requireStaff();
   const today = todayISO();
-  const [{ data: a }, { data: upcoming }, { data: programs }, { data: swaps }] = await Promise.all([
+  const [{ data: a }, { data: upcoming }, { data: programs }, { data: swaps }, { data: lastTest }] = await Promise.all([
     supabase
       .from("athletes")
       .select(
@@ -69,8 +70,11 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       .select("id, reason, note, created_at, original:exercises!exercise_swaps_original_exercise_id_fkey(name), replacement:exercises!exercise_swaps_replacement_exercise_id_fkey(name)")
       .eq("athlete_id", id)
       .order("created_at", { ascending: false }),
+    supabase.from("max_tests").select("tested_on").eq("athlete_id", id).order("tested_on", { ascending: false }).limit(1).maybeSingle(),
   ]);
   if (!a) notFound();
+  // Test de máximos: avisa en el botón cuando toca el re-test (o si nunca se lo tomó).
+  const retest = retestStatus(lastTest?.tested_on ?? null, today);
   const photos = await photoUrls(supabase, [a.photo_path]);
 
   const age = ageFrom(a.birth_date);
@@ -124,6 +128,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           </Link>
           <Link href={`/panel/alumnos/${id}/evaluaciones`} className={buttonVariants({ variant: "outline", size: "sm" })}>
             <ClipboardCheck size={15} /> Evaluación
+          </Link>
+          <Link href={`/panel/alumnos/${id}/maximos`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+            <Dumbbell size={15} /> Test de máximos
+            {retest.due ? <span className="rounded-[3px] bg-warn-soft px-1 text-[10px] font-semibold tracking-[0.04em] text-warn uppercase">{retest.never ? "Sin test" : "Re-test"}</span> : null}
           </Link>
           <Link href={`/panel/alumnos/${id}/tpi`} className={buttonVariants({ variant: "outline", size: "sm" })}>
             <ScanLine size={15} /> Test TPI

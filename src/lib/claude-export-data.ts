@@ -40,7 +40,7 @@ export async function loadExport(supabase: DB, orgId: string, athleteId: string 
 
   const today = todayISO();
   const from = addDays(today, -28);
-  const [{ data: a }, { data: ev }, { data: sched }, { data: logs }, tests, { data: comps }] = await Promise.all([
+  const [{ data: a }, { data: ev }, { data: sched }, { data: logs }, tests, { data: comps }, { data: maxTest }] = await Promise.all([
     supabase
       .from("athletes")
       .select("*, sports!athletes_sport_id_fkey(id, name, sport_fields(key, label, unit, sort_order)), athlete_sport_profiles(sport_id, values), injuries(*)")
@@ -69,6 +69,13 @@ export async function loadExport(supabase: DB, orgId: string, athleteId: string 
       .gte("end_date", addDays(today, -21))
       .lte("start_date", addDays(today, 183))
       .order("start_date"),
+    supabase
+      .from("max_tests")
+      .select("tested_on, max_test_results(weight_kg, reps, est_max_kg, exercises(name))")
+      .eq("athlete_id", athleteId)
+      .order("tested_on", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
   ]);
   if (!a) return { library };
 
@@ -138,6 +145,12 @@ export async function loadExport(supabase: DB, orgId: string, athleteId: string 
         .filter((i) => i.status !== "resuelta")
         .map((i) => ({ body_area: i.body_area, severity: labelOf(SEVERITIES, i.severity) ?? i.severity, status: i.status, description: i.description, limitations: i.limitations })),
       assessment,
+      maxTest: maxTest?.max_test_results.length
+        ? {
+            date: shortDate(maxTest.tested_on),
+            lines: maxTest.max_test_results.map((r) => `${r.exercises?.name ?? "Ejercicio"}: ${Number(r.est_max_kg)} kg (${Number(r.weight_kg)} kg × ${r.reps})`),
+          }
+        : null,
       recent,
       plan: (comps ?? []).length
         ? buildPlan(today, comps ?? [], 12).weeks.map((w, i) => ({

@@ -184,6 +184,8 @@ export type ExportInput = {
     sportFields: { label: string; value: string }[];
     injuries: { body_area: string; severity: string; status: string; description: string | null; limitations: string | null }[];
     assessment: { date: string; notes: string | null; lines: string[] } | null;
+    /** Último test de máximos (1RM real o estimado) que tomó el entrenador. */
+    maxTest?: { date: string; lines: string[] } | null;
     recent: { done: number; planned: number; avgRpe: number | null; pains: string[]; comments: string[]; loads: string[] } | null;
     competitions?: { title: string; start: string; end: string; weeksAway: number; location: string | null; importance?: number }[];
     /** Plan semana por semana que ya revisó el entrenador (fase y % según la importancia de cada torneo). */
@@ -258,6 +260,11 @@ export function buildExport(input: ExportInput, request?: string) {
       L.push(`## Última evaluación física (${a.assessment.date})`);
       for (const l of a.assessment.lines) L.push(`- ${l}`);
       if (a.assessment.notes) L.push(`- Notas: ${a.assessment.notes}`);
+      L.push("");
+    }
+    if (a.maxTest) {
+      L.push(`## Test de máximos (${a.maxTest.date}) — 1RM; la app calcula los kilos de cada % con esto`);
+      for (const l of a.maxTest.lines) L.push(`- ${l}`);
       L.push("");
     }
     if (a.recent) {

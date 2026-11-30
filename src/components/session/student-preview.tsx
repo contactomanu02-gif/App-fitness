@@ -1,7 +1,8 @@
 import { ArrowDown, CircleCheckBig, Smartphone } from "lucide-react";
 import { IntensityCard } from "@/components/session/intensity-guide";
 import { SessionBadges, SessionBlocks, SessionNotes } from "@/components/session/session-view";
-import { combinedMaxes, ownMaxes } from "@/lib/intensity";
+import { combinedMaxes, mergeMaxes, ownMaxes } from "@/lib/intensity";
+import { testMaxes } from "@/lib/max-test";
 import { tipMaker, withWeight } from "@/lib/session-tips";
 import type { loadWorkoutPreview } from "@/lib/session-data";
 
@@ -12,8 +13,8 @@ type Preview = NonNullable<Awaited<ReturnType<typeof loadWorkoutPreview>>>;
  * Sin botones que guarden nada: el entrenador la edita en «Editar».
  */
 export function StudentPreview({ data, kicker, athleteName }: { data: Preview; kicker?: string | null; athleteName?: string | null }) {
-  const { w, items, photoOf, lifts, logged } = data;
-  const own = ownMaxes(logged);
+  const { w, items, photoOf, lifts, logged, tests } = data;
+  const own = mergeMaxes(testMaxes(tests), ownMaxes(logged));
   const maxes = combinedMaxes(lifts, own);
   const tip = tipMaker(w.intensity_pct, maxes, own);
   // Sin el aviso «Cargá tu sentadilla del mes»: es para el alumno, no para el entrenador.

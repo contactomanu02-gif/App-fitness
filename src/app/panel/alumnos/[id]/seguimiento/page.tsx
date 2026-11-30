@@ -10,7 +10,8 @@ import { SCHEDULE_STATUS } from "@/lib/calendar";
 import { labelOf } from "@/lib/athletes";
 import { fullName } from "@/lib/utils";
 import { ExercisePicker } from "./exercise-picker";
-import { FEELS, ownMaxes } from "@/lib/intensity";
+import { FEELS, mergeMaxes, ownMaxes } from "@/lib/intensity";
+import { testMaxes } from "@/lib/max-test";
 import { fmtKg } from "@/lib/progress";
 
 export const metadata = { title: "Seguimiento" };
@@ -22,7 +23,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const today = todayISO();
   const from = addDays(today, -7 * 12);
 
-  const [{ data: athlete }, { data: rows }, { data: logs }, { data: maxLogs }] = await Promise.all([
+  const [{ data: athlete }, { data: rows }, { data: logs }, { data: maxLogs }, { data: tests }] = await Promise.all([
     supabase.from("athletes").select("id, first_name, last_name").eq("id", id).eq("org_id", org.id).maybeSingle(),
     supabase
       .from("scheduled_workouts")
@@ -43,6 +44,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       .not("est_max_kg", "is", null)
       .order("logged_at", { ascending: false })
       .limit(400),
+    supabase.from("max_test_results").select("exercise_id, weight_kg, reps, est_max_kg, max_tests(tested_on), exercises(name)").eq("athlete_id", id),
   ]);
   if (!athlete) notFound();
   const list = rows ?? [];
@@ -66,7 +68,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   }
   const loadSeries = [...byDate.entries()].sort(([a], [b]) => a.localeCompare(b));
   // Máximo estimado de cada ejercicio con los kilos que anota al cerrar: de ahí salen sus kilos sugeridos.
-  const own = ownMaxes(maxLogs ?? []);
+  const own = mergeMaxes(testMaxes(tests ?? []), ownMaxes(maxLogs ?? []));
   const feelOf = new Map<string, string | null>();
   for (const l of maxLogs ?? []) if (!feelOf.has(l.exercise_id)) feelOf.set(l.exercise_id, l.feel);
   const maxList = Object.entries(own)
@@ -163,7 +165,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </Card>
 
       <Card className="mt-4" data-testid="maximos-estimados">
-        <CardHeader title="Máximos estimados" subtitle="Calculadora de RM con los kilos y repeticiones que anota al terminar una sesión (se le pide una vez por mes por ejercicio). Con esto la app le sugiere los kilos de cada %." />
+        <CardHeader
+          title="Máximos estimados"
+          subtitle="Lo más nuevo entre tu test de máximos y los kilos que anota al terminar una sesión (se le pide una vez por mes por ejercicio). Con esto la app le sugiere los kilos de cada %."
+          action={<Link href={`/panel/alumnos/${id}/maximos`} className="text-sm text-accent hover:underline">Test de máximos</Link>}
+        />
         {maxList.length ? (
           <ul className="divide-y divide-border border-t border-border">
             {maxList.map((m) => (
@@ -171,8 +177,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 <div className="min-w-0">
                   <p className="truncate font-medium">{m.name}</p>
                   <p className="text-sm text-muted-fg">
-                    Usó {fmtKg(m.kg)} kg el {shortDate(m.date).split(" ")[1]}
-                    {m.feel ? ` · le quedó ${FEELS.find((f) => f.v === m.feel)?.label.toLowerCase() ?? m.feel}` : ""}
+                    {m.source === "test" ? `Test: ${fmtKg(m.kg)} kg × ${m.reps ?? 1} el ${shortDate(m.date).split(" ")[1]}` : `Usó ${fmtKg(m.kg)} kg el ${shortDate(m.date).split(" ")[1]}`}
+                    {m.feel && m.source !== "test" ? ` · le quedó ${FEELS.find((f) => f.v === m.feel)?.label.toLowerCase() ?? m.feel}` : ""}
                   </p>
                 </div>
                 <p className="shrink-0 font-display text-2xl leading-none font-extrabold tabular-nums">{fmtKg(m.max)} kg</p>
@@ -180,7 +186,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             ))}
           </ul>
         ) : (
-          <p className="px-5 pb-5 text-sm text-muted-fg">Cuando {athlete.first_name} anote los kilos al terminar una sesión con %, vas a ver acá su máximo estimado en cada ejercicio.</p>
+          <p className="px-5 pb-5 text-sm text-muted-fg">Cargale el test de máximos o, cuando {athlete.first_name} anote los kilos al terminar una sesión con %, vas a ver acá su máximo en cada ejercicio.</p>
         )}
       </Card>
 

@@ -600,6 +600,70 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"max_test_results": {
+                  Row: {
+                    "athlete_id": string,"est_max_kg": number,"exercise_id": string,"id": string,"org_id": string,"reps": number,"test_id": string,"weight_kg": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "athlete_id": string,"est_max_kg": number,"exercise_id": string,"id"?: string,"org_id": string,"reps": number,"test_id": string,"weight_kg": number
+                  }
+                  Update: {
+                    "athlete_id"?: string,"est_max_kg"?: number,"exercise_id"?: string,"id"?: string,"org_id"?: string,"reps"?: number,"test_id"?: string,"weight_kg"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "max_test_results_athlete_id_fkey"
+      columns: ["athlete_id"]
+isOneToOne: false
+      referencedRelation: "athletes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "max_test_results_exercise_id_fkey"
+      columns: ["exercise_id"]
+isOneToOne: false
+      referencedRelation: "exercises"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "max_test_results_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "max_test_results_test_id_fkey"
+      columns: ["test_id"]
+isOneToOne: false
+      referencedRelation: "max_tests"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"max_tests": {
+                  Row: {
+                    "athlete_id": string,"created_at": string,"created_by": string | null,"id": string,"notes": string | null,"org_id": string,"tested_on": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "athlete_id": string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"notes"?: string | null,"org_id": string,"tested_on"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "athlete_id"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"notes"?: string | null,"org_id"?: string,"tested_on"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "max_tests_athlete_id_fkey"
+      columns: ["athlete_id"]
+isOneToOne: false
+      referencedRelation: "athletes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "max_tests_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"memberships": {
                   Row: {
                     "created_at": string,"id": string,"org_id": string,"role": Database["public"]['Enums']["member_role"],"user_id": string
@@ -1191,6 +1255,9 @@ isOneToOne: false
 "save_assessment":
 { Args: { "p_assessment": string,"p_athlete": string,"p_date": string,"p_notes": string,"p_results": Json }; Returns: string
                            },
+"save_max_test":
+{ Args: { "p_athlete": string,"p_date": string,"p_notes": string,"p_results": Json,"p_test": string }; Returns: string
+                           },
 "save_my_lifts":
 { Args: { "p_athlete": string,"p_items": Json,"p_month": string }; Returns: undefined
                            },
@@ -1247,6 +1314,9 @@ isOneToOne: false
                            },
 "unlink_athlete":
 { Args: { "p_athlete": string }; Returns: undefined
+                           },
+"wathan_1rm":
+{ Args: { "p_kg": number,"p_reps": number }; Returns: number
                            },
 "workout_abs_week":
 { Args: { "p_block": string,"p_week": number }; Returns: number

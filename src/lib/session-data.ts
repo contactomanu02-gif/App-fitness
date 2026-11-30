@@ -71,7 +71,7 @@ async function decorate<I extends { sort_order: number; exercises: E | null }, E
  * Si es la copia de un alumno, aplica sus variantes y trae sus pesos para calcular los kilos sugeridos.
  */
 export async function loadWorkoutPreview(supabase: SupabaseClient<Database>, workoutId: string, orgId: string, athleteId: string | null) {
-  const [{ data: w }, { data: swaps }, { data: own }, { data: lifts }, { data: logged }] = await Promise.all([
+  const [{ data: w }, { data: swaps }, { data: own }, { data: lifts }, { data: logged }, { data: tests }] = await Promise.all([
     supabase
       .from("workouts")
       .select(`id, name, goal, est_duration_min, intensity_pct, focus, notes, workout_items(id, sort_order, group_label, sets, reps, load, rest_sec, tempo, rpe, notes, exercises(${EX_FIELDS}))`)
@@ -91,8 +91,9 @@ export async function loadWorkoutPreview(supabase: SupabaseClient<Database>, wor
           .order("logged_at", { ascending: false })
           .limit(400)
       : Promise.resolve({ data: [] }),
+    athleteId ? supabase.from("max_test_results").select("exercise_id, weight_kg, reps, est_max_kg, max_tests(tested_on), exercises(name)").eq("athlete_id", athleteId) : Promise.resolve({ data: [] }),
   ]);
   if (!w) return null;
   const { items, photoOf } = await decorate(supabase, w.workout_items, (swaps ?? []) as SwapRow[], own ?? []);
-  return { w, items, photoOf, lifts: lifts ?? [], logged: logged ?? [] };
+  return { w, items, photoOf, lifts: lifts ?? [], logged: logged ?? [], tests: tests ?? [] };
 }
