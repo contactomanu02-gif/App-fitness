@@ -28,6 +28,14 @@ jobs:
         run: |
           read -r -d '' SQL <<'SQL' || true
           select json_build_object(
+            'alumnas', (select coalesce(json_agg(json_build_object('a', to_jsonb(a) - 'email' - 'phone' - 'user_id', 'deporte', (select name from public.sports s where s.id = a.sport_id),
+              'perfil', (select json_agg(values) from public.athlete_sport_profiles sp where sp.athlete_id = a.id),
+              'lesiones', (select json_agg(to_jsonb(i)) from public.injuries i where i.athlete_id = a.id),
+              'maximos', (select json_agg(to_jsonb(l)) from public.lift_records l where l.athlete_id = a.id),
+              'tpi', (select json_agg(to_jsonb(t)) from public.tpi_screens t where t.athlete_id = a.id),
+              'eventos', (select json_agg(json_build_object('k', c.kind, 't', c.title, 'd', c.start_date)) from public.calendar_events c where c.athlete_id = a.id),
+              'agenda', (select json_agg(json_build_object('d', sw.date, 's', sw.status, 'w', wo.name, 'p', sw.program_id)) from public.scheduled_workouts sw join public.workouts wo on wo.id = sw.workout_id where sw.athlete_id = a.id and sw.date > current_date - 30)
+              )), '[]') from public.athletes a where a.first_name ilike 'fat%' or a.last_name ilike '%martini%'),
             'planificaciones', (select coalesce(json_agg(p order by p.created_at), '[]') from (
               select pr.id, pr.name, pr.goal, pr.description, pr.status, pr.athlete_id is not null as es_de_alumno, pr.created_at,
                 (select coalesce(json_agg(b order by b.sort_order), '[]') from (
