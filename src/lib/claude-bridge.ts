@@ -292,6 +292,8 @@ export function buildExport(input: ExportInput, request?: string) {
   L.push("- Sesiones full body o de tren inferior: entrada en calor con sentadillas sin peso y estocadas frontales y laterales sin peso.");
   L.push("- Sesiones de solo tren superior: nada de sentadillas ni estocadas; entrada en calor de tren superior (dislocaciones de hombro con palo, activación escapular en pared, rotadores externos con banda, movilidad de columna torácica).");
   L.push("- Bloques siempre de 3 o 4 ejercicios. Sin gemelos. Mucho ejercicio básico combinado con máquinas y poleas.");
+  L.push("- Que entre de verdad en el tiempo de la sesión, contando los descansos (en la app no se escriben, pero existen): cada serie con carga lleva unos 60 s de cambio, y los básicos piden 90 s de pausa bajo 70 %, 2 min hasta 79 %, 3 min hasta 84 % y 3 a 5 min desde 85 %, más las series de aproximación.");
+  L.push("- En 60 minutos: hipertrofia o fuerza hasta 84 % → unos 12 ejercicios en total contando zona media y entrada en calor (zona media de 3, calor de 3 y 2 bloques de 3). Fuerza máxima (85 % o más) → unos 9: un solo bloque con los 2 básicos pesados y 1 o 2 complementarios. Sesiones de 45 min → 2 bloques de 3 con 3 vueltas; de 30 min → 1 bloque.");
   L.push("- Nombres de ejercicios como en el gimnasio; decí «pelota», nunca «balón».");
   L.push("");
   L.push("## Cómo responder");
