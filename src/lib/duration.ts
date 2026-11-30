@@ -28,6 +28,7 @@ export const BASICS = new Set([
 ]);
 
 const LIGHT = new Set(["core", "movilidad", "activacion"]);
+const WARM = new Set(["sentadilla sin peso", "estocada frontal", "estocada lateral", "flexiones inclinadas"]);
 
 export type DurationItem = { name: string; category: string | null; sets: number | null; reps: string | null };
 export type DurationBlock = { items: DurationItem[]; warm?: boolean };
@@ -75,8 +76,8 @@ export function estimateMinutes(blocks: DurationBlock[], pct: number | null): nu
 
 /**
  * Arma los bloques desde la lista de ejercicios de una sesión (ejercicios seguidos con el mismo
- * grupo forman un bloque). Los dos primeros bloques sin básicos son la zona media y la entrada
- * en calor (reglas de Manu), que se hacen sin carga.
+ * grupo forman un bloque). Los dos primeros bloques sin básicos y con ejercicios sin carga son la
+ * zona media y la entrada en calor (reglas de Manu).
  */
 export function blocksFrom(items: (DurationItem & { group: string | null })[]): DurationBlock[] {
   const out: (DurationBlock & { group: string | null })[] = [];
@@ -85,7 +86,13 @@ export function blocksFrom(items: (DurationItem & { group: string | null })[]): 
     if (last && it.group !== null && last.group === it.group) last.items.push(it);
     else out.push({ group: it.group, items: [it] });
   }
-  return out.map((b, k) => ({ items: b.items, warm: k < 2 && !b.items.some((i) => isBasic(i.name)) }));
+  // Sin peso: zona media, movilidad o el calor general (sentadillas y estocadas sin peso, flexiones
+  // inclinadas). Desde el 30/11 el calor puede ir dentro de la zona media, así que el segundo bloque
+  // puede ser ya de fuerza (máquinas, sin básicos): solo es calor si tiene algo de esto.
+  return out.map((b, k) => ({
+    items: b.items,
+    warm: k < 2 && !b.items.some((i) => isBasic(i.name)) && b.items.some((i) => LIGHT.has(i.category ?? "") || WARM.has(i.name.trim().toLowerCase())),
+  }));
 }
 
 /** Aviso para el entrenador si la sesión no entra en sus minutos (margen de 5 min). */

@@ -25,6 +25,11 @@ describe("duración real", () => {
     const F = [it_("Sentadilla con barra", "fuerza", 5, "4", "C"), it_("Salto al cajón", "potencia", 5, "3", "C"), it_("Press plano con barra", "fuerza", 5, "4", "C")];
     expect(estimateMinutes(blocksFrom([...A, ...B, ...F]), 87)).toBe(41);
   });
+  it("calor dentro de la zona media: el bloque siguiente de máquinas cuenta como fuerza", () => {
+    const AC = [...A, it_("Sentadilla sin peso", "fuerza", 3, "15", "A")];
+    const b = blocksFrom([...AC, ...D, ...E]);
+    expect(b.map((x) => !!x.warm)).toEqual([true, false, false]);
+  });
   it("avisa solo si se pasa por más de 5 min", () => {
     expect(durationWarning(64, 60)).toBeNull();
     expect(durationWarning(71, 60)).toContain("unos 71 min");

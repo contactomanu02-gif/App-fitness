@@ -19,6 +19,17 @@ describe("bloques de la sesión", () => {
     expect(blockHowTo(b[2])).toBe("3 series");
   });
 
+  it("zona media con el calor general adentro (desde el 30/11)", () => {
+    const b = splitBlocks([
+      { group_label: "A", sets: 3, category: "core" },
+      { group_label: "A", sets: 3, category: "core" },
+      { group_label: "A", sets: 3, category: "core" },
+      { group_label: "A", sets: 3, category: "fuerza" },
+      { group_label: "C", sets: 3, category: "fuerza" },
+    ]);
+    expect(b.map((x) => x.title)).toEqual(["Zona media y entrada en calor", "Fuerza"]);
+  });
+
   it("entrada en calor con sentadillas sin peso y bloques de solo movilidad", () => {
     const calor = splitBlocks([
       { group_label: "A", sets: 2, category: "core" },
