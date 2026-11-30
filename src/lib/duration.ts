@@ -12,8 +12,10 @@
  * - Cada bloque suma 2 min para armarse (30 s la zona media y la entrada en calor) y los básicos,
  *   series de aproximación (2 min; 3 min desde 80 %; 4 min desde 85 %).
  *
- * Con eso, en 60 min entran unos 12 ejercicios en hipertrofia (zona media, calor y 2 bloques de 3)
- * y en fuerza máxima unos 9 (un solo bloque con los básicos y descansos largos).
+ * Con eso, en 60 min de hipertrofia entran la zona media (3 vueltas), la entrada en calor (1 vuelta)
+ * y 9 ejercicios de fuerza en 3 bloques de 3 (pedido de Manu 30/11: «mínimo 9 de fuerza en
+ * hipertrofia, no se puede ir la mitad en movilidad»). En fuerza máxima, un bloque de 4 con los
+ * básicos y descansos largos, y otro de 3 si entra. Ver rutinas/reforzar.py.
  */
 
 export const BASICS = new Set([
