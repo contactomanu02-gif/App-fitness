@@ -8,7 +8,8 @@ import { labelOf } from "@/lib/athletes";
 import { SCHEDULE_STATUS } from "@/lib/calendar";
 import { tipMaker, withWeight } from "@/lib/session-tips";
 import { testMaxes } from "@/lib/max-test";
-import { RM_REFRESH_DAYS, combinedMaxes, isFeel, mergeMaxes, ownMaxes, perHandName, refOf, repsNumber } from "@/lib/intensity";
+import { RM_REFRESH_DAYS, combinedMaxes, mergeMaxes, ownMaxes, perHandName, refOf, repsNumber } from "@/lib/intensity";
+import { ClearKgDrafts, KgBox } from "@/components/session/kg-box";
 import { IntensityCard } from "@/components/session/intensity-guide";
 import { SessionBadges, SessionBlocks } from "@/components/session/session-view";
 import { addDays, longDate, todayISO } from "@/lib/dates";
@@ -54,30 +55,21 @@ export default async function Page({
   const weighted = items.filter(withWeight);
   const today = todayISO();
   const open = s.status === "planned";
-  // Ejercicios con peso donde puede anotar los kilos al cerrar (se necesitan repeticiones para calcular).
-  // Como con los básicos: pregunta una vez y vuelve a preguntar recién al mes (o si ya lo anotó en esta sesión, para corregir).
-  const askSince = addDays(today, -RM_REFRESH_DAYS);
-  const loads = weighted
-    .filter((it) => it.exercises && repsNumber(it.reps))
-    .filter((it) => {
-      const mine = own[it.exercises!.id];
-      return !mine || mine.date < askSince || s.set_logs.some((l) => l.workout_item_id === it.id && l.load_kg !== null);
-    })
-    .map((it) => {
-      const tip = tipFor(it);
-      const prev = s.set_logs.find((l) => l.workout_item_id === it.id && l.load_kg !== null);
-      const name = it.exercises!.name;
-      return {
-        id: it.id,
-        name,
-        suggested: tip?.kg ? (tip.kg.from === tip.kg.to ? fmtKg(tip.kg.to) : `${fmtKg(tip.kg.from)} a ${fmtKg(tip.kg.to)}`) : null,
-        perHand: refOf(name)?.perHand ?? perHandName(name),
-        kg: prev ? Number(prev.load_kg) : null,
-        reps: prev?.reps ?? repsNumber(it.reps)!,
-        pct: w.intensity_pct,
-        feel: prev && isFeel(prev.feel) ? prev.feel : null,
-      };
-    });
+  // Recuadro de kilos en cada ejercicio con peso y repeticiones: anota con cuántos kilos lo hizo mientras entrena
+  // (se guarda al cerrar la sesión, siempre). Si anotó o testeó ese ejercicio en el último mes, de fondo
+  // van los kilos sugeridos; si no hay datos o pasó un mes, vuelve a «¿Kilos?» (el historial queda guardado).
+  const recentSince = addDays(today, -RM_REFRESH_DAYS);
+  const kgBoxes = new Map(
+    weighted
+      .filter((it) => it.exercises && repsNumber(it.reps))
+      .map((it) => {
+        const tip = tipFor(it);
+        const prev = s.set_logs.find((l) => l.workout_item_id === it.id && l.load_kg !== null);
+        const name = it.exercises!.name;
+        const recent = (own[it.exercises!.id]?.date ?? "") >= recentSince;
+        return [it.id, { name, hint: recent && tip?.kg ? fmtKg(tip.kg.from) : null, initial: prev ? Number(prev.load_kg) : null, perHand: refOf(name)?.perHand ?? perHandName(name) }] as const;
+      }),
+  );
   const logsFor = (itemId: string) =>
     s.set_logs
       .filter((l) => l.workout_item_id === itemId)
@@ -116,6 +108,7 @@ export default async function Page({
         </a>
       ) : (
         <Card className="p-4">
+          <ClearKgDrafts scheduledId={s.id} />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-semibold">
               {labelOf(SCHEDULE_STATUS, s.status)}
@@ -160,6 +153,10 @@ export default async function Page({
             </>
           );
         }}
+        aside={(it) => {
+          const b = open ? kgBoxes.get(it.id) : undefined;
+          return b ? <KgBox scheduledId={s.id} itemId={it.id} {...b} /> : null;
+        }}
         footer={(it) =>
           open && it.exercises ? <ExerciseIssue scheduledId={s.id} itemId={it.id} exerciseId={it.exercises.id} exerciseName={it.exercises.name} /> : null
         }
@@ -175,7 +172,7 @@ export default async function Page({
             </div>
           </div>
           <div className="p-4">
-            <FinishForm scheduledId={s.id} duration={w.est_duration_min} initialStatus={null} loads={loads} />
+            <FinishForm scheduledId={s.id} duration={w.est_duration_min} initialStatus={null} />
           </div>
         </section>
       ) : null}

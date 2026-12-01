@@ -59,6 +59,7 @@ export function SessionBlocks<T extends ViewItem>({
   tipFor,
   below,
   footer,
+  aside,
   preview = false,
 }: {
   items: T[];
@@ -68,6 +69,8 @@ export function SessionBlocks<T extends ViewItem>({
   below?: (it: T) => ReactNode;
   /** Lo que va al pie de la tarjeta (botón «¿No podés hacerlo?»). */
   footer?: (it: T) => ReactNode;
+  /** Lo que va arriba a la derecha de la tarjeta (recuadro de kilos del alumno). */
+  aside?: (it: T) => ReactNode;
   /** Vista del entrenador: los enlaces a pantallas del alumno no se pueden tocar. */
   preview?: boolean;
 }) {
@@ -100,6 +103,7 @@ export function SessionBlocks<T extends ViewItem>({
                       {it.notes ? <p className="mt-2 text-sm whitespace-pre-line">{it.notes}</p> : null}
                       {below?.(it)}
                     </div>
+                    {aside?.(it)}
                     {url ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={url} alt={`Foto de ${ex?.name}`} className="h-16 w-16 shrink-0 rounded-xl object-cover" />
