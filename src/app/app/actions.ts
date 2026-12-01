@@ -148,16 +148,24 @@ export type Alternative = { id: string; name: string; category: string; equipmen
  * Ejercicios para reemplazar uno: mismo patrón de movimiento (sentadilla → otro de rodilla,
  * press plano → otro empuje horizontal), nunca de otra parte del cuerpo. Ver movement-patterns.ts.
  */
-export async function getAlternatives(exerciseId: string, q: string): Promise<Alternative[]> {
+export async function getAlternatives(exerciseId: string, q: string, scheduledId?: string): Promise<Alternative[]> {
   const { supabase } = await requireAthlete();
   const cols = "id, name, category, equipment, muscle_groups, unilateral";
-  const [{ data: ex }, { data: all }] = await Promise.all([
+  const [{ data: ex }, { data: all }, { data: sch }, { data: swaps }] = await Promise.all([
     supabase.from("exercises").select(cols).eq("id", exerciseId).maybeSingle(),
     supabase.from("exercises").select(cols).eq("archived", false).limit(1000),
+    scheduledId
+      ? supabase.from("scheduled_workouts").select("workouts(workout_items(exercise_id))").eq("id", scheduledId).maybeSingle()
+      : Promise.resolve({ data: null }),
+    // RLS: el alumno solo ve sus propias variantes
+    scheduledId ? supabase.from("exercise_swaps").select("original_exercise_id, replacement_exercise_id") : Promise.resolve({ data: null }),
   ]);
   if (!ex) return [];
+  // No ofrecer lo que ya está en la sesión (ni las variantes que el alumno ya eligió para esa sesión)
+  const inSession = new Set((sch?.workouts?.workout_items ?? []).map((i) => i.exercise_id));
+  for (const s of swaps ?? []) if (inSession.has(s.original_exercise_id)) inSession.add(s.replacement_exercise_id);
   const term = q.trim().slice(0, 60);
-  return rankAlternatives(ex, all ?? [], { limit: term ? 20 : 12, term }).map(({ id, name, category, equipment }) => ({ id, name, category, equipment }));
+  return rankAlternatives(ex, all ?? [], { limit: term ? 20 : 12, term, exclude: inSession }).map(({ id, name, category, equipment }) => ({ id, name, category, equipment }));
 }
 
 export async function reportExercise(scheduledId: string, itemId: string, reason: string, replacementId: string | null, note: string) {

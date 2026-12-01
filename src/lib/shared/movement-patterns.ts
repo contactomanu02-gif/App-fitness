@@ -213,20 +213,21 @@ const BODYWEIGHT = "solo peso corporal";
 /**
  * Variantes para reemplazar `ex`, de la más parecida a la menos. Solo del mismo patrón o uno
  * emparentado; si quedan menos de 3 (o el alumno busca por nombre), también de la misma parte
- * del cuerpo. Nunca de otra.
+ * del cuerpo. Nunca de otra. `exclude`: los que ya están en la sesión (no se repiten).
  * Dentro de cada nivel: más músculos en común, mismo lado (uni/bilateral), y primero los que no
  * usan el mismo elemento (por si el alumno no lo tiene).
  */
-export function rankAlternatives<T extends AltCandidate>(ex: AltCandidate, all: T[], opts: { limit?: number; term?: string } = {}): T[] {
+export function rankAlternatives<T extends AltCandidate>(ex: AltCandidate, all: T[], opts: { limit?: number; term?: string; exclude?: Iterable<string> } = {}): T[] {
   const limit = opts.limit ?? 12;
   const term = normalize(opts.term ?? "");
+  const exclude = new Set(opts.exclude ?? []);
   const from = movementPattern(ex);
   const myMuscles = new Set((ex.muscle_groups ?? []).map(normalize));
   const myEquipment = new Set(ex.equipment.map(normalize).filter((e) => e !== BODYWEIGHT));
   const myWords = new Set(normalize(ex.name).split(/[^a-z]+/).filter((w) => w.length > 3));
   const scored: { e: T; tier: number; score: number }[] = [];
   for (const e of all) {
-    if (e.id === ex.id) continue;
+    if (e.id === ex.id || exclude.has(e.id)) continue;
     if (term && !normalize(e.name).includes(term)) continue;
     const tier = patternDistance(from, movementPattern(e));
     if (tier === null) continue;

@@ -23,13 +23,14 @@ test("variantes: el alumno cambia un ejercicio por falta de elemento y el entren
   const st = anon();
   await st.auth.signInWithPassword({ email: athEmail, password: PASSWORD });
   await st.rpc("accept_invitation", { p_token: token });
-  const { data: ex } = await coach.client.from("exercises").select("id, name").is("org_id", null).in("name", ["Sentadilla goblet", "Press Pallof"]);
+  const { data: ex } = await coach.client.from("exercises").select("id, name").is("org_id", null).in("name", ["Sentadilla goblet", "Press Pallof", "Prensa"]);
   const goblet = ex!.find((e) => e.name === "Sentadilla goblet")!.id;
   const pallof = ex!.find((e) => e.name === "Press Pallof")!.id;
+  const prensa = ex!.find((e) => e.name === "Prensa")!.id;
   const { data: w } = await coach.client.from("workouts").insert({ org_id: coach.orgId, name: "Piernas B" }).select("id").single();
   await coach.client.rpc("save_workout", {
     p_workout: w!.id,
-    p_data: { name: "Piernas B", items: [{ exercise_id: goblet, sets: "2", reps: "8" }, { exercise_id: pallof, sets: "1", reps: "10" }] },
+    p_data: { name: "Piernas B", items: [{ exercise_id: goblet, sets: "2", reps: "8" }, { exercise_id: pallof, sets: "1", reps: "10" }, { exercise_id: prensa, sets: "2", reps: "10" }] },
   });
   await coach.client.rpc("assign_workout", { p_workout: w!.id, p_athletes: [ath!.id], p_start: today, p_weekdays: [((new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7) + 1], p_weeks: 1 });
   const { data: sch } = await st.from("scheduled_workouts").select("id").single();
@@ -48,6 +49,8 @@ test("variantes: el alumno cambia un ejercicio por falta de elemento y el entren
   const names = await card.getByRole("group").locator("li span.font-medium").allTextContents();
   expect(names.length).toBeGreaterThanOrEqual(5);
   for (const n of names) expect(n).toMatch(/Sentadilla|Prensa|Estocada|Bajada|Subida|Extensión de cuádriceps/);
+  // Ni lo que ya está en la sesión (la prensa)
+  expect(names).not.toContain("Prensa");
   // Buscando algo de otra parte del cuerpo no lo ofrece
   await card.getByLabel("Buscar otro ejercicio").fill("press plano");
   await expect(card.getByText("No encontramos ejercicios")).toBeVisible();

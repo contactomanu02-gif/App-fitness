@@ -49,6 +49,8 @@ describe("patrón de movimiento", () => {
     ];
     const alts = rankAlternatives(all[6], all).map((a) => a.name);
     expect(alts).toEqual(["Sentadilla goblet", "Estocada frontal", "Prensa"]);
+    // Lo que ya está en la sesión no se ofrece
+    expect(rankAlternatives(all[6], all, { exclude: ["b"] }).map((a) => a.name)).toEqual(["Sentadilla goblet", "Estocada frontal", "Peso muerto rumano"]);
     // Buscando, la misma parte del cuerpo sí; otra, nunca
     expect(rankAlternatives(all[6], all, { term: "peso muerto" }).map((a) => a.name)).toEqual(["Peso muerto rumano"]);
     expect(rankAlternatives(all[6], all, { term: "press" })).toEqual([]);
