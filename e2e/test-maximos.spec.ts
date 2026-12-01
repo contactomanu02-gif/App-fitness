@@ -104,6 +104,7 @@ test("test de máximos: el entrenador lo carga y los kilos de cada % salen de ah
   await expect(kilos.getByTestId("kilos-ejercicio").filter({ hasText: "Básico" })).toHaveCount(3);
   await expect(kilos.getByRole("button", { name: /^Usé / }).first()).toBeVisible();
   if (SHOTS && isMobile) await kilos.screenshot({ path: `${SHOTS}/4-basicos-para-confirmar.png` });
+  if (SHOTS && isMobile) await ap.locator("#cerrar").screenshot({ path: `${SHOTS}/5-cierre-completo.png` });
   // Y no tiene acceso a la página del entrenador
   await ap.goto(`/panel/alumnos/${ath!.id}/maximos`);
   await expect(ap).not.toHaveURL(/\/panel\/alumnos/);
