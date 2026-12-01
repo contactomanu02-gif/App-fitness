@@ -48,7 +48,8 @@ test("asignar planificación y sesiones, calendario del entrenador y del alumno"
   await newAthlete(page, "Pedro", "Ruiz");
 
   // Grupo con los dos
-  await page.goto("/panel/grupos");
+  await page.goto("/panel/alumnos");
+  await page.getByText("Nuevo grupo").click();
   await page.getByLabel("Nombre del nuevo grupo").fill("Profesionales");
   await page.getByRole("button", { name: "Crear" }).click();
   await page.getByLabel("Sofia Gomez").check();
