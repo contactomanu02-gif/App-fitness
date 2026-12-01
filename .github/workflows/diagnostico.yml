@@ -1,0 +1,22 @@
+name: Diagnostico temporal
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proyectos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+    steps:
+      - name: Proyectos y organizaciones de Supabase
+        run: |
+          h="Authorization: Bearer $SUPABASE_ACCESS_TOKEN"
+          echo "== Organizaciones"; curl -sS -f https://api.supabase.com/v1/organizations -H "$h" | jq -c '.[] | {id, name}'
+          echo "== Proyectos"; curl -sS -f https://api.supabase.com/v1/projects -H "$h" | jq -c '.[] | {id, name, organization_id, region, status, created_at}'
+          for p in ypomzvujwlmrmhzdcvfm jixprysxcuyzpvreohgi; do
+            echo "== Tablas con datos en $p"
+            jq -n '{query: "select relname, n_live_tup from pg_stat_user_tables where schemaname=''public'' order by n_live_tup desc limit 8"}' > b.json
+            curl -sS -X POST "https://api.supabase.com/v1/projects/$p/database/query" -H "$h" -H "Content-Type: application/json" --data @b.json | jq -c . || true
+          done
