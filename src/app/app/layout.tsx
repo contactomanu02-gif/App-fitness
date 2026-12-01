@@ -27,7 +27,7 @@ export default async function AthleteLayout({ children }: { children: React.Reac
         </div>
       </aside>
       <div className="min-w-0">
-        <header className="sticky top-0 z-20 flex items-center justify-between border-b-2 border-accent bg-[#0b0b0b] px-4 text-white pt-[env(safe-area-inset-top)] md:hidden">
+        <header className="sticky top-0 z-20 flex items-center justify-between border-b-2 border-accent bg-[#0b0b0b] px-4 text-white pt-[calc(env(safe-area-inset-top)+min(env(safe-area-inset-top),14px))] md:hidden">
           <div className="flex min-w-0 items-center gap-2 py-2">
             <Logo size={32} />
             <span className="truncate font-display text-base font-bold tracking-wide uppercase">{BRAND_NAME}</span>
