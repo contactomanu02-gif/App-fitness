@@ -9,11 +9,10 @@ import { initials } from "@/lib/utils";
 
 const items: NavItem[] = [
   { href: "/panel", label: "Inicio", icon: "home", exact: true },
-  { href: "/panel/alumnos", label: "Alumnos", icon: "users" },
+  { href: "/panel/alumnos", label: "Alumnos", icon: "users", also: ["/panel/grupos"] },
   { href: "/panel/calendario", label: "Calendario", icon: "calendar" },
   { href: "/panel/rutinas", label: "Rutinas", icon: "clipboard" },
   { href: "/panel/ejercicios", label: "Ejercicios", icon: "dumbbell" },
-  { href: "/panel/grupos", label: "Grupos", icon: "groups" },
 ];
 
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {

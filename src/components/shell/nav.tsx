@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 // Las secciones se precargan cuando el dedo o el mouse se apoyan en el botón, no todas al abrir cada página:
 // precargar todo el menú multiplicaba por 5 o 6 el trabajo del servidor (plan gratis de Cloudflare: 10 ms por pedido).
 const icons = { home: Home, users: Users, groups: UsersRound, user: CircleUser, calendar: CalendarDays, dumbbell: Dumbbell, clipboard: ClipboardList, chart: ChartNoAxesColumn } as const;
-export type NavItem = { href: string; label: string; icon: keyof typeof icons; exact?: boolean };
+export type NavItem = { href: string; label: string; icon: keyof typeof icons; exact?: boolean; also?: string[] };
 
 /** Precarga la sección completa recién cuando hay intención de tocarla (mouse encima, dedo apoyado o foco). */
 function useIntentPrefetch() {
@@ -27,7 +27,8 @@ function useIntentPrefetch() {
 }
 
 function isActive(path: string, item: NavItem) {
-  return item.exact ? path === item.href : path === item.href || path.startsWith(item.href + "/");
+  const under = (h: string) => path === h || path.startsWith(h + "/");
+  return item.exact ? path === item.href : under(item.href) || (item.also ?? []).some(under);
 }
 
 export function SideNav({ items }: { items: NavItem[] }) {

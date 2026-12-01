@@ -68,15 +68,16 @@ test("recorrido completo: entrenador, alumno, invitación, lesiones y grupos", a
   const athleteUrl = (await page.getByRole("heading", { name: "Juan Pérez" }).isVisible()) ? page.url() : "";
 
   // 6. Grupo
-  await page.goto("/panel/grupos");
+  await page.goto("/panel/alumnos");
+  await page.getByText("Nuevo grupo").click();
   await page.getByLabel("Nombre del nuevo grupo").fill("Juveniles");
   await page.getByRole("button", { name: "Crear" }).click();
   await expect(page.getByRole("heading", { name: "Juveniles" })).toBeVisible();
   await page.getByLabel("Juan Pérez").check();
   await page.getByRole("button", { name: "Guardar grupo" }).click();
   await expect(page.getByText("Grupo guardado.")).toBeVisible();
-  await page.goto("/panel/grupos");
-  await expect(page.getByText("1 alumno")).toBeVisible();
+  await page.goto("/panel/alumnos");
+  await expect(page.getByTestId("grupo").getByText("1 alumno")).toBeVisible();
 
   // 7. El alumno acepta la invitación en otro navegador
   const ctx = await browser.newContext(isMobile ? { viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true } : {});
@@ -119,6 +120,7 @@ test("recorrido completo: entrenador, alumno, invitación, lesiones y grupos", a
 
   // 10. Editar y archivar
   await page.goto("/panel/alumnos");
+  await page.getByText("Juveniles").click();
   await page.getByRole("link", { name: /Juan Pérez/ }).click();
   await page.getByRole("link", { name: "Editar ficha" }).click();
   await page.getByLabel("Peso (kg)").fill("76");

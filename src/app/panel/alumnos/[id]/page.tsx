@@ -323,7 +323,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                 )
               ) : (
                 <p className="text-sm text-muted-fg">
-                  No está en ningún grupo. <Link href="/panel/grupos" className="text-accent hover:underline">Ver grupos</Link>
+                  No está en ningún grupo. <Link href="/panel/alumnos#grupos" className="text-accent hover:underline">Ver grupos</Link>
                 </p>
               )}
             </div>
