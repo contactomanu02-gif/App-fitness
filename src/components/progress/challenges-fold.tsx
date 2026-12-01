@@ -40,9 +40,7 @@ export function ChallengesFold({ items, monthLabel, daysLeft, tagline }: { items
           <h2 className="font-display text-[34px] leading-[0.92] font-extrabold uppercase">
             Desafíos de <span className="text-[#ff3b3f]">{monthLabel}</span>
           </h2>
-          <span className="fold-pulse grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#ff3b3f] text-white shadow-[0_6px_18px_-4px_rgb(255_59_63/0.7)] transition-transform group-open:rotate-180 group-open:[animation:none]" aria-hidden>
-            <ChevronDown size={26} strokeWidth={3} />
-          </span>
+          <ChallengeStickers icons={items.slice(0, 4).map((c) => c.icon)} />
         </div>
         <div className="relative mt-3 flex items-center gap-1.5">
           <div className="flex flex-wrap gap-1.5" aria-label={`${won} de ${total} desafíos cumplidos`}>
@@ -80,6 +78,26 @@ export function ChallengesFold({ items, monthLabel, daysLeft, tagline }: { items
         </p>
       </div>
     </details>
+  );
+}
+
+/** Los íconos de los desafíos del mes como stickers inclinados: lo que se viene, de un vistazo. */
+function ChallengeStickers({ icons }: { icons: string[] }) {
+  if (!icons.length) return null;
+  const tilt = ["-rotate-[10deg]", "rotate-[8deg]", "rotate-[6deg]", "-rotate-[7deg]"];
+  const tone = ["bg-[#ff3b3f] text-white", "bg-white text-[#0b0b0b]", "bg-white text-[#0b0b0b]", "bg-[#ff3b3f] text-white"];
+  return (
+    <div className={cn("grid shrink-0 gap-1", icons.length > 1 ? "grid-cols-2" : "grid-cols-1")} aria-hidden>
+      {icons.map((icon, i) => (
+        <span
+          key={i}
+          className={cn("sticker grid h-[30px] w-[30px] place-items-center rounded-[7px] shadow-[0_4px_10px_-3px_rgb(0_0_0/0.6)]", tilt[i % 4], tone[i % 4])}
+          style={{ animationDelay: `${i * 0.35}s` }}
+        >
+          <ChallengeIcon icon={icon} size={17} />
+        </span>
+      ))}
+    </div>
   );
 }
 

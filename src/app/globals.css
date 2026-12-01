@@ -382,11 +382,10 @@ input, select, textarea, button { font: inherit; }
 .todo-card .todo-item + .todo-item { border-top: 1px solid var(--border); }
 /* Desafíos del mes desplegados: la tarjeta negra se une a la lista sin el corte en diagonal */
 details[open] > summary.notch-lg { clip-path: none; }
-/* Flecha de los desafíos del mes: late suave mientras están cerrados, para que se note que se despliegan */
-@keyframes fold-pulse {
-  0%, 100% { transform: translateY(0); box-shadow: 0 0 0 0 rgb(255 59 63 / 0.55); }
-  50% { transform: translateY(3px); box-shadow: 0 0 0 8px rgb(255 59 63 / 0); }
+/* Stickers de los desafíos del mes: flotan apenas, como pegados en la tarjeta */
+@keyframes sticker-float {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -3px; }
 }
-.fold-pulse { animation: fold-pulse 1.8s ease-in-out infinite; }
-details[open] .fold-pulse { animation: none; }
-@media (prefers-reduced-motion: reduce) { .fold-pulse { animation: none; } }
+.sticker { animation: sticker-float 2.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .sticker { animation: none; } }
