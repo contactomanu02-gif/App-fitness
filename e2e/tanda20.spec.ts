@@ -55,18 +55,18 @@ test("kilos sugeridos automáticos: anota lo que usó y la próxima sesión se a
   // Sin datos todavía: la prensa no tiene kilos
   await expect(card("Prensa").getByTestId("peso-sugerido")).toContainText("Elegí un peso");
 
-  // Al cerrar, anota con cuántos kilos lo hizo y cómo le quedó
+  // Mientras entrena, anota los kilos en el recuadro rojo de cada ejercicio (la plancha no tiene)
+  await expect(ap.getByTestId("kg-box")).toHaveCount(2);
+  await card("Prensa").getByLabel("Kilos en Prensa").fill("100");
+  await card("Sentadilla con barra").getByLabel("Kilos en Sentadilla con barra").fill("90");
+  if (SHOTS && isMobile) await card("Prensa").screenshot({ path: `${SHOTS}/1-recuadro-kilos.png` });
+  // Si recarga la página, lo anotado sigue ahí
+  await ap.reload();
+  await expect(card("Prensa").getByLabel("Kilos en Prensa")).toHaveValue("100");
+  // Al cerrar la sesión se guarda todo junto
   const cerrar = ap.locator("#cerrar");
   await cerrar.getByText("Sí, lo hice completo").click();
   await cerrar.getByText("7", { exact: true }).first().click();
-  const kilos = cerrar.getByTestId("kilos-usados");
-  await expect(kilos.locator("li")).toHaveCount(2); // sin la plancha
-  await kilos.getByLabel("Kilos en Prensa").fill("100");
-  await expect(kilos.getByLabel("Repeticiones en Prensa")).toHaveValue("5");
-  await expect(kilos.locator("li").filter({ hasText: "Prensa" }).getByTestId("rm-estimado")).toContainText("127,7 kg");
-  await kilos.getByLabel("Kilos en Sentadilla con barra").fill("80");
-  await kilos.locator("li").filter({ hasText: "Sentadilla con barra" }).getByText("Liviano").click();
-  if (SHOTS && isMobile) await kilos.screenshot({ path: `${SHOTS}/1-anotar-kilos.png` });
   await cerrar.getByRole("button", { name: "Guardar" }).click();
   await ap.waitForURL(/\/app\?listo=done/);
 
@@ -74,32 +74,18 @@ test("kilos sugeridos automáticos: anota lo que usó y la próxima sesión se a
   const byName = Object.fromEntries((logs ?? []).map((l) => [(l.exercises as unknown as { name: string }).name, l]));
   // 100 kg × 5 al 80 % «justo» (le sobraron 3) ⇒ calculadora de RM con 8 repeticiones: 127,7 kg
   expect(byName["Prensa"]).toMatchObject({ load_kg: 100, feel: "justo", est_max_kg: 127.7 });
-  expect(byName["Sentadilla con barra"].feel).toBe("liviano");
+  expect(byName["Sentadilla con barra"]).toMatchObject({ load_kg: 90, feel: "justo" });
   expect(Number(byName["Sentadilla con barra"].est_max_kg)).toBeGreaterThan(100);
 
   // La sesión siguiente ya trae los kilos calculados con eso
   await ap.goto(`/app/sesion/${sch![1].id}`);
   await expect(card("Prensa").getByTestId("peso-sugerido")).toContainText("95 a 102,5 kg para arrancar");
   await expect(card("Prensa").getByTestId("peso-sugerido")).toContainText("Calculado con tus 100 kg del");
-  // Le quedó liviana: la sentadilla sube
-  await expect(card("Sentadilla con barra").getByTestId("peso-sugerido")).toContainText("82,5 a 87,5 kg");
+  await expect(card("Sentadilla con barra").getByTestId("peso-sugerido")).toContainText("Calculado con tus 90 kg del");
   if (SHOTS && isMobile) await card("Prensa").screenshot({ path: `${SHOTS}/2-kilos-ajustados.png` });
-  // La prensa la anotó hace poco: no se la vuelve a pedir hasta dentro de un mes.
-  // La sentadilla con barra es un básico clave: se pide siempre, con los kilos sugeridos para confirmar con un toque.
-  await ap.locator("#cerrar").getByText("Sí, lo hice completo").click();
-  await expect(ap.locator("#cerrar").getByText("¿Qué tan difícil fue?")).toBeVisible();
-  const kilos2 = ap.getByTestId("kilos-usados");
-  await expect(kilos2.getByTestId("kilos-ejercicio")).toHaveCount(1);
-  const sq = kilos2.getByTestId("kilos-ejercicio").filter({ hasText: "Sentadilla con barra" });
-  await expect(sq).toContainText("Básico");
-  await expect(sq.getByLabel("Kilos en Sentadilla con barra")).toHaveValue("");
-  await expect(sq.getByText("Justo")).toHaveCount(0); // hasta que no anota, no pregunta cómo le quedó
-  if (SHOTS && isMobile) await kilos2.screenshot({ path: `${SHOTS}/3-basico-para-confirmar.png` });
-  await sq.getByRole("button", { name: "Usé 87,5 kg" }).click();
-  await expect(sq.getByLabel("Kilos en Sentadilla con barra")).toHaveValue("87,5");
-  await expect(sq.getByRole("button", { name: "Usé 87,5 kg" })).toHaveAttribute("aria-pressed", "true");
-  await expect(sq.getByTestId("rm-estimado")).toBeVisible();
-  if (SHOTS && isMobile) await kilos2.screenshot({ path: `${SHOTS}/4-basico-confirmado.png` });
+  // El recuadro trae de fondo los kilos sugeridos y está vacío hasta que anota
+  await expect(card("Prensa").getByLabel("Kilos en Prensa")).toHaveValue("");
+  await expect(card("Prensa").getByLabel("Kilos en Prensa")).toHaveAttribute("placeholder", "95");
   await ctx.close();
 
   // El entrenador ve el máximo estimado de cada ejercicio
@@ -108,6 +94,5 @@ test("kilos sugeridos automáticos: anota lo que usó y la próxima sesión se a
   const maxs = page.getByTestId("maximos-estimados");
   await expect(maxs.locator("li").filter({ hasText: "Prensa" })).toContainText("127,7 kg");
   await expect(maxs.locator("li").filter({ hasText: "Prensa" })).toContainText("Usó 100 kg");
-  await expect(maxs.locator("li").filter({ hasText: "Sentadilla con barra" })).toContainText("le quedó liviano");
   if (SHOTS && !isMobile) await maxs.screenshot({ path: `${SHOTS}/3-panel-maximos.png` });
 });

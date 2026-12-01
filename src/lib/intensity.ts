@@ -169,22 +169,6 @@ export function maxFromSession(input: { kg: number; reps: number | null; pct: nu
 /** Cada cuántos días se le vuelve a pedir los kilos de un ejercicio (como los pesos del mes). */
 export const RM_REFRESH_DAYS = 28;
 
-/**
- * Básicos clave: los ejercicios con barra o polea pesada que se calculan con los pesos del mes
- * (sentadilla, peso muerto, hip thrust, press, polea al pecho, remos). Al cerrar la sesión se le
- * piden SIEMPRE, para ver semana a semana cómo sube; el resto, una vez al mes.
- */
-export function isKeyLift(name: string | null | undefined) {
-  const ref = refOf(name);
-  return !!ref && !ref.perHand && ref.ratio >= 0.7;
-}
-
-/** Kilos para confirmar con un toque: el sugerido o, si es un rango, sus dos puntas. */
-export function quickKgs(kg: { from: number; to: number } | null | undefined) {
-  if (!kg || !(kg.to > 0)) return [];
-  return kg.from > 0 && kg.from !== kg.to ? [kg.from, kg.to] : [kg.to];
-}
-
 export type OwnMax = { max: number; kg: number; date: string; name?: string | null; reps?: number | null; source?: "test" | "session" };
 export type OwnMaxes = Record<string, OwnMax>;
 

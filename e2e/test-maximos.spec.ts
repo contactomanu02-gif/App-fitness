@@ -95,16 +95,18 @@ test("test de máximos: el entrenador lo carga y los kilos de cada % salen de ah
     await ap.waitForTimeout(800);
     await ap.screenshot({ path: `${SHOTS}/3-alumno-kilos.png` });
   }
-  // Recién testeado: al cerrar no le pide los kilos de los ejercicios comunes…
-  await ap.locator("#cerrar").getByText("Sí, lo hice completo").click();
-  await expect(ap.locator("#cerrar").getByText("¿Qué tan difícil fue?")).toBeVisible();
-  // …salvo los básicos clave, que se piden siempre (con los kilos del test listos para confirmar con un toque)
-  const kilos = ap.getByTestId("kilos-usados");
-  await expect(kilos.getByTestId("kilos-ejercicio")).toHaveCount(3);
-  await expect(kilos.getByTestId("kilos-ejercicio").filter({ hasText: "Básico" })).toHaveCount(3);
-  await expect(kilos.getByRole("button", { name: /^Usé / }).first()).toBeVisible();
-  if (SHOTS && isMobile) await kilos.screenshot({ path: `${SHOTS}/4-basicos-para-confirmar.png` });
-  if (SHOTS && isMobile) await ap.locator("#cerrar").screenshot({ path: `${SHOTS}/5-cierre-completo.png` });
+  // Cada ejercicio con peso tiene su recuadro de kilos (en modo oscuro, como lo usan en el gimnasio)
+  await expect(ap.getByTestId("kg-box")).toHaveCount(3);
+  if (SHOTS && isMobile) {
+    await ap.emulateMedia({ colorScheme: "dark" });
+    await ap.evaluate(() => document.documentElement.classList.add("dark"));
+    const ej = ap.getByTestId("ejercicio").filter({ hasText: "Sentadilla con barra" });
+    await ej.getByLabel("Kilos en Sentadilla con barra").fill("90");
+    await ej.getByText("Sentadilla con barra").first().click();
+    await ap.getByTestId("ejercicio").nth(1).scrollIntoViewIfNeeded();
+    await ap.evaluate(() => window.scrollBy(0, 250));
+    await ap.screenshot({ path: `${SHOTS}/6-recuadro-anotado.png` });
+  }
   // Y no tiene acceso a la página del entrenador
   await ap.goto(`/panel/alumnos/${ath!.id}/maximos`);
   await expect(ap).not.toHaveURL(/\/panel\/alumnos/);
