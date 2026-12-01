@@ -95,10 +95,15 @@ test("test de máximos: el entrenador lo carga y los kilos de cada % salen de ah
     await ap.waitForTimeout(800);
     await ap.screenshot({ path: `${SHOTS}/3-alumno-kilos.png` });
   }
-  // Recién testeado: al cerrar no le pide los kilos de esos ejercicios
+  // Recién testeado: al cerrar no le pide los kilos de los ejercicios comunes…
   await ap.locator("#cerrar").getByText("Sí, lo hice completo").click();
   await expect(ap.locator("#cerrar").getByText("¿Qué tan difícil fue?")).toBeVisible();
-  await expect(ap.getByTestId("kilos-usados")).toHaveCount(0);
+  // …salvo los básicos clave, que se piden siempre (con los kilos del test listos para confirmar con un toque)
+  const kilos = ap.getByTestId("kilos-usados");
+  await expect(kilos.getByTestId("kilos-ejercicio")).toHaveCount(3);
+  await expect(kilos.getByTestId("kilos-ejercicio").filter({ hasText: "Básico" })).toHaveCount(3);
+  await expect(kilos.getByRole("button", { name: /^Usé / }).first()).toBeVisible();
+  if (SHOTS && isMobile) await kilos.screenshot({ path: `${SHOTS}/4-basicos-para-confirmar.png` });
   // Y no tiene acceso a la página del entrenador
   await ap.goto(`/panel/alumnos/${ath!.id}/maximos`);
   await expect(ap).not.toHaveURL(/\/panel\/alumnos/);

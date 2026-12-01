@@ -84,10 +84,22 @@ test("kilos sugeridos automáticos: anota lo que usó y la próxima sesión se a
   // Le quedó liviana: la sentadilla sube
   await expect(card("Sentadilla con barra").getByTestId("peso-sugerido")).toContainText("82,5 a 87,5 kg");
   if (SHOTS && isMobile) await card("Prensa").screenshot({ path: `${SHOTS}/2-kilos-ajustados.png` });
-  // Ya los anotó hace poco: no se los vuelve a pedir hasta dentro de un mes
+  // La prensa la anotó hace poco: no se la vuelve a pedir hasta dentro de un mes.
+  // La sentadilla con barra es un básico clave: se pide siempre, con los kilos sugeridos para confirmar con un toque.
   await ap.locator("#cerrar").getByText("Sí, lo hice completo").click();
   await expect(ap.locator("#cerrar").getByText("¿Qué tan difícil fue?")).toBeVisible();
-  await expect(ap.getByTestId("kilos-usados")).toHaveCount(0);
+  const kilos2 = ap.getByTestId("kilos-usados");
+  await expect(kilos2.getByTestId("kilos-ejercicio")).toHaveCount(1);
+  const sq = kilos2.getByTestId("kilos-ejercicio").filter({ hasText: "Sentadilla con barra" });
+  await expect(sq).toContainText("Básico");
+  await expect(sq.getByLabel("Kilos en Sentadilla con barra")).toHaveValue("");
+  await expect(sq.getByText("Justo")).toHaveCount(0); // hasta que no anota, no pregunta cómo le quedó
+  if (SHOTS && isMobile) await kilos2.screenshot({ path: `${SHOTS}/3-basico-para-confirmar.png` });
+  await sq.getByRole("button", { name: "Usé 87,5 kg" }).click();
+  await expect(sq.getByLabel("Kilos en Sentadilla con barra")).toHaveValue("87,5");
+  await expect(sq.getByRole("button", { name: "Usé 87,5 kg" })).toHaveAttribute("aria-pressed", "true");
+  await expect(sq.getByTestId("rm-estimado")).toBeVisible();
+  if (SHOTS && isMobile) await kilos2.screenshot({ path: `${SHOTS}/4-basico-confirmado.png` });
   await ctx.close();
 
   // El entrenador ve el máximo estimado de cada ejercicio

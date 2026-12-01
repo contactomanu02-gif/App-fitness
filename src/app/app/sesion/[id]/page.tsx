@@ -8,7 +8,7 @@ import { labelOf } from "@/lib/athletes";
 import { SCHEDULE_STATUS } from "@/lib/calendar";
 import { tipMaker, withWeight } from "@/lib/session-tips";
 import { testMaxes } from "@/lib/max-test";
-import { RM_REFRESH_DAYS, combinedMaxes, isFeel, mergeMaxes, ownMaxes, perHandName, refOf, repsNumber } from "@/lib/intensity";
+import { RM_REFRESH_DAYS, combinedMaxes, isFeel, isKeyLift, quickKgs, mergeMaxes, ownMaxes, perHandName, refOf, repsNumber } from "@/lib/intensity";
 import { IntensityCard } from "@/components/session/intensity-guide";
 import { SessionBadges, SessionBlocks } from "@/components/session/session-view";
 import { addDays, longDate, todayISO } from "@/lib/dates";
@@ -55,13 +55,14 @@ export default async function Page({
   const today = todayISO();
   const open = s.status === "planned";
   // Ejercicios con peso donde puede anotar los kilos al cerrar (se necesitan repeticiones para calcular).
-  // Como con los básicos: pregunta una vez y vuelve a preguntar recién al mes (o si ya lo anotó en esta sesión, para corregir).
+  // Los básicos clave se preguntan siempre (para ver cómo suben semana a semana); el resto, una vez
+  // y de nuevo recién al mes (o si ya lo anotó en esta sesión, para corregir).
   const askSince = addDays(today, -RM_REFRESH_DAYS);
   const loads = weighted
     .filter((it) => it.exercises && repsNumber(it.reps))
     .filter((it) => {
       const mine = own[it.exercises!.id];
-      return !mine || mine.date < askSince || s.set_logs.some((l) => l.workout_item_id === it.id && l.load_kg !== null);
+      return isKeyLift(it.exercises!.name) || !mine || mine.date < askSince || s.set_logs.some((l) => l.workout_item_id === it.id && l.load_kg !== null);
     })
     .map((it) => {
       const tip = tipFor(it);
@@ -71,13 +72,17 @@ export default async function Page({
         id: it.id,
         name,
         suggested: tip?.kg ? (tip.kg.from === tip.kg.to ? fmtKg(tip.kg.to) : `${fmtKg(tip.kg.from)} a ${fmtKg(tip.kg.to)}`) : null,
+        quick: quickKgs(tip?.kg),
+        key: isKeyLift(name),
         perHand: refOf(name)?.perHand ?? perHandName(name),
         kg: prev ? Number(prev.load_kg) : null,
         reps: prev?.reps ?? repsNumber(it.reps)!,
         pct: w.intensity_pct,
         feel: prev && isFeel(prev.feel) ? prev.feel : null,
       };
-    });
+    })
+    // Primero los básicos clave.
+    .sort((a, b) => Number(b.key) - Number(a.key));
   const logsFor = (itemId: string) =>
     s.set_logs
       .filter((l) => l.workout_item_id === itemId)
