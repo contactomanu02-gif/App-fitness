@@ -43,7 +43,7 @@ test("videos: el catálogo trae video y el entrenador puede poner el suyo", asyn
   const ctx = await browser.newContext();
   const ap = await ctx.newPage();
   await login(ap, email, /\/app/);
-  await ap.getByText("Ver la sesión").click();
+  await ap.getByText("Empezar entrenamiento").click();
   await ap.getByText("Cómo se hace").first().click();
   await ap.getByRole("button", { name: "Reproducir video: Press Pallof" }).click();
   await expect(ap.locator("iframe[title='Video: Press Pallof']")).toHaveAttribute("src", /bbbbbbbbbbb/);
