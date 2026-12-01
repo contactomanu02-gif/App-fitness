@@ -1,7 +1,7 @@
 // Service worker: permite instalar la app, guarda en el celular los archivos que no cambian
 // (código, estilos y fuentes) para abrirla más rápido, y muestra una página simple sin conexión.
 // Cambiar VERSION borra en todos los celulares lo guardado por versiones anteriores.
-const VERSION = "v7";
+const VERSION = "v8";
 const OFFLINE = "/offline.html";
 const PRECACHE = [OFFLINE, "/icons/icon-192.png"];
 
@@ -45,6 +45,23 @@ async function trim(c) {
   const extra = keys.filter((k) => isStatic(new URL(k.url))).slice(0, Math.max(0, keys.length - MAX_FILES));
   await Promise.all(extra.map((k) => c.delete(k)));
 }
+// Error 1102 de Cloudflare (plan gratis): si un momento de mucho uso agota el margen de cálculo,
+// Cloudflare corta la pantalla con un error 5xx; el mismo pedido un segundo después suele andar.
+// Solo para pedidos GET (leer, nunca guardar) y nunca en /auth ni /api (enlaces de un solo uso, avisos).
+const WAITS = [700, 1600];
+const canRetry = (url) => !/^\/(auth|api)(\/|$)/.test(url.pathname);
+async function retry(req) {
+  const ok = canRetry(new URL(req.url));
+  let res = await fetch(req);
+  for (const ms of WAITS) {
+    if (res.status < 500 || !ok) break;
+    await new Promise((r) => setTimeout(r, ms));
+    const again = await fetch(req); // sin conexión: falla y se muestra «Sin conexión», como siempre
+    res.body?.cancel().catch(() => {});
+    res = again;
+  }
+  return res;
+}
 // Archivos con nombre único por versión: si ya están guardados, se usan sin ir a internet.
 const isStatic = (url) => url.origin === self.location.origin && url.pathname.startsWith("/_next/static/");
 self.addEventListener("fetch", (e) => {
@@ -53,7 +70,7 @@ self.addEventListener("fetch", (e) => {
     // Pantallas: siempre de internet (las redirecciones del servidor las sigue el navegador).
     // Sin conexión: la página «Sin conexión» guardada, rearmada como respuesta nueva.
     e.respondWith(
-      fetch(req).catch(() =>
+      retry(req).then(clean).catch(() =>
         caches
           .match(OFFLINE)
           .then((r) => (r ? r.text().then((t) => new Response(t, { headers: { "Content-Type": "text/html; charset=utf-8" } })) : Response.error())),
@@ -63,7 +80,11 @@ self.addEventListener("fetch", (e) => {
   }
   if (req.method !== "GET") return;
   const url = new URL(req.url);
-  if (!isStatic(url)) return;
+  if (!isStatic(url)) {
+    // Datos de pantallas (navegación interna de Next, encabezado RSC): mismo reintento que las pantallas.
+    if (url.origin === self.location.origin && req.headers.get("RSC") === "1" && canRetry(url)) e.respondWith(retry(req));
+    return;
+  }
   e.respondWith(
     caches.open(VERSION).then((c) =>
       c.match(req).then(

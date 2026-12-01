@@ -20,6 +20,8 @@ export const metadata: Metadata = {
   title: { default: "Fitness Approach", template: "%s · Fitness Approach" },
   description: "Planificación y seguimiento de entrenamiento para entrenadores y alumnos.",
   applicationName: "Fitness Approach",
+  // Archivo fijo (public/): Cloudflare lo entrega directo, sin gastar cálculo del servidor
+  manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
     title: "Fitness Approach",
