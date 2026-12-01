@@ -42,6 +42,15 @@ test("variantes: el alumno cambia un ejercicio por falta de elemento y el entren
   const card = ap.getByTestId("ejercicio").filter({ hasText: "Sentadilla goblet" });
   await card.getByRole("button", { name: /No podés hacerlo/ }).click();
   await expect(card.getByRole("button", { name: "No tengo el elemento" })).toHaveAttribute("aria-pressed", "true");
+  // Sin buscar, solo ofrece variantes de piernas (rodilla): nada de pecho, espalda ni brazos
+  const opts = card.getByRole("group").getByRole("button", { pressed: false }).filter({ has: ap.locator("span.font-medium") });
+  await expect(opts.first()).toBeVisible();
+  const names = await card.getByRole("group").locator("li span.font-medium").allTextContents();
+  expect(names.length).toBeGreaterThanOrEqual(5);
+  for (const n of names) expect(n).toMatch(/Sentadilla|Prensa|Estocada|Bajada|Subida|Extensión de cuádriceps/);
+  // Buscando algo de otra parte del cuerpo no lo ofrece
+  await card.getByLabel("Buscar otro ejercicio").fill("press plano");
+  await expect(card.getByText("No encontramos ejercicios")).toBeVisible();
   await card.getByLabel("Buscar otro ejercicio").fill("sentadilla");
   const option = card.getByRole("group").getByRole("button", { name: /Sentadilla/ }).first();
   const optionName = (await option.locator("span").first().textContent())!.trim();
