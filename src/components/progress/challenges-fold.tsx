@@ -40,8 +40,8 @@ export function ChallengesFold({ items, monthLabel, daysLeft, tagline }: { items
           <h2 className="font-display text-[34px] leading-[0.92] font-extrabold uppercase">
             Desafíos de <span className="text-[#ff3b3f]">{monthLabel}</span>
           </h2>
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/12 transition-transform group-open:rotate-180" aria-hidden>
-            <ChevronDown size={20} />
+          <span className="fold-pulse grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#ff3b3f] text-white shadow-[0_6px_18px_-4px_rgb(255_59_63/0.7)] transition-transform group-open:rotate-180 group-open:[animation:none]" aria-hidden>
+            <ChevronDown size={26} strokeWidth={3} />
           </span>
         </div>
         <div className="relative mt-3 flex items-center gap-1.5">
@@ -59,7 +59,12 @@ export function ChallengesFold({ items, monthLabel, daysLeft, tagline }: { items
             <Flame size={13} className="text-[#ff3b3f]" aria-hidden /> {pts} pts
           </span>
         </div>
-        <p className="relative mt-3 text-[13px] text-white/65 group-open:hidden">{tagline} Tocá para verlos y marcar los que hiciste hoy.</p>
+        <p className="relative mt-3 text-[13px] text-white/65 group-open:hidden">{tagline}</p>
+        <span className="relative mt-4 flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#ff3b3f] font-condensed text-[15px] font-bold tracking-[0.08em] text-white uppercase group-open:bg-white/10">
+          <span className="group-open:hidden">Ver los desafíos</span>
+          <span className="hidden group-open:inline">Ocultar</span>
+          <ChevronDown size={20} strokeWidth={3} className="transition-transform group-open:rotate-180" aria-hidden />
+        </span>
       </summary>
       <div className="rounded-b-2xl border border-t-0 border-border bg-card px-4 pb-1 shadow-card">
         <ul>
