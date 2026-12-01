@@ -40,9 +40,7 @@ export function ChallengesFold({ items, monthLabel, daysLeft, tagline }: { items
           <h2 className="font-display text-[34px] leading-[0.92] font-extrabold uppercase">
             Desafíos de <span className="text-[#ff3b3f]">{monthLabel}</span>
           </h2>
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/12 transition-transform group-open:rotate-180" aria-hidden>
-            <ChevronDown size={20} />
-          </span>
+          <ChallengeStickers icons={items.slice(0, 4).map((c) => c.icon)} />
         </div>
         <div className="relative mt-3 flex items-center gap-1.5">
           <div className="flex flex-wrap gap-1.5" aria-label={`${won} de ${total} desafíos cumplidos`}>
@@ -59,7 +57,12 @@ export function ChallengesFold({ items, monthLabel, daysLeft, tagline }: { items
             <Flame size={13} className="text-[#ff3b3f]" aria-hidden /> {pts} pts
           </span>
         </div>
-        <p className="relative mt-3 text-[13px] text-white/65 group-open:hidden">{tagline} Tocá para verlos y marcar los que hiciste hoy.</p>
+        <p className="relative mt-3 text-[13px] text-white/65 group-open:hidden">{tagline}</p>
+        <span className="relative mt-4 flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#ff3b3f] font-condensed text-[15px] font-bold tracking-[0.08em] text-white uppercase group-open:bg-white/10">
+          <span className="group-open:hidden">Ver los desafíos</span>
+          <span className="hidden group-open:inline">Ocultar</span>
+          <ChevronDown size={20} strokeWidth={3} className="transition-transform group-open:rotate-180" aria-hidden />
+        </span>
       </summary>
       <div className="rounded-b-2xl border border-t-0 border-border bg-card px-4 pb-1 shadow-card">
         <ul>
@@ -75,6 +78,26 @@ export function ChallengesFold({ items, monthLabel, daysLeft, tagline }: { items
         </p>
       </div>
     </details>
+  );
+}
+
+/** Los íconos de los desafíos del mes como stickers inclinados: lo que se viene, de un vistazo. */
+function ChallengeStickers({ icons }: { icons: string[] }) {
+  if (!icons.length) return null;
+  const tilt = ["-rotate-[10deg]", "rotate-[8deg]", "rotate-[6deg]", "-rotate-[7deg]"];
+  const tone = ["bg-[#ff3b3f] text-white", "bg-white text-[#0b0b0b]", "bg-white text-[#0b0b0b]", "bg-[#ff3b3f] text-white"];
+  return (
+    <div className={cn("grid shrink-0 gap-1", icons.length > 1 ? "grid-cols-2" : "grid-cols-1")} aria-hidden>
+      {icons.map((icon, i) => (
+        <span
+          key={i}
+          className={cn("sticker grid h-[30px] w-[30px] place-items-center rounded-[7px] shadow-[0_4px_10px_-3px_rgb(0_0_0/0.6)]", tilt[i % 4], tone[i % 4])}
+          style={{ animationDelay: `${i * 0.35}s` }}
+        >
+          <ChallengeIcon icon={icon} size={17} />
+        </span>
+      ))}
+    </div>
   );
 }
 
