@@ -6,6 +6,7 @@ import { athleteFormToObject, athleteSchema, injurySchema, sportValuesFromForm }
 import { emailConfigured, invitationEmail, recoveryLink, sendEmail } from "@/lib/email";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { siteUrl } from "@/lib/utils";
+import { todayISO } from "@/lib/dates";
 
 export type AthleteFormState = { error?: string } | undefined;
 
@@ -115,7 +116,7 @@ export async function addInjury(athleteId: string, _: InjuryState, form: FormDat
 
 export async function setInjuryStatus(injuryId: string, status: "activa" | "en_recuperacion" | "resuelta") {
   const { supabase } = await requireStaff();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayISO();
   await supabase
     .from("injuries")
     .update({ status, resolved_on: status === "resuelta" ? today : null })

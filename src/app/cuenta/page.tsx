@@ -42,7 +42,7 @@ export default async function Page() {
           <Card>
             <CardHeader
               title="Recordatorio a tus alumnos"
-              subtitle="Si un alumno tiene sesión hoy y todavía no la marcó, le llega un aviso al celular a esta hora (de Argentina)."
+              subtitle="Si un alumno tiene sesión hoy y todavía no la marcó, a esta hora (de Argentina) le llega al celular: «No me digas que no fuiste a entrenar! 😡»."
             />
             <div className="px-5 pb-5"><PendingReminderForm hour={reminderHour} /></div>
           </Card>
