@@ -97,6 +97,7 @@ test("test de máximos: el entrenador lo carga y los kilos de cada % salen de ah
   }
   // Cada ejercicio con peso tiene su recuadro de kilos (en modo oscuro, como lo usan en el gimnasio)
   await expect(ap.getByTestId("kg-box")).toHaveCount(3);
+  await expect(ap.getByTestId("kg-box").first()).toContainText("Kilos sugeridos");
   if (SHOTS && isMobile) {
     await ap.emulateMedia({ colorScheme: "dark" });
     await ap.evaluate(() => document.documentElement.classList.add("dark"));

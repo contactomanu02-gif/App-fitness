@@ -52,11 +52,20 @@ test("kilos sugeridos automáticos: anota lo que usó y la próxima sesión se a
   await login(ap, email);
   await ap.goto(`/app/sesion/${sch![0].id}`);
   const card = (n: string) => ap.getByTestId("ejercicio").filter({ hasText: n });
+  // Captura en modo oscuro con los ejercicios a la vista
+  const shotDark = async (file: string) => {
+    await ap.evaluate(() => document.documentElement.classList.add("dark"));
+    await card("Sentadilla con barra").evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 140));
+    await ap.waitForTimeout(300);
+    await ap.screenshot({ path: `${SHOTS}/${file}.png` });
+  };
   // Sin datos todavía: la prensa no tiene kilos
   await expect(card("Prensa").getByTestId("peso-sugerido")).toContainText("Elegí un peso");
 
   // Mientras entrena, anota los kilos en el recuadro rojo de cada ejercicio (la plancha no tiene)
   await expect(ap.getByTestId("kg-box")).toHaveCount(2);
+  await expect(card("Prensa").getByTestId("kg-box")).toContainText("¿Kilos?"); // sin datos todavía
+  if (SHOTS && isMobile) await shotDark("0-sin-datos");
   await card("Prensa").getByLabel("Kilos en Prensa").fill("100");
   await card("Sentadilla con barra").getByLabel("Kilos en Sentadilla con barra").fill("90");
   if (SHOTS && isMobile) await card("Prensa").screenshot({ path: `${SHOTS}/1-recuadro-kilos.png` });
@@ -86,6 +95,15 @@ test("kilos sugeridos automáticos: anota lo que usó y la próxima sesión se a
   // El recuadro trae de fondo los kilos sugeridos y está vacío hasta que anota
   await expect(card("Prensa").getByLabel("Kilos en Prensa")).toHaveValue("");
   await expect(card("Prensa").getByLabel("Kilos en Prensa")).toHaveAttribute("placeholder", "95");
+  await expect(card("Prensa").getByTestId("kg-box")).toContainText("Kilos sugeridos");
+  // Pasado un mes vuelve a «¿Kilos?» (sin sugerido de fondo), pero lo anotado sigue guardado
+  const old = new Date(Date.now() - 40 * 86_400_000).toISOString();
+  await admin.from("set_logs").update({ logged_at: old }).eq("scheduled_id", sch![0].id);
+  await ap.reload();
+  await expect(card("Prensa").getByTestId("kg-box")).toContainText("¿Kilos?");
+  await expect(card("Prensa").getByLabel("Kilos en Prensa")).toHaveAttribute("placeholder", "—");
+  if (SHOTS && isMobile) await shotDark("0b-paso-un-mes");
+  await admin.from("set_logs").update({ logged_at: new Date().toISOString() }).eq("scheduled_id", sch![0].id);
   await ctx.close();
 
   // El entrenador ve el máximo estimado de cada ejercicio

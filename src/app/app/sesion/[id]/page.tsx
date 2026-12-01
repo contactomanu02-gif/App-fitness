@@ -8,11 +8,11 @@ import { labelOf } from "@/lib/athletes";
 import { SCHEDULE_STATUS } from "@/lib/calendar";
 import { tipMaker, withWeight } from "@/lib/session-tips";
 import { testMaxes } from "@/lib/max-test";
-import { combinedMaxes, mergeMaxes, ownMaxes, perHandName, refOf, repsNumber } from "@/lib/intensity";
+import { RM_REFRESH_DAYS, combinedMaxes, mergeMaxes, ownMaxes, perHandName, refOf, repsNumber } from "@/lib/intensity";
 import { ClearKgDrafts, KgBox } from "@/components/session/kg-box";
 import { IntensityCard } from "@/components/session/intensity-guide";
 import { SessionBadges, SessionBlocks } from "@/components/session/session-view";
-import { longDate, todayISO } from "@/lib/dates";
+import { addDays, longDate, todayISO } from "@/lib/dates";
 import { fmtKg } from "@/lib/progress";
 import { loadAthleteSession } from "@/lib/session-data";
 import { FormNotice } from "@/components/ui/form";
@@ -56,7 +56,9 @@ export default async function Page({
   const today = todayISO();
   const open = s.status === "planned";
   // Recuadro de kilos en cada ejercicio con peso y repeticiones: anota con cuántos kilos lo hizo mientras entrena
-  // (se guarda al cerrar la sesión). De fondo, en gris, los kilos sugeridos.
+  // (se guarda al cerrar la sesión, siempre). Si anotó o testeó ese ejercicio en el último mes, de fondo
+  // van los kilos sugeridos; si no hay datos o pasó un mes, vuelve a «¿Kilos?» (el historial queda guardado).
+  const recentSince = addDays(today, -RM_REFRESH_DAYS);
   const kgBoxes = new Map(
     weighted
       .filter((it) => it.exercises && repsNumber(it.reps))
@@ -64,7 +66,8 @@ export default async function Page({
         const tip = tipFor(it);
         const prev = s.set_logs.find((l) => l.workout_item_id === it.id && l.load_kg !== null);
         const name = it.exercises!.name;
-        return [it.id, { name, hint: tip?.kg ? fmtKg(tip.kg.from) : null, initial: prev ? Number(prev.load_kg) : null, perHand: refOf(name)?.perHand ?? perHandName(name) }] as const;
+        const recent = (own[it.exercises!.id]?.date ?? "") >= recentSince;
+        return [it.id, { name, hint: recent && tip?.kg ? fmtKg(tip.kg.from) : null, initial: prev ? Number(prev.load_kg) : null, perHand: refOf(name)?.perHand ?? perHandName(name) }] as const;
       }),
   );
   const logsFor = (itemId: string) =>

@@ -28,10 +28,13 @@ export function KgBox({ scheduledId, itemId, name, initial, hint, perHand }: { s
   const filled = kg.trim() !== "";
   return (
     <label
-      className={`flex w-[76px] shrink-0 self-start flex-col items-center rounded-xl border-2 px-1 pt-1 pb-1.5 ${filled ? "border-accent bg-accent text-accent-fg" : "border-accent text-accent"}`}
+      className={`flex w-[84px] shrink-0 self-start flex-col items-center rounded-xl border-2 px-1 pt-1 pb-1.5 ${filled ? "border-accent bg-accent text-accent-fg" : "border-accent text-accent"}`}
       data-testid="kg-box"
     >
-      <span className="font-condensed text-[11px] font-bold tracking-[0.08em] uppercase">{perHand ? "Kg c/mano" : "Kilos"}</span>
+      <span className="text-center font-condensed text-[11px] leading-tight font-bold tracking-[0.06em] uppercase">
+        {filled ? "Tus kilos" : hint ? "Kilos sugeridos" : "¿Kilos?"}
+        {perHand ? <span className="block text-[10px] normal-case">c/mano</span> : null}
+      </span>
       <input
         name={`kg_${itemId}`}
         form={FINISH_FORM_ID}
