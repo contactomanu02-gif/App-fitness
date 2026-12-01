@@ -19,8 +19,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   if (!group) notFound();
   return (
     <div className="mx-auto max-w-3xl">
-      <Link href="/panel/grupos" className="inline-flex items-center gap-1 text-sm text-muted-fg hover:text-fg">
-        <ChevronLeft size={16} /> Grupos
+      <Link href="/panel/alumnos#grupos" className="inline-flex items-center gap-1 text-sm text-muted-fg hover:text-fg">
+        <ChevronLeft size={16} /> Alumnos
       </Link>
       <h1 className="mt-2 mb-5 text-3xl">{group.name}</h1>
       <GroupEditor
