@@ -1,15 +1,22 @@
-import Link from "next/link";
 import { requireAthlete } from "@/lib/session";
 import { ProgressView, ScoreHero, loadProgress } from "@/components/progress/progress-view";
 import { LiftsForm } from "@/components/progress/lifts-form";
+import { LiftsFold } from "@/components/progress/lifts-fold";
 import { StreakHero } from "@/components/progress/fire";
+import { ChallengeCard } from "@/components/progress/challenge-card";
+import { ensureMonthChallenges, monthChallenges } from "@/lib/progress-data";
+import { monthStart } from "@/lib/progress";
+import { todayISO } from "@/lib/dates";
 import { saveMyLifts } from "../actions";
 
 export const metadata = { title: "Progreso" };
 
 export default async function Page() {
   const { athlete, supabase } = await requireAthlete();
-  const p = await loadProgress(supabase, athlete);
+  const today = todayISO();
+  const month = monthStart(today);
+  await ensureMonthChallenges(athlete.org_id, month);
+  const [p, challenges] = await Promise.all([loadProgress(supabase, athlete), monthChallenges(supabase, athlete.org_id, athlete.id, month)]);
   const mine = p.liftRows.filter((l) => l.month === p.thisMonth);
   const before = p.liftRows.filter((l) => l.month < p.thisMonth);
   const current = Object.fromEntries(mine.map((l) => [l.lift, { kg: l.weight_kg, reps: l.reps }]));
@@ -26,15 +33,22 @@ export default async function Page() {
       <ProgressView
         p={p}
         liftsSlot={
-          <details id="pesos" className="scroll-mt-20 rounded-xl border border-border p-3" open={!mine.length}>
-            <summary className="cursor-pointer text-sm font-semibold text-accent">{mine.length ? "Corregir mis pesos de este mes" : "Cargar mis pesos de este mes"}</summary>
-            <div className="mt-3">
-              <LiftsForm action={saveMyLifts} current={current} previous={previous} />
-            </div>
-          </details>
+          <LiftsFold initiallyOpen={!mine.length} summary={mine.length ? "Corregir mis pesos de este mes" : "Cargar mis pesos de este mes"}>
+            <LiftsForm action={saveMyLifts} current={current} previous={previous} />
+          </LiftsFold>
         }
       />
-      <Link href="/app#desafios" className="block text-center text-sm text-accent">Ver los desafíos del mes</Link>
+      {challenges.length ? (
+        <section id="desafios" className="scroll-mt-20 space-y-3">
+          <h2 className="section-title">Desafíos del mes</h2>
+          <p className="-mt-1 text-sm text-muted-fg">Fuera de la rutina. Cada desafío tiene etapas: marcá cada vez que lo hagas y suma puntos.</p>
+          <ul className="space-y-3">
+            {challenges.map((c, i) => (
+              <ChallengeCard key={c.id} {...c} index={i} doneToday={c.lastDay === today} />
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </div>
   );
 }

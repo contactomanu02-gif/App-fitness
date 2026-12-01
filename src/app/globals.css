@@ -376,3 +376,9 @@ input, select, textarea, button { font: inherit; }
 .fire-glow { position: absolute; pointer-events: none; left: -2rem; top: 1rem; width: 12rem; height: 12rem; border-radius: 9999px; background: radial-gradient(circle, rgb(255 90 31 / 0.28), transparent 65%); }
 .fire-bar { background: linear-gradient(90deg, #d8121b, #ff5a1f 70%, #ffd34d); }
 @media (prefers-reduced-motion: reduce) { .flame * { animation: none !important; } }
+
+/* Inicio del alumno: «Para hacer» desaparece cuando no queda nada pendiente */
+.todo-card:not(:has(.todo-item)) { display: none; }
+.todo-card .todo-item + .todo-item { border-top: 1px solid var(--border); }
+/* Desafíos del mes desplegados: la tarjeta negra se une a la lista sin el corte en diagonal */
+details[open] > summary.notch-lg { clip-path: none; }

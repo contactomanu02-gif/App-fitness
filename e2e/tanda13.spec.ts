@@ -64,7 +64,7 @@ test("avisos en el celular y enlace de contraseña nueva por WhatsApp", async ({
   const ap = await ctx.newPage();
   await login(ap, email);
   await expect(ap.getByTestId("push-prompt")).toBeVisible();
-  await ap.getByText("Ver la sesión").click();
+  await ap.getByText("Empezar entrenamiento").click();
   await ap.getByText("Lo hice completo").click();
   await ap.getByText("7", { exact: true }).first().click();
   await ap.getByRole("button", { name: "Guardar" }).click();

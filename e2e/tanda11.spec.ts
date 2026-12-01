@@ -50,12 +50,25 @@ test("progreso: pesos del mes, desafíos y puntaje; el entrenador edita desafío
   const ctx = await browser.newContext(isMobile ? { viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {});
   const ap = await ctx.newPage();
   await login(ap, email);
-  await expect(ap.getByText("¿Cuánto estás levantando en los básicos?")).toBeVisible();
-  // Los desafíos sugeridos del mes ya están cargados
-  const desafios = ap.locator("#desafios");
-  await expect(desafios.getByRole("listitem").first()).toBeVisible();
-  expect(await desafios.locator(":scope > ul > li").count()).toBe(4);
+  // El control del mes aparece como un renglón de «Para hacer» que lleva a Progreso
+  const control = ap.getByRole("link", { name: /Control de .*Cargá cuánto levantás/ });
+  await expect(control).toBeVisible();
+  // Los desafíos sugeridos del mes ya están cargados: cerrados, se abren al tocar el título
+  const desafios = ap.getByTestId("desafios");
+  await expect(desafios).toContainText("0/4");
+  await expect(desafios.getByRole("listitem").first()).toBeHidden();
+  await desafios.getByText("Desafíos del mes").click();
+  await expect(desafios.getByRole("listitem")).toHaveCount(4);
 
+  const first = desafios.getByRole("listitem").first();
+  await first.getByRole("button", { name: /^Lo hice hoy/ }).click();
+  await expect(first.getByRole("button", { name: /^Hecho hoy/ })).toBeVisible();
+  await expect(first.getByText(/· 1 de \d+/)).toBeVisible();
+  // Sigue abierto después de marcar
+  await expect(desafios.getByRole("listitem")).toHaveCount(4);
+
+  await control.click();
+  await ap.waitForURL(/\/app\/progreso/);
   await ap.getByLabel("Sentadilla: kilos").fill("80");
   await ap.getByLabel("Sentadilla: repeticiones").fill("5");
   await ap.getByLabel("Press de banca: kilos").fill("55");
@@ -63,12 +76,11 @@ test("progreso: pesos del mes, desafíos y puntaje; el entrenador edita desafío
   await ap.getByLabel("Jalón al pecho: kilos").fill("47,5");
   await ap.getByLabel("Jalón al pecho: repeticiones").fill("8");
   await ap.getByRole("button", { name: "Guardar mis pesos" }).click();
-  await expect(ap.getByText("¿Cuánto estás levantando en los básicos?")).toHaveCount(0);
-
-  const first = desafios.locator(":scope > ul > li").first();
-  await first.getByRole("button", { name: "Lo hice hoy" }).click();
-  await expect(first.getByText("Hecho hoy")).toBeVisible();
-  await expect(first.getByText(/· 1 de \d+/)).toBeVisible();
+  await expect(ap.getByText("¡Guardado!")).toBeVisible();
+  // En Progreso están los desafíos completos, con sus etapas
+  await expect(ap.locator("#desafios").getByRole("button", { name: /Deshacer la última marca/ }).first()).toBeVisible();
+  await ap.goto("/app");
+  await expect(ap.getByRole("link", { name: /Control de .*Cargá cuánto levantás/ })).toHaveCount(0);
   if (SHOTS && isMobile) {
     await ap.evaluate(() => window.scrollTo(0, 0));
     await ap.screenshot({ path: `${SHOTS}/1-inicio.png`, fullPage: true });
@@ -107,6 +119,6 @@ test("progreso: pesos del mes, desafíos y puntaje; el entrenador edita desafío
 
   // El alumno ve el desafío editado
   await ap.goto("/app");
-  await expect(ap.getByText("Cinta y trote de Tomás")).toBeVisible();
+  await expect(ap.getByTestId("desafios")).toContainText("Cinta y trote de Tomás");
   await ctx.close();
 });

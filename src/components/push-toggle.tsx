@@ -26,7 +26,7 @@ async function registration() {
 }
 
 /** Activa o desactiva los avisos en este celular. */
-export function PushToggle({ description, compact = false }: { description: string; compact?: boolean }) {
+export function PushToggle({ description, compact = false, row = false }: { description: string; compact?: boolean; /** Renglón de «Para hacer» en el inicio del alumno. */ row?: boolean }) {
   const [state, setState] = useState<State>("loading");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -90,7 +90,31 @@ export function PushToggle({ description, compact = false }: { description: stri
   }
 
   // Versión chica (pantalla de inicio): solo aparece mientras falta activarlos.
-  if (compact && state !== "off" && state !== "ios-install") return null;
+  if ((compact || row) && state !== "off" && state !== "ios-install") return null;
+  if (row)
+    return (
+      <div data-testid="push-prompt" className="todo-item flex items-center gap-3 px-4 py-3.5">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">
+          <Bell size={19} aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold leading-tight">Activá los avisos</p>
+          {state === "ios-install" ? (
+            <p className="mt-0.5 text-[13px] leading-snug text-muted-fg">
+              En iPhone: tocá <Share size={13} className="inline align-[-2px]" /> Compartir, «Agregar a inicio» y abrí la app desde ese ícono.
+            </p>
+          ) : (
+            <p className="mt-0.5 text-[13px] leading-snug text-muted-fg">{description}</p>
+          )}
+          <FormError message={error} />
+        </div>
+        {state === "off" ? (
+          <Button type="button" size="sm" onClick={enable} disabled={busy} data-testid="push-on" className="shrink-0">
+            {busy ? "Activando…" : "Activar"}
+          </Button>
+        ) : null}
+      </div>
+    );
   if (compact)
     return (
       <Card data-testid="push-prompt">

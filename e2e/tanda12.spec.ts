@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { admin, newCoach } from "../tests/db/helpers";
 import { addDays, mondayOf, shiftMonth, todayISO } from "../src/lib/dates";
+import { defaultReportMonth } from "../src/lib/report";
 
 const PASSWORD = "clave-segura-123";
 const SHOTS = process.env.SHOTS_DIR;
@@ -16,7 +17,7 @@ async function login(page: Page, email: string) {
 test("informe mensual: el entrenador lo abre desde la ficha, cambia de mes y lo guarda en PDF", async ({ page, isMobile }) => {
   test.setTimeout(120_000);
   const today = todayISO();
-  const month = today.slice(0, 7);
+  const month = defaultReportMonth(today); // los primeros 5 días del mes el informe abre el mes anterior
   const first = `${month}-01`;
 
   const coach = await newCoach("Manu");

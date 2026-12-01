@@ -53,7 +53,7 @@ test("entrenar: marcar al final si entrenó, esfuerzo y dolor; el entrenador ve 
   const ap = await ctx.newPage();
   await login(ap, athEmail);
   await expect(ap.getByText("Entrenamiento de hoy")).toBeVisible();
-  await ap.getByText("Ver la sesión").click();
+  await ap.getByText("Empezar entrenamiento").click();
   // Ya no se marca serie por serie: al final de la sesión marca si entrenó
   await expect(ap.getByRole("heading", { name: "¿Hiciste el entrenamiento?" })).toBeVisible();
   await expect(ap.getByRole("button", { name: /Marcar serie/ })).toHaveCount(0);
