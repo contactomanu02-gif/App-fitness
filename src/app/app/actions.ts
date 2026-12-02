@@ -5,6 +5,7 @@ import { injurySchema } from "@/lib/athletes";
 import { pushToStaff } from "@/lib/push";
 import { finishMessage, injuryMessage, liftsMessage, swapMessage } from "@/lib/push-messages";
 import { fullName } from "@/lib/utils";
+import { rankAlternatives } from "@/lib/shared/movement-patterns";
 
 export async function reportInjury(_: { error?: string; ok?: number } | undefined, form: FormData) {
   const { supabase, athlete, user } = await requireAthlete();
@@ -143,30 +144,28 @@ async function notifyPain(scheduledId: string, orgId: string) {
 
 export type Alternative = { id: string; name: string; category: string; equipment: string[] };
 
-/** Ejercicios para reemplazar uno: misma categoría y, primero, los que no usan el mismo elemento. */
-export async function getAlternatives(exerciseId: string, q: string): Promise<Alternative[]> {
+/**
+ * Ejercicios para reemplazar uno: mismo patrón de movimiento (sentadilla → otro de rodilla,
+ * press plano → otro empuje horizontal), nunca de otra parte del cuerpo. Ver movement-patterns.ts.
+ */
+export async function getAlternatives(exerciseId: string, q: string, scheduledId?: string): Promise<Alternative[]> {
   const { supabase } = await requireAthlete();
-  const { data: ex } = await supabase.from("exercises").select("id, name, category, equipment").eq("id", exerciseId).maybeSingle();
+  const cols = "id, name, category, equipment, muscle_groups, unilateral";
+  const [{ data: ex }, { data: all }, { data: sch }, { data: swaps }] = await Promise.all([
+    supabase.from("exercises").select(cols).eq("id", exerciseId).maybeSingle(),
+    supabase.from("exercises").select(cols).eq("archived", false).limit(1000),
+    scheduledId
+      ? supabase.from("scheduled_workouts").select("workouts(workout_items(exercise_id))").eq("id", scheduledId).maybeSingle()
+      : Promise.resolve({ data: null }),
+    // RLS: el alumno solo ve sus propias variantes
+    scheduledId ? supabase.from("exercise_swaps").select("original_exercise_id, replacement_exercise_id") : Promise.resolve({ data: null }),
+  ]);
   if (!ex) return [];
-  const term = q.trim().replace(/[%_,()]/g, " ").slice(0, 60);
-  let query = supabase.from("exercises").select("id, name, category, equipment").eq("archived", false).neq("id", exerciseId).order("name").limit(300);
-  query = term ? query.ilike("name", `%${term}%`) : query.eq("category", ex.category);
-  const { data } = await query;
-  // Primero: mismo movimiento (comparte palabras del nombre, ej. "Sentadilla"), misma categoría y sin el elemento que falta.
-  const words = (n: string) => n.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-zñ]+/).filter((w) => w.length > 3);
-  const mine = new Set(words(ex.name));
-  const first = words(ex.name)[0];
-  const missing = new Set(ex.equipment);
-  const score = (e: { name: string; category: string; equipment: string[] }) => {
-    const w = words(e.name);
-    return (
-      (w[0] === first ? -4 : 0) -
-      w.filter((x) => mine.has(x)).length * 2 +
-      (e.category === ex.category ? 0 : 2) +
-      (e.equipment.some((x) => missing.has(x)) ? 1 : 0)
-    );
-  };
-  return (data ?? []).sort((a, b) => score(a) - score(b) || a.name.localeCompare(b.name)).slice(0, term ? 20 : 12);
+  // No ofrecer lo que ya está en la sesión (ni las variantes que el alumno ya eligió para esa sesión)
+  const inSession = new Set((sch?.workouts?.workout_items ?? []).map((i) => i.exercise_id));
+  for (const s of swaps ?? []) if (inSession.has(s.original_exercise_id)) inSession.add(s.replacement_exercise_id);
+  const term = q.trim().slice(0, 60);
+  return rankAlternatives(ex, all ?? [], { limit: term ? 20 : 12, term, exclude: inSession }).map(({ id, name, category, equipment }) => ({ id, name, category, equipment }));
 }
 
 export async function reportExercise(scheduledId: string, itemId: string, reason: string, replacementId: string | null, note: string) {

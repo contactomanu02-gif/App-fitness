@@ -58,9 +58,9 @@ export function ExerciseIssue({ scheduledId, itemId, exerciseId, exerciseName }:
 
   useEffect(() => {
     if (!open) return;
-    const t = setTimeout(() => getAlternatives(exerciseId, q).then(setAlts), q ? 300 : 0);
+    const t = setTimeout(() => getAlternatives(exerciseId, q, scheduledId).then(setAlts), q ? 300 : 0);
     return () => clearTimeout(t);
-  }, [open, q, exerciseId]);
+  }, [open, q, exerciseId, scheduledId]);
 
   const send = (replacement: string | null) =>
     start(async () => {
