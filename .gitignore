@@ -46,3 +46,6 @@ next-env.d.ts
 .wrangler
 .dev.vars
 test-results/
+
+# Versión de la publicación (la escribe next.config.ts al construir)
+public/version.json
