@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { Archivo, Geist_Mono } from "next/font/google";
 import { ThemeProvider } from "@/components/theme";
 import { ServiceWorkerRegister } from "@/components/sw-register";
+import { AppUpdater } from "@/components/app-updater";
 import { ZoomLock } from "@/components/zoom-lock";
 import { Splash } from "@/components/brand/splash";
 import "./globals.css";
@@ -53,6 +54,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ThemeProvider>{children}</ThemeProvider>
         <NavProgress />
         <ServiceWorkerRegister />
+        <AppUpdater />
         <ZoomLock />
       </body>
     </html>

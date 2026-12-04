@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from "vitest";
-import { newCoach, newUser } from "./helpers";
+import { admin, newCoach, newUser } from "./helpers";
 
 type Coach = Awaited<ReturnType<typeof newCoach>>;
 const png = Buffer.from(
@@ -63,5 +63,24 @@ describe("biblioteca de ejercicios (RLS)", () => {
     const { data: upd } = await s.from("exercises").update({ name: "Hack" }).eq("id", exA).select();
     expect(upd).toEqual([]);
     void newUser;
+  });
+});
+
+describe("variantes coherentes en todo el catálogo", () => {
+  it("cada ejercicio tiene patrón por su nombre y sus variantes son de la misma parte del cuerpo", async () => {
+    const { patternFromName, movementPattern, rankAlternatives, PATTERNS } = await import("../../src/lib/shared/movement-patterns");
+    const { data } = await admin.from("exercises").select("id, name, category, equipment, muscle_groups, unilateral").is("org_id", null).eq("archived", false);
+    expect(data!.length).toBeGreaterThan(200);
+    const sinPatron = data!.filter((e) => !patternFromName(e.name)).map((e) => e.name);
+    expect(sinPatron).toEqual([]);
+    for (const e of data!) {
+      const from = movementPattern(e);
+      const alts = rankAlternatives(e, data!);
+      for (const a of alts) {
+        const to = movementPattern(a);
+        const ok = to === from || PATTERNS[from].related.includes(to) || PATTERNS[from].region === PATTERNS[to].region;
+        expect(ok, `${e.name} → ${a.name}`).toBe(true);
+      }
+    }
   });
 });
