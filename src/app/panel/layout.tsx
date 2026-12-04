@@ -20,7 +20,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   const name = profile?.full_name ?? "";
   const [first, ...rest] = name.split(" ");
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[240px_1fr] print:block">
+    <div className="flex min-h-dvh flex-col md:grid md:grid-cols-[240px_1fr] print:block">
       <aside className="sticky top-0 hidden print:hidden h-dvh self-start flex-col border-r border-white/10 bg-[#0b0b0b] px-3 py-5 text-white md:flex">
         <Link href="/panel" className="mb-6 block rounded-xl px-2 py-1 hover:opacity-90" title={org.name}>
           <BrandMark subtitle="Panel del entrenador" />
@@ -47,8 +47,8 @@ export default async function PanelLayout({ children }: { children: React.ReactN
         </div>
       </aside>
 
-      <div className="min-w-0">
-        <header className="sticky top-0 z-20 translate-y-[var(--vv-top,0px)] print:hidden flex items-center justify-between border-b-2 border-accent bg-[#0b0b0b] px-4 text-white pt-[calc(env(safe-area-inset-top)+min(env(safe-area-inset-top),14px))] md:hidden">
+      <div className="min-w-0 flex-1">
+        <header className="sticky top-0 z-20 print:hidden flex items-center justify-between border-b-2 border-accent bg-[#0b0b0b] px-4 text-white pt-[calc(env(safe-area-inset-top)+min(env(safe-area-inset-top),14px))] md:hidden">
           <Link href="/panel" className="flex min-w-0 items-center gap-2 py-2">
             <Logo size={32} />
             <span className="truncate font-display text-base font-bold tracking-wide uppercase">{BRAND_NAME}</span>
@@ -60,7 +60,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
             </Link>
           </div>
         </header>
-        <main className="rise mx-auto max-w-5xl px-4 pt-5 pb-28 md:px-8 md:pt-8 md:pb-12 print:max-w-none print:p-0">{children}</main>
+        <main className="rise mx-auto max-w-5xl px-4 pt-5 pb-6 md:px-8 md:pt-8 md:pb-12 print:max-w-none print:p-0">{children}</main>
       </div>
       <BottomNav items={items} />
     </div>

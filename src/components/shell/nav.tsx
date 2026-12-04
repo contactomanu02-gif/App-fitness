@@ -65,7 +65,7 @@ export function BottomNav({ items }: { items: NavItem[] }) {
   const intent = useIntentPrefetch();
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-30 translate-y-[var(--vv-bottom,0px)] border-t border-white/10 bg-[#0b0b0b] pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
+      className="sticky bottom-0 z-30 border-t border-white/10 bg-[#0b0b0b] pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
       aria-label="Navegación principal"
     >
       <div className="mx-auto grid max-w-md" style={{ gridTemplateColumns: `repeat(${items.length}, 1fr)` }}>
