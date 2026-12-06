@@ -48,7 +48,6 @@ const EVENT_TONE: Record<string, string> = {
   descanso: "bg-violet-500 text-white",
   otro: "bg-slate-500 text-white",
 };
-const EVENT_DOT: Record<string, string> = { torneo: "bg-amber-400", viaje: "bg-sky-500", descanso: "bg-violet-500", otro: "bg-slate-500" };
 
 /** Compu: color suave de fondo del día según lo que tiene (la competencia manda). */
 function dayTone(sessions: CalSession[], events: CalEvent[]) {

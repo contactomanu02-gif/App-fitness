@@ -64,11 +64,13 @@ test("rutinas: sesión suelta, planificación con bloques, superseries, copiar s
   await page.getByRole("button", { name: "Listo" }).click();
 
   // Superserie entre el 2 y el 3, y reordenar
+  await page.getByRole("button", { name: "Más opciones del ejercicio 3" }).click();
   await page.getByTestId("item-sesion").nth(2).getByRole("button", { name: "Superserie con el anterior" }).click();
   await expect(page.getByTestId("item-sesion").nth(1).getByText("2.1", { exact: true })).toBeVisible();
   await expect(page.getByTestId("item-sesion").nth(2).getByText("2.2", { exact: true })).toBeVisible();
   await page.getByLabel("Series del ejercicio 1").fill("4");
   await page.getByLabel("Reps / tiempo del ejercicio 1").fill("6");
+  await page.getByRole("button", { name: "Más opciones del ejercicio 1" }).click();
   await page.getByLabel("Carga del ejercicio 1").fill("40 kg");
   await page.getByLabel("Intensidad (%)").fill("200");
   await page.getByRole("button", { name: "Guardar sesión" }).click();
@@ -83,6 +85,8 @@ test("rutinas: sesión suelta, planificación con bloques, superseries, copiar s
   await page.reload();
   await expect(page.getByLabel("Nombre de la sesión")).toHaveValue("Fuerza A");
   await expect(page.getByTestId("item-sesion").nth(1)).toContainText("Peso muerto rumano");
+  await expect(page.getByTestId("item-sesion").nth(1)).toContainText("40 kg");
+  await page.getByRole("button", { name: "Más opciones del ejercicio 2" }).click();
   await expect(page.getByLabel("Carga del ejercicio 2")).toHaveValue("40 kg");
   await expect(page.getByLabel("Intensidad (%)")).toHaveValue("80");
   await expect(page.getByLabel("Duración (min)")).toHaveValue("50");

@@ -1,9 +1,9 @@
 /* eslint-disable @next/next/no-img-element -- el logo va como <img> para que salga igual en el PDF */
 import { LEVELS as ATH_LEVELS, labelOf } from "@/lib/athletes";
 import { SIDES, TEST_CATEGORIES, formatResult, isLimited, type AssessmentTest, type Side } from "@/lib/assessments";
-import { monthLabel, shortDate } from "@/lib/dates";
+import { addDays, isoDow, monthLabel, shortDate } from "@/lib/dates";
 import { fmtKg, levelOf } from "@/lib/progress";
-import { sessionLabel, type Report } from "@/lib/report";
+import { monthEnd, sessionLabel, type Report } from "@/lib/report";
 import { ageFrom } from "@/lib/utils";
 import { CoachNote } from "./coach-note";
 
@@ -58,6 +58,92 @@ function Spark({ points }: { points: { month: string; e1rm: number }[] }) {
   );
 }
 
+/** Anillo simple en SVG (sale igual en el PDF). */
+function RingSvg({ pct, size, stroke, color, track, children }: { pct: number; size: number; stroke: number; color: string; track: string; children?: React.ReactNode }) {
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const v = Math.max(0, Math.min(100, pct));
+  return (
+    <span className="rp-ring" style={{ width: size, height: size }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={track} strokeWidth={stroke} />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={color}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={`${(v / 100) * c} ${c}`}
+          transform={`rotate(-90 ${size / 2} ${size / 2})`}
+        />
+      </svg>
+      {children ? <span className="rp-ring-in">{children}</span> : null}
+    </span>
+  );
+}
+
+const DAY_LOOK: Record<string, { cls: string; label: string }> = {
+  done: { cls: "rp-d-done", label: "Completa" },
+  partial: { cls: "rp-d-partial", label: "Una parte" },
+  skipped: { cls: "rp-d-skipped", label: "No pudo" },
+  missed: { cls: "rp-d-missed", label: "Sin registrar" },
+  pending: { cls: "rp-d-pending", label: "Por venir" },
+};
+// Si un día tiene más de una sesión, manda la mejor.
+const RANK = ["done", "partial", "pending", "missed", "skipped"];
+
+/** El mes en cuadritos de color, de lunes a domingo. */
+function MonthGrid({ report: r, today, competitions }: { report: Report; today: string; competitions: { start_date: string; end_date: string }[] }) {
+  const first = `${r.month}-01`;
+  const last = monthEnd(r.month);
+  const byDay = new Map<string, string>();
+  for (const x of r.sessions) {
+    const k = x.status === "planned" ? (x.date < today ? "missed" : "pending") : x.status;
+    const had = byDay.get(x.date);
+    if (!had || RANK.indexOf(k) < RANK.indexOf(had)) byDay.set(x.date, k);
+  }
+  const isComp = (d: string) => competitions.some((c) => d >= c.start_date && d <= c.end_date);
+  const cells: (string | null)[] = Array.from({ length: isoDow(first) - 1 }, () => null);
+  for (let d = first; d <= last; d = addDays(d, 1)) cells.push(d);
+  const used = new Set(byDay.values());
+  return (
+    <>
+      <div className="rp-cal" role="img" aria-label={`Sesiones de ${monthLabel(r.month)} día por día`}>
+        {["L", "M", "M", "J", "V", "S", "D"].map((d, i) => (
+          <span key={i} className="rp-cal-h">{d}</span>
+        ))}
+        {cells.map((d, i) =>
+          d ? (
+            <span key={d} className={`rp-cal-d ${byDay.has(d) ? DAY_LOOK[byDay.get(d)!].cls : ""} ${isComp(d) ? "rp-d-comp" : ""}`}>
+              {Number(d.slice(8, 10))}
+            </span>
+          ) : (
+            <span key={`e${i}`} />
+          ),
+        )}
+      </div>
+      <ul className="rp-cal-legend">
+        {Object.entries(DAY_LOOK)
+          .filter(([k]) => used.has(k))
+          .map(([k, v]) => (
+            <li key={k}>
+              <span className={`rp-cal-dot ${v.cls}`} /> {v.label}
+            </li>
+          ))}
+        {competitions.length ? (
+          <li>
+            <span className="rp-cal-dot rp-d-comp" /> Competencia
+          </li>
+        ) : null}
+      </ul>
+    </>
+  );
+}
+
+const CH_COLORS = ["#d8121b", "#0284c7", "#059669", "#7c3aed", "#d97706", "#db2777", "#0d9488"];
+
 export function ReportSheet({
   report: r,
   athlete,
@@ -97,160 +183,123 @@ export function ReportSheet({
 
   return (
     <article className="rp-sheet" aria-label={`Informe de ${label}`}>
-      {/* ---------------- cabecera */}
+      {/* ---------------- cabecera: puntaje en anillo, mes y alumno */}
       <header className="rp-head">
+        <div className="rp-head-score">
+          <RingSvg pct={r.score.score} size={104} stroke={11} color="#ff3b3f" track="rgb(255 255 255 / 0.14)">
+            <span className="rp-score-num">{r.score.score}</span>
+          </RingSvg>
+          <p className="rp-score-label">Puntaje del mes</p>
+        </div>
+        <div className="rp-head-text">
+          <p className="rp-head-kicker">Informe mensual · {label}</p>
+          <p className="rp-athlete-name">{athlete.name}</p>
+          <p className="rp-athlete-meta">
+            {[athlete.sport, labelOf(ATH_LEVELS, athlete.level), age !== null ? `${age} años` : null].filter(Boolean).join(" · ")}
+          </p>
+          <p className="rp-level">{level.label}</p>
+          <ul className="rp-parts-inline">
+            {r.score.parts.map((p) => (
+              <li key={p.key}>
+                {p.label} <b>{p.points}/{p.max}</b>
+              </li>
+            ))}
+          </ul>
+        </div>
         <div className="rp-head-brand">
-          <img src="/brand/logo-256.png" alt="Fitness Approach" width={54} height={54} className="rp-logo" />
+          <img src="/brand/logo-256.png" alt="Fitness Approach" width={40} height={40} className="rp-logo" />
           <div>
             <p className="rp-brand-name">Fitness Approach</p>
             <p className="rp-brand-sub">{orgName && orgName !== "Fitness Approach" ? orgName : "Preparación física"}</p>
           </div>
         </div>
-        <p className="rp-head-kicker">Informe mensual</p>
-        <p className="rp-head-month">{label.replace(" de ", " ")}</p>
-        <div className="rp-head-athlete">
-          <p className="rp-athlete-name">{athlete.name}</p>
-          <p className="rp-athlete-meta">
-            {[athlete.sport, labelOf(ATH_LEVELS, athlete.level), age !== null ? `${age} años` : null].filter(Boolean).join(" · ")}
-          </p>
-        </div>
         <span aria-hidden className="rp-head-slash" />
-        <span aria-hidden className="rp-head-watermark">{r.score.score}</span>
       </header>
 
       {r.inProgress ? <p className="rp-inprogress">Mes en curso: datos hasta el {shortDate(today)}.</p> : null}
 
       {/* ---------------- números del mes */}
       <section className="rp-kpis">
-        <Kpi dark label="Puntaje del mes" value={String(r.score.score)} unit="/100" sub={level.label} />
         <Kpi
           label="Cumplimiento"
           value={s.pct === null ? "—" : String(s.pct)}
           unit={s.pct === null ? undefined : "%"}
-          sub={r.pctChange === null ? "Sesiones hechas sobre las programadas" : `${signed(r.pctChange, " pts")} vs. mes anterior`}
+          sub={r.pctChange === null ? "Hechas sobre programadas" : `${signed(r.pctChange, " pts")} vs. mes anterior`}
         />
-        <Kpi label="Sesiones hechas" value={fmtKg(doneCount)} unit={` de ${s.total}`} sub={r.pending ? `${r.pending} por delante este mes` : s.minutes ? `${Math.round(s.minutes / 6) / 10} h de entrenamiento` : undefined} />
-        <Kpi label="Esfuerzo promedio" value={s.avgRpe === null ? "—" : fmtKg(s.avgRpe)} unit={s.avgRpe === null ? undefined : "/10"} sub="Cómo sintió las sesiones" />
+        <Kpi label="Sesiones" value={fmtKg(doneCount)} unit={` de ${s.total}`} sub={r.pending ? `${r.pending} por delante` : s.minutes ? `${Math.round(s.minutes / 6) / 10} h entrenadas` : undefined} />
+        <Kpi label="Esfuerzo" value={s.avgRpe === null ? "—" : fmtKg(s.avgRpe)} unit={s.avgRpe === null ? undefined : "/10"} sub="Promedio de las sesiones" />
       </section>
 
       <div className="rp-grid2">
-        {/* ---------------- cumplimiento por semana */}
+        {/* ---------------- el mes en cuadritos */}
         <section className="rp-section">
-          <h2 className="rp-h2">Semana a semana</h2>
-          <div className="rp-weeks">
-            {r.weeks.map((w) => (
-              <div key={w.start} className="rp-week">
-                <div className="rp-week-bar">
-                  <div className={w.pct === null ? "rp-week-fill rp-week-none" : "rp-week-fill"} style={{ height: `${w.pct ?? 0}%` }} />
-                  <span className={(w.pct ?? 0) >= 75 ? "rp-week-pct rp-week-pct-in" : "rp-week-pct"}>{w.pct === null ? "" : `${w.pct}%`}</span>
-                </div>
-                <p className="rp-week-label">{dayMonth(w.start)}</p>
-                <p className="rp-week-sub">{w.due ? `${fmtKg(w.done)}/${w.due}` : w.future ? "por venir" : "sin ses."}</p>
-              </div>
-            ))}
-          </div>
-          <ul className="rp-legend">
-            <li><b>{s.done}</b> completas</li>
-            <li><b>{s.partial}</b> una parte</li>
-            <li><b>{s.skipped}</b> no pudo</li>
-            <li><b>{s.missed}</b> sin registrar</li>
-          </ul>
+          <h2 className="rp-h2">
+            El mes <span className="rp-h2-sub rp-h2-big">{fmtKg(doneCount)}/{s.total}</span>
+          </h2>
+          <MonthGrid report={r} today={today} competitions={competitions} />
         </section>
 
-        {/* ---------------- puntaje */}
+        {/* ---------------- desafíos en anillos */}
         <section className="rp-section">
-          <h2 className="rp-h2">Cómo se arma el puntaje</h2>
-          <ul className="rp-parts">
-            {r.score.parts.map((p) => (
-              <li key={p.key}>
-                <div className="rp-part-row">
-                  <span>{p.label}</span>
-                  <span className="rp-num">
-                    {p.points}/{p.max}
-                  </span>
-                </div>
-                <div className="rp-track">
-                  <div className="rp-fill" style={{ width: `${p.max ? (p.points / p.max) * 100 : 0}%` }} />
-                </div>
-              </li>
-            ))}
-          </ul>
-          <p className="rp-small">
-            Entrenamientos, desafíos del mes y control de pesos. Nivel: <b>{level.label}</b>.
-          </p>
-        </section>
-      </div>
-
-      {/* ---------------- pesos */}
-      <section className="rp-section">
-        <h2 className="rp-h2">Fuerza en los básicos</h2>
-        <div className="rp-lifts">
-          {r.lifts.map((l) => (
-            <div key={l.lift} className="rp-lift">
-              <p className="rp-lift-name">{l.label}</p>
-              {l.cur ? (
-                <>
-                  <p className="rp-lift-value">
-                    {fmtKg(l.cur.weight_kg)}
-                    <span className="rp-kpi-unit"> kg × {l.cur.reps}</span>
-                  </p>
-                  <p className="rp-lift-sub">
-                    Máx. estimado <b>{fmtKg(l.e1rm!)} kg</b>
-                    {l.diff !== null ? <span className={l.diff > 0 ? "rp-up" : l.diff < 0 ? "rp-down" : ""}> {signed(l.diff, " kg")}</span> : null}
-                  </p>
-                </>
-              ) : (
-                <>
-                  <p className="rp-lift-value rp-muted">—</p>
-                  <p className="rp-lift-sub">{l.prev ? `Último: ${fmtKg(l.prev.weight_kg)} kg × ${l.prev.reps} (${monthShort(l.prev.month)})` : "Sin control cargado"}</p>
-                </>
-              )}
-              <Spark points={l.series} />
-              {l.sinceStart !== null && l.firstMonth ? (
-                <p className="rp-lift-foot">
-                  {signed(l.sinceStart, " %")} desde {monthShort(l.firstMonth)} {l.firstMonth.slice(0, 4)}
-                </p>
-              ) : null}
-            </div>
-          ))}
-        </div>
-        {!r.liftsLoaded ? <p className="rp-small">Este mes no cargó sus pesos: se piden en el inicio de la app una vez por mes.</p> : null}
-      </section>
-
-      <div className="rp-grid2">
-        {/* ---------------- desafíos */}
-        <section className="rp-section">
-          <h2 className="rp-h2">Desafíos del mes</h2>
+          <h2 className="rp-h2">
+            Desafíos{" "}
+            {r.challenges.length ? <span className="rp-h2-sub">{r.share.finished} de {r.challenges.length} cumplidos · {r.share.earned}/{r.share.totalPts} pts</span> : null}
+          </h2>
           {r.challenges.length ? (
-            <ul className="rp-challenges">
-              {r.challenges.map((c) => (
+            <ul className="rp-ch-rings">
+              {r.challenges.map((c, i) => (
                 <li key={c.id}>
-                  <div className="rp-part-row">
-                    <span className="rp-ch-title">
-                      {c.progress.finished ? <span className="rp-check">✓</span> : null}
-                      {c.title}
-                    </span>
-                    <span className="rp-num">
-                      {c.progress.done}/{c.progress.total}
-                    </span>
-                  </div>
-                  <div className="rp-track">
-                    <div className={c.progress.finished ? "rp-fill rp-fill-ok" : "rp-fill"} style={{ width: `${c.progress.pct}%` }} />
-                  </div>
+                  <RingSvg pct={c.progress.pct} size={50} stroke={6} color={c.progress.finished ? "#047857" : CH_COLORS[i % CH_COLORS.length]} track="#ece9e2">
+                    <span className="rp-ch-n">{c.progress.finished ? "✓" : `${c.progress.done}/${c.progress.total}`}</span>
+                  </RingSvg>
+                  <span className="rp-ch-name">{c.title}</span>
                 </li>
               ))}
             </ul>
           ) : (
             <p className="rp-small">No hubo desafíos este mes.</p>
           )}
-          {r.challenges.length ? (
-            <p className="rp-small">
-              Cumplidos: <b>{r.share.finished}</b> de {r.challenges.length} · {r.share.earned} de {r.share.totalPts} puntos
-            </p>
-          ) : null}
         </section>
+      </div>
 
-        {/* ---------------- competencias y molestias */}
+      {/* ---------------- fuerza: un renglón por básico */}
+      <section className="rp-section">
+        <h2 className="rp-h2">Fuerza</h2>
+        <ul className="rp-lift-rows">
+          {r.lifts.map((l) => (
+            <li key={l.lift} className="rp-lift-row">
+              <p className="rp-lift-row-name">{l.label}</p>
+              <Spark points={l.series} />
+              {l.cur ? (
+                <div className="rp-right">
+                  <p className="rp-lift-value">
+                    {fmtKg(l.cur.weight_kg)}
+                    <span className="rp-kpi-unit"> kg × {l.cur.reps}</span>
+                  </p>
+                  <p className="rp-lift-sub">
+                    Máx. est. <b>{fmtKg(l.e1rm!)} kg</b>
+                    {l.diff !== null ? <span className={l.diff > 0 ? "rp-up" : l.diff < 0 ? "rp-down" : ""}> {signed(l.diff, " kg")}</span> : null}
+                  </p>
+                  {l.sinceStart !== null && l.firstMonth ? (
+                    <p className="rp-lift-foot">
+                      {signed(l.sinceStart, " %")} desde {monthShort(l.firstMonth)} {l.firstMonth.slice(0, 4)}
+                    </p>
+                  ) : null}
+                </div>
+              ) : (
+                <div className="rp-right">
+                  <p className="rp-lift-value rp-muted">—</p>
+                  <p className="rp-lift-sub">{l.prev ? `Último: ${fmtKg(l.prev.weight_kg)} kg × ${l.prev.reps} (${monthShort(l.prev.month)})` : "Sin control cargado"}</p>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+        {!r.liftsLoaded ? <p className="rp-small">Este mes no cargó sus pesos: se piden en el inicio de la app una vez por mes.</p> : null}
+      </section>
+
+      {/* ---------------- competencias y molestias */}
+      <div className="rp-grid2">
         <section className="rp-section">
           <h2 className="rp-h2">Competencias</h2>
           {competitions.length ? (
@@ -268,7 +317,9 @@ export function ReportSheet({
           ) : (
             <p className="rp-small">No hay competencias cargadas.</p>
           )}
-          <h2 className="rp-h2 rp-mt">Molestias</h2>
+        </section>
+        <section className="rp-section">
+          <h2 className="rp-h2">Molestias</h2>
           {r.pains.length || injuries.length ? (
             <ul className="rp-list">
               {r.pains.map((p, i) => (
@@ -336,11 +387,13 @@ export function ReportSheet({
         </section>
       ) : null}
 
-      {/* ---------------- detalle de sesiones */}
-      <section className="rp-section">
-        <h2 className="rp-h2">Sesiones del mes</h2>
-        <SessionTable report={r} today={today} />
-      </section>
+      {/* ---------------- detalle de sesiones: opcional (si queda abierto, sale en el PDF) */}
+      {r.sessions.length ? (
+        <details className="rp-section rp-details">
+          <summary className="rp-details-sum">Detalle sesión por sesión (esfuerzo, minutos y comentarios)</summary>
+          <SessionTable report={r} today={today} />
+        </details>
+      ) : null}
 
       <CoachNote storageKey={`informe-nota:${athlete.name}:${r.month}`} signature={coachName} />
 
