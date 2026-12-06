@@ -26,6 +26,8 @@ import {
   GripVertical,
   Link2,
   Link2Off,
+  Minus,
+  MoreHorizontal,
   Plus,
   RefreshCw,
   Search,
@@ -43,6 +45,7 @@ import { cn } from "@/lib/utils";
 import { saveWorkout } from "../../actions";
 import { TagPicker } from "@/components/tag-picker";
 import { blocksFrom, durationWarning, estimateMinutes } from "@/lib/duration";
+import { splitBlocks, toneOf } from "@/lib/blocks";
 
 export type EditorExercise = {
   id: string;
@@ -244,83 +247,96 @@ export function WorkoutEditor({
     move(from, to);
   };
 
+  const codes = groupLabels(items.map((i) => i.linked));
+  const blocks = splitBlocks(
+    items.map((it, k) => ({
+      group_label: codes[k],
+      sets: Number(it.sets) || null,
+      category: exById.get(it.exercise_id)?.category ?? null,
+    })),
+  );
+  // −/+ : si está vacío arranca en un valor razonable; si no, suma o resta y respeta los topes.
+  const num = (v: string, d: number, min: number, max: number, start: number) =>
+    String(Math.min(max, Math.max(min, Number(v) ? Number(v) + d : start)));
+
   return (
     <div className="mt-3 pb-24">
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_300px]">
-        <div className="space-y-3">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1fr_320px] lg:gap-5">
+        <div className="space-y-1">
           <Input
             aria-label="Nombre de la sesión"
             value={name}
             onChange={(e) => (setName(e.target.value), touch())}
             maxLength={120}
-            className="h-12 text-xl font-semibold"
+            className="h-12 border-transparent bg-transparent px-1 font-display text-[26px] font-extrabold uppercase shadow-none focus:border-border focus:bg-card"
+            style={{ fontSize: 26 }}
           />
           <Input
             aria-label="Objetivo de la sesión"
-            placeholder="Objetivo de la sesión (opcional)"
+            placeholder="Objetivo (opcional)"
             value={goal}
             onChange={(e) => (setGoal(e.target.value), touch())}
             maxLength={300}
+            className="h-9 border-transparent bg-transparent px-1 text-sm text-muted-fg shadow-none focus:border-border focus:bg-card"
           />
         </div>
-        <div className="grid gap-3 sm:grid-cols-[220px_1fr] lg:grid-cols-1">
-          <div className="grid grid-cols-2 gap-3">
-            <Field
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-2">
+            <Stepper
+              id="intensity"
               label="Intensidad (%)"
-              htmlFor="intensity"
-              hint="De la fuerza. Ej.: 80"
-            >
-              <Input
-                id="intensity"
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={150}
-                placeholder="—"
-                value={intensity}
-                onChange={(e) => (setIntensity(e.target.value), touch())}
-              />
-            </Field>
-            <Field label="Duración (min)" htmlFor="dur">
-              <Input
-                id="dur"
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={600}
-                value={duration}
-                onChange={(e) => (setDuration(e.target.value), touch())}
-              />
-            </Field>
+              caption="Intensidad"
+              unit="%"
+              value={intensity}
+              placeholder="—"
+              min={1}
+              max={150}
+              onChange={(v) => (setIntensity(v), touch())}
+              onStep={(d) => (setIntensity((v) => num(v, d, 1, 150, 75)), touch())}
+              step={5}
+            />
+            <Stepper
+              id="dur"
+              label="Duración (min)"
+              caption={items.length ? `≈ ${realMin} con pausas` : "Minutos"}
+              unit="′"
+              value={duration}
+              min={1}
+              max={600}
+              onChange={(v) => (setDuration(v), touch())}
+              onStep={(d) => (setDuration((v) => num(v, d, 1, 600, 60)), touch())}
+              step={5}
+            />
           </div>
-          <div>
-            <p className="mb-1.5 text-sm font-medium">Enfoque</p>
-            <div className="flex flex-wrap gap-1.5">
-              {CATEGORIES.map((c) => {
-                const on = focus.includes(c.v);
-                return (
-                  <button
-                    key={c.v}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => (
-                      setFocus((f) =>
-                        on ? f.filter((x) => x !== c.v) : [...f, c.v],
-                      ),
-                      touch()
-                    )}
-                    className={cn(
-                      "rounded-full px-2.5 py-1 text-xs font-medium",
-                      on
-                        ? "bg-accent text-accent-fg"
-                        : "bg-muted text-muted-fg hover:text-fg",
-                    )}
-                  >
-                    {c.label}
-                  </button>
-                );
-              })}
-            </div>
+          <div
+            role="group"
+            aria-label="Enfoque"
+            className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:px-0"
+          >
+            {CATEGORIES.map((c) => {
+              const on = focus.includes(c.v);
+              return (
+                <button
+                  key={c.v}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => (
+                    setFocus((f) =>
+                      on ? f.filter((x) => x !== c.v) : [...f, c.v],
+                    ),
+                    touch()
+                  )}
+                  className={cn(
+                    "shrink-0 rounded-full px-3 py-1.5 text-[13px] font-semibold whitespace-nowrap",
+                    on
+                      ? "bg-ink text-ink-fg"
+                      : "bg-muted text-muted-fg hover:text-fg",
+                  )}
+                >
+                  {c.label}
+                </button>
+              );
+            })}
           </div>
           {workout.tags ? (
             <details className="group">
@@ -336,24 +352,14 @@ export function WorkoutEditor({
         </div>
       </div>
 
-      <div className="mt-6 flex items-center justify-between">
-        <h2 className="font-semibold">
-          Ejercicios{" "}
-          <span className="font-normal text-muted-fg">{items.length}</span>
-          {items.length ? (
-            <span className="ml-2 text-sm font-normal text-muted-fg" data-testid="real-min">
-              · ≈ {realMin} min con descansos
-            </span>
-          ) : null}
-        </h2>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setPicker({ replace: null })}
-        >
-          <Plus size={16} /> Agregar ejercicio
-        </Button>
-      </div>
+      <h2 className="mt-5 flex items-baseline gap-2 font-condensed text-[13px] font-bold tracking-[0.08em] text-muted-fg uppercase">
+        Ejercicios <span className="text-fg">{items.length}</span>
+        {items.length ? (
+          <span className="sr-only" data-testid="real-min">
+            ≈ {realMin} min con descansos
+          </span>
+        ) : null}
+      </h2>
 
       {realWarning ? (
         <p role="status" className="mt-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-800 dark:text-amber-200">
@@ -371,31 +377,56 @@ export function WorkoutEditor({
             items={items.map((i) => i.key)}
             strategy={verticalListSortingStrategy}
           >
-            <ol className="mt-3 space-y-2">
-              {items.map((it, i) => (
-                <SortableItem
-                  key={it.key}
-                  item={it}
-                  index={i}
-                  label={labels[i]}
-                  exercise={exById.get(it.exercise_id)}
-                  first={i === 0}
-                  last={i === items.length - 1}
-                  onChange={(p) => update(i, p)}
-                  onMove={(d) => move(i, i + d)}
-                  onRemove={() => remove(i)}
-                  onReplace={() => setPicker({ replace: i })}
-                />
-              ))}
-            </ol>
+            <div className="mt-2 space-y-3">
+              {blocks.map((b, n) => {
+                const tone = toneOf(n);
+                return (
+                  <section
+                    key={items[b.items[0].index].key}
+                    className="overflow-hidden rounded-xl border border-border bg-card"
+                  >
+                    <header className={cn("flex items-center gap-2.5 px-3 py-2", tone.soft)}>
+                      <span className={cn("grid h-7 w-7 -skew-x-[8deg] place-items-center rounded-md font-display text-lg font-extrabold", tone.solid)}>
+                        {b.letter}
+                      </span>
+                      <span className="flex-1 font-display text-[19px] font-extrabold uppercase">{b.title}</span>
+                      <span className={cn("text-[13px] font-bold", tone.text)}>
+                        {b.rounds} {b.items.length > 1 ? (b.rounds === 1 ? "vuelta" : "vueltas") : b.rounds === 1 ? "serie" : "series"}
+                      </span>
+                    </header>
+                    <ol className="divide-y divide-border">
+                      {b.items.map(({ index: i }) => {
+                        const it = items[i];
+                        return (
+                          <SortableItem
+                            key={it.key}
+                            item={it}
+                            index={i}
+                            label={labels[i]}
+                            labelClass={tone.text}
+                            exercise={exById.get(it.exercise_id)}
+                            first={i === 0}
+                            last={i === items.length - 1}
+                            onChange={(p) => update(i, p)}
+                            onMove={(d) => move(i, i + d)}
+                            onRemove={() => remove(i)}
+                            onReplace={() => setPicker({ replace: i })}
+                          />
+                        );
+                      })}
+                    </ol>
+                  </section>
+                );
+              })}
+            </div>
           </SortableContext>
         </DndContext>
       ) : (
-        <Card className="mt-3 border-dashed">
+        <Card className="mt-2 border-dashed">
           <button
             type="button"
             onClick={() => setPicker({ replace: null })}
-            className="w-full px-6 py-10 text-center"
+            className="w-full px-6 py-8 text-center"
           >
             <p className="font-semibold">Sesión vacía</p>
             <p className="mt-1 text-sm text-muted-fg">
@@ -404,6 +435,14 @@ export function WorkoutEditor({
           </button>
         </Card>
       )}
+
+      <button
+        type="button"
+        onClick={() => setPicker({ replace: null })}
+        className="mt-3 flex h-12 w-full items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-accent/70 font-condensed text-[15px] font-bold tracking-[0.06em] text-accent uppercase hover:bg-accent/5"
+      >
+        <Plus size={18} aria-hidden /> Agregar ejercicio
+      </button>
 
       <Field label="Notas para el alumno" htmlFor="wnotes" className="mt-5">
         <Textarea
@@ -454,10 +493,75 @@ function fixLinks(list: Item[]) {
   );
 }
 
+const BIG = { fontSize: 16 } as const;
+
+/** Número grande con − y + a los costados (intensidad y duración). */
+function Stepper({
+  id,
+  label,
+  caption,
+  unit,
+  value,
+  placeholder,
+  min,
+  max,
+  step,
+  onChange,
+  onStep,
+}: {
+  id: string;
+  label: string;
+  caption: string;
+  unit: string;
+  value: string;
+  placeholder?: string;
+  min: number;
+  max: number;
+  step: number;
+  onChange: (v: string) => void;
+  onStep: (d: number) => void;
+}) {
+  const name = label.replace(/ \(.*\)$/, "").toLowerCase();
+  const btn =
+    "grid h-9 w-9 shrink-0 place-items-center rounded-full bg-muted text-fg hover:bg-border active:scale-95";
+  return (
+    <div className="rounded-xl border border-border bg-card px-1.5 py-2">
+      <label htmlFor={id} className="sr-only">{label}</label>
+      <div className="flex items-center gap-1">
+        <button type="button" className={btn} aria-label={`Menos ${name}`} onClick={() => onStep(-step)}>
+          <Minus size={16} aria-hidden />
+        </button>
+        <div className="flex min-w-0 flex-1 items-baseline justify-center">
+          <input
+            id={id}
+            type="number"
+            inputMode="numeric"
+            min={min}
+            max={max}
+            placeholder={placeholder}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            className="w-full min-w-0 [appearance:textfield] bg-transparent text-center font-display font-extrabold outline-none [&::-webkit-inner-spin-button]:appearance-none"
+            style={{ fontSize: 26, lineHeight: 1.1, maxWidth: "3.2ch" }}
+          />
+          <span className="font-display text-xl font-extrabold">{unit}</span>
+        </div>
+        <button type="button" className={btn} aria-label={`Más ${name}`} onClick={() => onStep(step)}>
+          <Plus size={16} aria-hidden />
+        </button>
+      </div>
+      <p className="mt-0.5 text-center font-condensed text-[11px] font-bold tracking-[0.08em] text-muted-fg uppercase">
+        {caption}
+      </p>
+    </div>
+  );
+}
+
 function SortableItem({
   item,
   index,
   label,
+  labelClass,
   exercise,
   first,
   last,
@@ -469,6 +573,7 @@ function SortableItem({
   item: Item;
   index: number;
   label: string;
+  labelClass: string;
   exercise?: EditorExercise;
   first: boolean;
   last: boolean;
@@ -486,169 +591,144 @@ function SortableItem({
     transition,
     isDragging,
   } = useSortable({ id: item.key });
-  const [showNotes, setShowNotes] = useState(Boolean(item.notes));
+  const [open, setOpen] = useState(false);
   const n = index + 1;
-  const field = (
-    key: keyof Item,
+  const small = (
+    key: "sets" | "reps",
     lbl: string,
-    props: React.InputHTMLAttributes<HTMLInputElement> = {},
+    props: React.InputHTMLAttributes<HTMLInputElement>,
+    width: string,
   ) => (
+    <input
+      value={item[key]}
+      onChange={(e) => onChange({ [key]: e.target.value })}
+      aria-label={`${lbl} del ejercicio ${n}`}
+      placeholder="—"
+      className={cn(
+        "h-10 rounded-lg border border-border bg-bg px-1 text-center font-bold outline-none focus:border-accent",
+        width,
+      )}
+      style={BIG}
+      {...props}
+    />
+  );
+  const field = (key: "load" | "tempo", lbl: string, ph: string, max: number) => (
     <label className="block">
-      <span className="mb-1 block text-[11px] font-medium text-muted-fg">
-        {lbl}
-      </span>
+      <span className="mb-1 block text-[11px] font-medium text-muted-fg">{lbl}</span>
       <Input
-        value={item[key] as string}
+        value={item[key]}
         onChange={(e) => onChange({ [key]: e.target.value })}
         aria-label={`${lbl} del ejercicio ${n}`}
-        className="h-9 px-2.5 text-sm"
-        {...props}
+        placeholder={ph}
+        maxLength={max}
+        className="h-10 px-2.5"
+        style={BIG}
       />
     </label>
   );
+  const extra = [item.load, item.tempo ? `tempo ${item.tempo}` : "", item.notes ? "con indicaciones" : ""]
+    .filter(Boolean)
+    .join(" · ");
+  const act = "h-9 gap-1.5 px-2.5 text-[13px]";
 
   return (
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={cn("relative", item.linked && "-mt-1", isDragging && "z-10")}
+      className={cn("relative bg-card", isDragging && "z-10 shadow-lg")}
       data-testid="item-sesion"
     >
-      {item.linked ? (
-        <span
-          className="absolute -top-2 left-7 h-3 w-0.5 bg-accent"
-          aria-hidden
-        />
-      ) : null}
-      <Card
-        className={cn(
-          "p-3",
-          item.linked && "border-l-4 border-l-accent",
-          isDragging && "shadow-lg",
-        )}
-      >
-        <div className="flex items-start gap-2">
-          <button
-            type="button"
-            ref={setActivatorNodeRef}
-            {...listeners}
-            {...attributes}
-            aria-label={`Arrastrar ejercicio ${n}`}
-            className="mt-1 cursor-grab touch-none rounded-md p-1 text-muted-fg hover:bg-muted active:cursor-grabbing"
-          >
-            <GripVertical size={18} />
-          </button>
-          <span className="mt-1 grid h-7 min-w-9 place-items-center rounded-lg bg-accent-soft px-1.5 text-xs font-bold text-accent">
-            {label || n}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="leading-snug font-medium">
-              {exercise?.name ?? "Ejercicio no disponible"}
-            </p>
-            <p className="text-xs text-muted-fg">
-              {exercise ? <CategoryDot category={exercise.category} /> : null}{" "}
-              {exercise ? labelOf(CATEGORIES, exercise.category) : ""}
-              {exercise?.video_url ? " · con video" : ""}
-            </p>
-          </div>
-          <div className="flex shrink-0 items-center">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8"
-              aria-label={`Subir ejercicio ${n}`}
-              disabled={first}
-              onClick={() => onMove(-1)}
-            >
-              <ArrowUp size={15} />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8"
-              aria-label={`Bajar ejercicio ${n}`}
-              disabled={last}
-              onClick={() => onMove(1)}
-            >
-              <ArrowDown size={15} />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 text-danger"
-              aria-label={`Quitar ejercicio ${n}`}
-              onClick={onRemove}
-            >
-              <Trash2 size={15} />
-            </Button>
-          </div>
+      <div className="flex items-center gap-2 py-2 pr-1 pl-1.5">
+        <button
+          type="button"
+          ref={setActivatorNodeRef}
+          {...listeners}
+          {...attributes}
+          aria-label={`Arrastrar ejercicio ${n}`}
+          className="flex h-10 cursor-grab touch-none items-center rounded-md pr-0.5 text-muted-fg/60 hover:bg-muted active:cursor-grabbing"
+        >
+          <GripVertical size={14} aria-hidden />
+          <span className={cn("min-w-7 text-left text-[13px] font-bold", labelClass)}>{label || n}</span>
+        </button>
+        <div className="min-w-0 flex-1">
+          <p className="line-clamp-2 text-[15px] leading-tight font-semibold">
+            {exercise?.name ?? "Ejercicio no disponible"}
+          </p>
+          {extra ? <p className="truncate text-xs text-muted-fg">{extra}</p> : null}
         </div>
-
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {field("sets", "Series", {
-            type: "number",
-            inputMode: "numeric",
-            min: 1,
-            max: 50,
-          })}
-          {field("reps", "Reps / tiempo", { maxLength: 30 })}
-          {field("load", "Carga", { maxLength: 40 })}
-          {field("tempo", "Tempo", { maxLength: 20 })}
+        <div className="flex shrink-0 items-center gap-1">
+          {small("sets", "Series", { type: "number", inputMode: "numeric", min: 1, max: 50 }, "w-9")}
+          <span className="text-xs text-muted-fg" aria-hidden>×</span>
+          {small("reps", "Reps / tiempo", { maxLength: 30 }, "w-14")}
         </div>
+        <button
+          type="button"
+          aria-label={`Más opciones del ejercicio ${n}`}
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+          className={cn(
+            "grid h-10 w-8 shrink-0 place-items-center rounded-md text-muted-fg hover:bg-muted",
+            open && "bg-muted text-fg",
+          )}
+        >
+          <MoreHorizontal size={18} aria-hidden />
+        </button>
+      </div>
 
-        {showNotes ? (
+      {open ? (
+        <div className="space-y-2 border-t border-dashed border-border bg-muted/40 px-3 py-3">
+          <div className="grid grid-cols-2 gap-2">
+            {field("load", "Carga", "Ej.: 40 kg", 40)}
+            {field("tempo", "Tempo", "Ej.: 3-1-1", 20)}
+          </div>
           <Textarea
             value={item.notes}
             onChange={(e) => onChange({ notes: e.target.value })}
             aria-label={`Indicaciones del ejercicio ${n}`}
             placeholder="Indicaciones para este ejercicio"
             maxLength={1000}
-            className="mt-2 min-h-16 text-sm"
+            className="min-h-14 text-sm"
+            style={BIG}
           />
-        ) : null}
-
-        <div className="mt-2 flex flex-wrap gap-1">
-          {!first ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-8"
-              aria-pressed={item.linked}
-              onClick={() => onChange({ linked: !item.linked })}
-            >
-              {item.linked ? <Link2Off size={14} /> : <Link2 size={14} />}
-              {item.linked
-                ? "Separar del anterior"
-                : "Superserie con el anterior"}
+          <div className="flex flex-wrap gap-1">
+            {!first ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                className={act}
+                aria-pressed={item.linked}
+                onClick={() => onChange({ linked: !item.linked })}
+              >
+                {item.linked ? <Link2Off size={15} /> : <Link2 size={15} />}
+                {item.linked ? "Separar del anterior" : "Superserie con el anterior"}
+              </Button>
+            ) : null}
+            <Button variant="ghost" size="sm" className={act} onClick={onReplace}>
+              <RefreshCw size={15} /> Cambiar ejercicio
             </Button>
-          ) : null}
-          {!showNotes ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-8"
-              onClick={() => setShowNotes(true)}
-            >
-              <Plus size={14} /> Indicaciones
+            {exercise ? (
+              <Link
+                href={`/panel/ejercicios/${exercise.id}`}
+                target="_blank"
+                className={cn(buttonVariants({ variant: "ghost", size: "sm" }), act)}
+              >
+                <PlayCircle size={15} /> Ver ficha
+              </Link>
+            ) : null}
+          </div>
+          <div className="flex items-center gap-1 border-t border-border pt-2">
+            <Button variant="ghost" size="sm" className={act} aria-label={`Subir ejercicio ${n}`} disabled={first} onClick={() => onMove(-1)}>
+              <ArrowUp size={15} /> Subir
             </Button>
-          ) : null}
-          <Button variant="ghost" size="sm" className="h-8" onClick={onReplace}>
-            <RefreshCw size={14} /> Cambiar ejercicio
-          </Button>
-          {exercise ? (
-            <Link
-              href={`/panel/ejercicios/${exercise.id}`}
-              target="_blank"
-              className={cn(
-                buttonVariants({ variant: "ghost", size: "sm" }),
-                "h-8",
-              )}
-            >
-              <PlayCircle size={14} /> Ver ficha
-            </Link>
-          ) : null}
+            <Button variant="ghost" size="sm" className={act} aria-label={`Bajar ejercicio ${n}`} disabled={last} onClick={() => onMove(1)}>
+              <ArrowDown size={15} /> Bajar
+            </Button>
+            <Button variant="ghost" size="sm" className={cn(act, "ml-auto text-danger")} aria-label={`Quitar ejercicio ${n}`} onClick={onRemove}>
+              <Trash2 size={15} /> Quitar
+            </Button>
+          </div>
         </div>
-      </Card>
+      ) : null}
     </li>
   );
 }
