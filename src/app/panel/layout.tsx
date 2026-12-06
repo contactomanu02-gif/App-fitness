@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { LogOut } from "lucide-react";
 import { requireStaff } from "@/lib/session";
 import { SideNav, BottomNav, type NavItem } from "@/components/shell/nav";

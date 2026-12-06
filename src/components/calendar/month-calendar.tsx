@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { ChevronLeft, ChevronRight, Dumbbell, Plane, Moon, CalendarPlus, Plus, Trash2, Pencil, Check, Trophy, X } from "lucide-react";
 import { Ring } from "@/components/ui/ring";

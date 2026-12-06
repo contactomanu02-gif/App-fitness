@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { Archive, ChevronDown, Pencil, Plus, Search, UsersRound } from "lucide-react";
 import { requireStaff } from "@/lib/session";
 import { Avatar, Badge, Card, EmptyState } from "@/components/ui/card";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { Plus, CalendarRange, ListChecks, Sparkles, ClipboardPaste } from "lucide-react";
 import { requireStaff } from "@/lib/session";
 import { CategoryBadge } from "@/components/category-badge";

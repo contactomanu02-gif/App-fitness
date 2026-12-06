@@ -1,5 +1,5 @@
 import { kitWorkoutIds } from "@/lib/adapt-plan";
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { AlertTriangle, ChevronLeft, TrendingDown } from "lucide-react";
 import { requireStaff } from "@/lib/session";

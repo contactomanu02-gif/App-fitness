@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { CalendarClock, Check, ChevronDown, Trophy } from "lucide-react";
 import { Ring } from "@/components/ui/ring";
 import { challengeProgress, type ChallengeStep } from "@/lib/shared/challenges";

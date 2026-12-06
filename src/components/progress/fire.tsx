@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { ChevronRight, Trophy } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { type FireSummary, type WeekState, weekMessage } from "@/lib/streak";

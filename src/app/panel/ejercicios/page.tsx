@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { Play, Plus } from "lucide-react";
 import { requireStaff } from "@/lib/session";
 import { CategoryDot, categoryColor } from "@/components/category-badge";

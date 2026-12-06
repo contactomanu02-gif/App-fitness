@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { Bandage, Check, ChevronLeft, Gauge, Trophy } from "lucide-react";
 import { Ring } from "@/components/ui/ring";

@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useRouter } from "next/navigation";
 import { CalendarPlus, Check, Flag, HeartPulse, Sparkles, Zap } from "lucide-react";
 import { Badge, Card, CardHeader } from "@/components/ui/card";

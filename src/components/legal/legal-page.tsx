@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { ChevronDown, ChevronLeft } from "lucide-react";
 import { BRAND_NAME, Logo } from "@/components/brand/logo";
 

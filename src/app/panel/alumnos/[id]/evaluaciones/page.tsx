@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft, Plus, Settings2 } from "lucide-react";
 import { requireStaff } from "@/lib/session";
