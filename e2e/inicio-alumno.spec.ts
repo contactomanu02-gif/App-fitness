@@ -62,11 +62,15 @@ test("inicio del alumno: primero el entrenamiento, después el torneo, la semana
   // Ya no está la tarjeta grande de progreso: vive en su pestaña
   await expect(ap.getByText("Tu progreso")).toHaveCount(0);
 
-  // Orden de arriba a abajo: entrenamiento → competencia → semana → desafíos
-  const y = async (l: ReturnType<typeof ap.getByTestId>) => (await l.boundingBox())!.y;
+  // Orden: entrenamiento arriba, competencia y semana en la misma fila, desafíos abajo
   const desafios = ap.getByTestId("desafios");
-  const order = [await y(hero), await y(ap.getByTestId("proxima-competencia")), await y(ap.getByTestId("progreso-semana")), await y(desafios)];
-  expect([...order].sort((a, b) => a - b)).toEqual(order);
+  const box = async (l: ReturnType<typeof ap.getByTestId>) => (await l.boundingBox())!;
+  const [h, comp, sem, des] = [await box(hero), await box(ap.getByTestId("proxima-competencia")), await box(ap.getByTestId("progreso-semana")), await box(desafios)];
+  expect(comp.y).toBeGreaterThan(h.y);
+  // Competencia y semana van lado a lado (misma fila, competencia a la izquierda)
+  expect(Math.abs(comp.y - sem.y)).toBeLessThan(8);
+  expect(comp.x).toBeLessThan(sem.x);
+  expect(des.y).toBeGreaterThan(Math.max(comp.y, sem.y));
 
   // Desafíos cerrados: se abren al tocar el título
   await expect(desafios.getByRole("listitem").first()).toBeHidden();
