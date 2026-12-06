@@ -18,6 +18,9 @@ describe("patrón de movimiento", () => {
     expect(movementPattern(ex("1", "Aducción en máquina"))).toBe("aductores");
     expect(movementPattern(ex("1", "Lanzamiento rotacional en contra del swing", "potencia"))).toBe("rotacional_pot");
     expect(movementPattern(ex("1", "Swing ruso con pesa rusa", "potencia"))).toBe("potencia_cadera");
+    expect(movementPattern(ex("1", "Drill del paso (step drill)", "velocidad"))).toBe("swing");
+    expect(movementPattern(ex("1", "Drill de bombeo (pump drill)", "velocidad"))).toBe("swing");
+    expect(movementPattern(ex("1", "Swings con palo pesado", "velocidad"))).toBe("swing");
   });
 
   it("ejercicios propios sin nombre conocido: usa el grupo muscular", () => {
