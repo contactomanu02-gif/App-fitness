@@ -8,6 +8,7 @@ import { ageFrom, fullName, initials } from "@/lib/utils";
 import { PhotoPicker } from "@/components/athletes/photo-picker";
 import { photoUrls } from "@/lib/athlete-photo";
 import { reportInjury } from "../actions";
+import { LegalLinks } from "@/components/legal/legal-page";
 
 export const metadata = { title: "Perfil" };
 
@@ -86,6 +87,8 @@ export default async function Page() {
           <InjuryList injuries={injuries ?? []} />
         </div>
       </Card>
+
+      <LegalLinks className="pt-2" />
     </div>
   );
 }

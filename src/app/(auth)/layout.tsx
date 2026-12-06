@@ -1,5 +1,6 @@
 import { ThemeToggle } from "@/components/theme";
 import { BRAND_NAME, Logo } from "@/components/brand/logo";
+import { LegalLinks } from "@/components/legal/legal-page";
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -15,7 +16,10 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         <ThemeToggle className="absolute top-[max(env(safe-area-inset-top),12px)] right-3 text-white/70 hover:bg-white/10 hover:text-white" />
       </section>
       <main className="relative z-10 -mt-5 flex flex-1 justify-center rounded-t-3xl bg-bg px-5 pt-8 pb-12 md:mt-0 md:items-center md:rounded-none md:py-10">
-        <div className="w-full max-w-sm">{children}</div>
+        <div className="w-full max-w-sm">
+          {children}
+          <LegalLinks className="mt-10" />
+        </div>
       </main>
     </div>
   );

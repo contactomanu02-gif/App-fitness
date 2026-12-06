@@ -343,7 +343,12 @@ export function JoinWizard({ code, orgName, sports, loggedInEmail }: { code: str
           ) : null}
           <label className="flex items-start gap-3 rounded-2xl border border-border bg-card p-3 text-sm">
             <input type="checkbox" name="consent" value="1" required className="mt-0.5 h-5 w-5 accent-[var(--accent)]" />
-            <span>Confirmo que los datos son correctos y acepto que mi entrenador los use para armar mi entrenamiento.</span>
+            <span>
+              Confirmo que los datos son correctos y acepto que mi entrenador los use, incluidas mis lesiones y molestias, para armar mi
+              entrenamiento. Acepto los{" "}
+              <Link href="/terminos" target="_blank" className="underline">términos de uso</Link> y la{" "}
+              <Link href="/privacidad" target="_blank" className="underline">política de privacidad</Link>.
+            </span>
           </label>
         </div>
 
