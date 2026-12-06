@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { Stars } from "@/components/stars";
-import { ChevronRight, Trophy } from "lucide-react";
+import { Bandage, ChevronRight, ClipboardList, Trophy, Users } from "lucide-react";
+import { Ring } from "@/components/ui/ring";
 import { requireStaff } from "@/lib/session";
 import { Badge, Card, CardHeader, EmptyState } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { SEVERITIES, labelOf } from "@/lib/athletes";
-import { formatDate, fullName } from "@/lib/utils";
+import { cn, formatDate, fullName, initials } from "@/lib/utils";
 import { addDays, mondayOf, shortDate, todayISO } from "@/lib/dates";
 import { adherence, lowAdherence } from "@/lib/adherence";
 import { AlertsList } from "@/components/alerts-list";
@@ -15,29 +16,25 @@ import { orgStreaks } from "@/lib/streak-data";
 
 export const metadata = { title: "Inicio" };
 
-const STAT_TONES = {
-  info: "border-info/25 bg-info-soft text-info",
-  success: "border-success/25 bg-success-soft text-success",
-  warn: "border-warn/30 bg-warn-soft text-warn",
-  danger: "border-danger/25 bg-danger-soft text-danger",
-} as const;
-
-function Stat({ label, value, sub, href, tone }: { label: string; value: number | string; sub?: string; href?: string; tone: keyof typeof STAT_TONES }) {
+function Stat({ label, value, href, icon, warn }: { label: string; value: number | string; href?: string; icon: React.ReactNode; warn?: boolean }) {
   const body = (
-    <div className={`h-full rounded-2xl border p-3 shadow-card transition hover:brightness-95 sm:p-4 ${STAT_TONES[tone]}`}>
-      <p className="text-[13px] leading-tight font-medium sm:text-sm">{label}</p>
-      <p className="mt-1 font-display text-3xl leading-none font-bold text-fg tabular-nums sm:text-4xl">{value}</p>
-      {sub ? <p className="text-xs opacity-80">{sub}</p> : null}
+    <div className={cn("flex h-full flex-col items-center rounded-2xl border px-1 py-3 text-center shadow-card transition hover:brightness-95", warn ? "border-accent/30 bg-accent-soft" : "border-border bg-card")}>
+      {icon}
+      <p className={cn("mt-1 font-display text-[26px] leading-none font-extrabold tabular-nums", warn && "text-accent")}>{value}</p>
+      <p className="mt-1 text-[10px] leading-tight text-muted-fg">{label}</p>
     </div>
   );
   return href ? <Link href={href}>{body}</Link> : body;
 }
 
+const DAY_LETTERS = ["L", "M", "M", "J", "V", "S", "D"];
+
 export default async function Page() {
   const { supabase, org, profile } = await requireStaff();
   const today = todayISO();
   const from14 = addDays(today, -13);
-  const [{ data: athletes }, { data: injuries }, { data: alerts }, { data: recent }, { data: comps }, streaks] = await Promise.all([
+  const monday = mondayOf(today);
+  const [{ data: athletes }, { data: injuries }, { data: alerts }, { data: recent }, { data: comps }, streaks, { data: weekRows }] = await Promise.all([
     supabase.from("athletes").select("id, first_name, last_name, user_id, email, invitations(accepted_at, revoked_at, expires_at)").eq("org_id", org.id).eq("status", "active"),
     supabase
       .from("injuries")
@@ -67,6 +64,7 @@ export default async function Page() {
       .order("start_date")
       .limit(12),
     orgStreaks(supabase, org.id, today),
+    supabase.from("scheduled_workouts").select("athlete_id, date, status").eq("org_id", org.id).gte("date", monday).lte("date", addDays(monday, 6)),
   ]);
   const soon = (comps ?? []).filter((c) => c.start_date <= addDays(today, 14));
   const { data: kits } = soon.length
@@ -77,7 +75,6 @@ export default async function Page() {
   const week = adherence(rows, mondayOf(today), addDays(mondayOf(today), 6), today);
   const pending = rows.filter((r) => r.status === "planned" && r.date < today && r.date >= addDays(today, -7));
   const low = lowAdherence(rows, from14, today);
-  const nameOf = new Map(rows.map((r) => [r.athlete_id, fullName(r.athletes)]));
 
   const list = athletes ?? [];
   const withAccount = list.filter((a) => a.user_id).length;
@@ -85,6 +82,26 @@ export default async function Page() {
     (a) => !a.user_id && a.invitations.some((i) => !i.accepted_at && !i.revoked_at && new Date(i.expires_at) > new Date()),
   ).length;
   const notInvited = list.length - withAccount - invited;
+  // Semáforo: la semana de cada alumno en cuadritos; los que andan mal, arriba.
+  const lowIds = new Set(low.map((l) => l.athleteId));
+  const board = list
+    .map((a) => {
+      const mine = (weekRows ?? []).filter((r) => r.athlete_id === a.id);
+      const days = DAY_LETTERS.map((_, i) => {
+        const date = addDays(monday, i);
+        const day = mine.filter((r) => r.date === date);
+        if (!day.length) return { date, st: "none" as const };
+        if (day.every((r) => r.status === "done")) return { date, st: "done" as const };
+        if (day.some((r) => r.status === "done" || r.status === "partial")) return { date, st: "partial" as const };
+        if (day.some((r) => r.status === "skipped") || date < today) return { date, st: "miss" as const };
+        return { date, st: "next" as const };
+      });
+      const missed = days.filter((d) => d.st === "miss").length;
+      const level = missed >= 2 || (lowIds.has(a.id) && missed) ? 2 : missed || lowIds.has(a.id) ? 1 : 0;
+      const done = days.filter((d) => d.st === "done" || d.st === "partial").length;
+      return { a, days, level, missed, done, due: mine.length };
+    })
+    .sort((x, y) => y.level - x.level || y.missed - x.missed || fullName(x.a).localeCompare(fullName(y.a), "es"));
   const first = profile?.full_name?.split(" ")[0];
   const hour = Number(new Intl.DateTimeFormat("es-AR", { hour: "numeric", hour12: false, timeZone: "America/Argentina/Buenos_Aires" }).format(new Date()));
   const greeting = hour < 13 ? "Buen día" : hour < 20 ? "Buenas tardes" : "Buenas noches";
@@ -94,7 +111,6 @@ export default async function Page() {
       <div>
         <p className="kicker text-muted-fg">Panel del entrenador</p>
         <h1 className="mt-1 text-4xl">{greeting}{first ? `, ${first}` : ""}</h1>
-        <p className="text-sm text-muted-fg">Resumen de tus alumnos.</p>
       </div>
 
       <div className="mt-6 max-w-xl empty:hidden">
@@ -111,31 +127,77 @@ export default async function Page() {
         </Card>
       ) : (
         <>
-          <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Stat label="Alumnos activos" value={list.length} href="/panel/alumnos" tone="info" />
+          <div className="mt-5 grid grid-cols-4 gap-2" data-testid="numeros-panel">
+            <Stat label="Alumnos activos" value={list.length} href="/panel/alumnos" icon={<Users size={20} className="text-info" aria-hidden />} />
             <Stat
               label="Cumplimiento semanal"
               value={week.pct === null ? "—" : `${week.pct}%`}
-              sub={week.due ? `${week.done} de ${week.due} sesiones hasta hoy` : "Sin sesiones vencidas esta semana"}
-              tone="success"
+              icon={<Ring value={week.pct ?? 0} size={26} stroke={4} tone="stroke-emerald-500" />}
             />
-            <Stat label="Sin registrar (7 días)" value={pending.length} tone="warn" />
-            <Stat label="Lesiones activas" value={injuries?.length ?? 0} tone="danger" />
+            <Stat label="Sin registrar (7 días)" value={pending.length} icon={<ClipboardList size={20} className="text-warn" aria-hidden />} />
+            <Stat label="Lesiones activas" value={injuries?.length ?? 0} warn={Boolean(injuries?.length)} icon={<Bandage size={20} className={injuries?.length ? "text-accent" : "text-muted-fg"} aria-hidden />} />
           </div>
 
+          <Card className="mt-4 p-4" data-testid="semaforo">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="kicker text-accent">Esta semana</h2>
+              <ul className="flex gap-2.5 text-[11px] text-muted-fg" aria-label="Colores">
+                {[
+                  ["bg-emerald-600", "hizo"],
+                  ["bg-amber-400", "parte"],
+                  ["bg-accent", "faltó"],
+                  ["bg-ink", "le toca"],
+                ].map(([c, l]) => (
+                  <li key={l} className="flex items-center gap-1">
+                    <span className={cn("h-2.5 w-2.5 rounded-[2px]", c)} aria-hidden />
+                    {l}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <ul className="mt-2 divide-y divide-border">
+              {board.map(({ a, days, level, done, due }) => (
+                <li key={a.id}>
+                  <Link
+                    href={`/panel/alumnos/${a.id}/seguimiento`}
+                    className="flex items-center gap-2.5 py-2 hover:opacity-80"
+                    aria-label={`${fullName(a)}: ${done} de ${due} esta semana${level === 2 ? ", necesita atención" : level === 1 ? ", ojo" : ""}`}
+                  >
+                    <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", level === 2 ? "bg-accent" : level === 1 ? "bg-amber-400" : "bg-emerald-500")} aria-hidden />
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ink text-[11px] font-bold text-ink-fg" aria-hidden>
+                      {initials(a.first_name, a.last_name)}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate font-medium" aria-hidden>{fullName(a)}</span>
+                    <span className="grid shrink-0 grid-cols-7 gap-[3px]" aria-hidden>
+                      {days.map((d) => (
+                        <span
+                          key={d.date}
+                          className={cn(
+                            "h-4 w-3.5 -skew-x-[8deg] rounded-[2px] sm:w-5",
+                            { done: "bg-emerald-600", partial: "bg-amber-400", miss: "bg-accent", next: "bg-ink", none: "bg-muted" }[d.st],
+                            d.date === today && "outline-1 outline-offset-1 outline-fg",
+                          )}
+                        />
+                      ))}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Card>
+
           <Link href="/panel/desafios" className="mt-4 block">
-            <Card className="flex items-center gap-4 p-4 transition hover:border-accent">
-              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent"><Trophy size={20} aria-hidden /></span>
+            <Card className="flex items-center gap-3 p-3 transition hover:border-accent">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent"><Trophy size={18} aria-hidden /></span>
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold">Desafíos del mes</span>
-                <span className="block text-sm text-muted-fg">Cinta, trote, hábitos: lo que tus alumnos hacen fuera de la rutina. Editalos y mirá cómo van.</span>
               </span>
               <ChevronRight size={18} className="text-muted-fg" aria-hidden />
             </Card>
           </Link>
 
           <Card className="mt-4">
-            <CardHeader title="Calendario competitivo" subtitle="Competencias de tus alumnos en los próximos 90 días: planificá en base a ellas." />
+            <CardHeader title="Calendario competitivo" subtitle="Próximos 90 días" />
             {comps?.length ? (
               <ul className="divide-y divide-border px-5 pb-3">
                 {comps.map((c) => {
@@ -182,46 +244,6 @@ export default async function Page() {
               <AlertsList alerts={alerts.map((a) => ({ ...a, when: a.scheduled_workouts ? `sesión del ${shortDate(a.scheduled_workouts.date)}` : formatDate(a.created_at) }))} />
             </Card>
           ) : null}
-
-          <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <Card>
-              <CardHeader title="Baja adherencia" subtitle="Menos del 60% en los últimos 14 días" />
-              {low.length ? (
-                <ul className="divide-y divide-border border-t border-border">
-                  {low.map((l) => (
-                    <li key={l.athleteId}>
-                      <Link href={`/panel/alumnos/${l.athleteId}/seguimiento`} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-muted/60">
-                        <span className="truncate font-medium">{nameOf.get(l.athleteId)}</span>
-                        <span className="shrink-0 text-sm text-muted-fg tabular-nums">{l.pct}% · {l.done} de {l.due}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="px-5 pb-5 text-sm text-muted-fg">Todos vienen cumpliendo.</p>
-              )}
-            </Card>
-            <Card>
-              <CardHeader title="Sesiones sin registrar" subtitle="Agendadas en los últimos 7 días" />
-              {pending.length ? (
-                <ul className="divide-y divide-border border-t border-border">
-                  {pending.slice(0, 8).map((r) => (
-                    <li key={r.id}>
-                      <Link href={`/panel/rutinas/sesion/${r.workout_id}`} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-muted/60">
-                        <div className="min-w-0">
-                          <p className="truncate font-medium">{fullName(r.athletes)}</p>
-                          <p className="truncate text-sm text-muted-fg">{r.workouts?.name}</p>
-                        </div>
-                        <span className="shrink-0 text-sm text-muted-fg">{shortDate(r.date)}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="px-5 pb-5 text-sm text-muted-fg">Nada pendiente.</p>
-              )}
-            </Card>
-          </div>
 
           <FireBoard list={list} streaks={streaks} />
 
@@ -279,7 +301,7 @@ function FireBoard({ list, streaks }: { list: { id: string; first_name: string; 
   const lit = ranked.filter((x) => x.f.streak > 0).length;
   return (
     <Card className="mt-4">
-      <CardHeader title="Rachas de fuego" subtitle={lit ? `${lit} de ${list.length} con la racha encendida (semanas seguidas con todas las sesiones hechas)` : "Semanas seguidas con todas las sesiones hechas"} />
+      <CardHeader title="Rachas de fuego" subtitle={lit ? `${lit} de ${list.length} con la racha encendida` : "Semanas seguidas con todas las sesiones hechas"} />
       {ranked.length ? (
         <ul className="divide-y divide-border border-t border-border">
           {ranked.slice(0, 8).map(({ a, f }) => (
