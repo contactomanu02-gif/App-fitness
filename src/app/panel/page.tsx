@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Stars } from "@/components/stars";
-import { Bandage, ChevronRight, ClipboardList, Trophy, Users } from "lucide-react";
+import { Bandage, ChevronDown, ChevronRight, ClipboardList, Trophy, Users } from "lucide-react";
 import { Ring } from "@/components/ui/ring";
 import { requireStaff } from "@/lib/session";
 import { Badge, Card, CardHeader, EmptyState } from "@/components/ui/card";
@@ -34,7 +34,7 @@ export default async function Page() {
   const today = todayISO();
   const from14 = addDays(today, -13);
   const monday = mondayOf(today);
-  const [{ data: athletes }, { data: injuries }, { data: alerts }, { data: recent }, { data: comps }, streaks, { data: weekRows }] = await Promise.all([
+  const [{ data: athletes }, { data: injuries }, { data: alerts }, { data: recent }, { data: comps }, streaks, { data: weekRows }, { data: groups }] = await Promise.all([
     supabase.from("athletes").select("id, first_name, last_name, user_id, email, invitations(accepted_at, revoked_at, expires_at)").eq("org_id", org.id).eq("status", "active"),
     supabase
       .from("injuries")
@@ -65,6 +65,7 @@ export default async function Page() {
       .limit(12),
     orgStreaks(supabase, org.id, today),
     supabase.from("scheduled_workouts").select("athlete_id, date, status").eq("org_id", org.id).gte("date", monday).lte("date", addDays(monday, 6)),
+    supabase.from("athlete_groups").select("id, name, group_members(athlete_id)").eq("org_id", org.id),
   ]);
   const soon = (comps ?? []).filter((c) => c.start_date <= addDays(today, 14));
   const { data: kits } = soon.length
@@ -102,6 +103,18 @@ export default async function Page() {
       return { a, days, level, missed, done, due: mine.length };
     })
     .sort((x, y) => y.level - x.level || y.missed - x.missed || fullName(x.a).localeCompare(fullName(y.a), "es"));
+  // Semáforo por grupo (desplegables): «Online» primero y abierto; los que no tienen grupo, al final.
+  const isOnline = (n: string) => n.trim().toLowerCase() === "online";
+  const boardGroups = (groups ?? [])
+    .map((g) => {
+      const ids = new Set(g.group_members.map((m) => m.athlete_id));
+      return { key: g.id, name: g.name, rows: board.filter((b) => ids.has(b.a.id)) };
+    })
+    .filter((g) => g.rows.length)
+    .sort((x, y) => Number(isOnline(y.name)) - Number(isOnline(x.name)) || x.name.localeCompare(y.name, "es"));
+  const grouped = new Set((groups ?? []).flatMap((g) => g.group_members.map((m) => m.athlete_id)));
+  const loose = board.filter((b) => !grouped.has(b.a.id));
+  if (boardGroups.length && loose.length) boardGroups.push({ key: "sin-grupo", name: "Sin grupo", rows: loose });
   const first = profile?.full_name?.split(" ")[0];
   const hour = Number(new Intl.DateTimeFormat("es-AR", { hour: "numeric", hour12: false, timeZone: "America/Argentina/Buenos_Aires" }).format(new Date()));
   const greeting = hour < 13 ? "Buen día" : hour < 20 ? "Buenas tardes" : "Buenas noches";
@@ -155,35 +168,33 @@ export default async function Page() {
                 ))}
               </ul>
             </div>
-            <ul className="mt-2 divide-y divide-border">
-              {board.map(({ a, days, level, done, due }) => (
-                <li key={a.id}>
-                  <Link
-                    href={`/panel/alumnos/${a.id}/seguimiento`}
-                    className="flex items-center gap-2.5 py-2 hover:opacity-80"
-                    aria-label={`${fullName(a)}: ${done} de ${due} esta semana${level === 2 ? ", necesita atención" : level === 1 ? ", ojo" : ""}`}
-                  >
-                    <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", level === 2 ? "bg-accent" : level === 1 ? "bg-amber-400" : "bg-emerald-500")} aria-hidden />
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ink text-[11px] font-bold text-ink-fg" aria-hidden>
-                      {initials(a.first_name, a.last_name)}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate font-medium" aria-hidden>{fullName(a)}</span>
-                    <span className="grid shrink-0 grid-cols-7 gap-[3px]" aria-hidden>
-                      {days.map((d) => (
-                        <span
-                          key={d.date}
-                          className={cn(
-                            "h-4 w-3.5 -skew-x-[8deg] rounded-[2px] sm:w-5",
-                            { done: "bg-emerald-600", partial: "bg-amber-400", miss: "bg-accent", next: "bg-ink", none: "bg-muted" }[d.st],
-                            d.date === today && "outline-1 outline-offset-1 outline-fg",
-                          )}
-                        />
-                      ))}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            {boardGroups.length ? (
+              <div className="mt-3 space-y-2">
+                {boardGroups.map((g, i) => {
+                  const red = g.rows.filter((r) => r.level === 2).length;
+                  return (
+                    <details key={g.key} className="group/sg rounded-xl border border-border" open={isOnline(g.name) || (i === 0 && !boardGroups.some((x) => isOnline(x.name)))} data-testid="semaforo-grupo">
+                      <summary className="flex cursor-pointer list-none items-center gap-2.5 px-3 py-2.5 [&::-webkit-details-marker]:hidden">
+                        <span className="min-w-0 flex-1 truncate font-display text-[17px] leading-none font-extrabold uppercase">{g.name}</span>
+                        <span className="text-xs text-muted-fg">{g.rows.length}</span>
+                        {red ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-accent/10 px-2 py-0.5 text-xs font-bold text-accent">
+                            <span className="h-2 w-2 rounded-full bg-accent" aria-hidden /> {red}
+                            <span className="sr-only"> con atención</span>
+                          </span>
+                        ) : null}
+                        <ChevronDown size={18} className="shrink-0 text-muted-fg transition-transform group-open/sg:rotate-180" aria-hidden />
+                      </summary>
+                      <div className="border-t border-border px-3">
+                        <BoardList rows={g.rows} today={today} className="" />
+                      </div>
+                    </details>
+                  );
+                })}
+              </div>
+            ) : (
+              <BoardList rows={board} today={today} />
+            )}
           </Card>
 
           {pending.length ? (
@@ -345,5 +356,48 @@ function FireBoard({ list, streaks }: { list: { id: string; first_name: string; 
         <p className="px-5 pb-5 text-sm text-muted-fg">Todavía nadie tiene racha. Cada semana con todas las sesiones hechas prende el fuego.</p>
       )}
     </Card>
+  );
+}
+
+type BoardRow = {
+  a: { id: string; first_name: string; last_name: string };
+  days: { date: string; st: "done" | "partial" | "miss" | "next" | "none" }[];
+  level: number;
+  done: number;
+  due: number;
+};
+
+/** Renglones del semáforo: un alumno por renglón con su semana en cuadritos. */
+function BoardList({ rows, today, className = "mt-2" }: { rows: BoardRow[]; today: string; className?: string }) {
+  return (
+    <ul className={cn("divide-y divide-border", className)}>
+      {rows.map(({ a, days, level, done, due }) => (
+        <li key={a.id}>
+          <Link
+            href={`/panel/alumnos/${a.id}/seguimiento`}
+            className="flex items-center gap-2.5 py-2 hover:opacity-80"
+            aria-label={`${fullName(a)}: ${done} de ${due} esta semana${level === 2 ? ", necesita atención" : level === 1 ? ", ojo" : ""}`}
+          >
+            <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", level === 2 ? "bg-accent" : level === 1 ? "bg-amber-400" : "bg-emerald-500")} aria-hidden />
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ink text-[11px] font-bold text-ink-fg" aria-hidden>
+              {initials(a.first_name, a.last_name)}
+            </span>
+            <span className="min-w-0 flex-1 truncate font-medium" aria-hidden>{fullName(a)}</span>
+            <span className="grid shrink-0 grid-cols-7 gap-[3px]" aria-hidden>
+              {days.map((d) => (
+                <span
+                  key={d.date}
+                  className={cn(
+                    "h-4 w-3.5 -skew-x-[8deg] rounded-[2px] sm:w-5",
+                    { done: "bg-emerald-600", partial: "bg-amber-400", miss: "bg-accent", next: "bg-ink", none: "bg-muted" }[d.st],
+                    d.date === today && "outline-1 outline-offset-1 outline-fg",
+                  )}
+                />
+              ))}
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
