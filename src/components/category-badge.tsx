@@ -37,3 +37,6 @@ export function CategoryBadge({ category, className }: { category: string; class
 export function CategoryDot({ category }: { category: string }) {
   return <span className={cn("inline-block h-2 w-2 shrink-0 rounded-full", DOTS[category] ?? "bg-muted-fg")} aria-hidden />;
 }
+
+/** Clase del color de la categoría (para rayitas y puntos). */
+export const categoryColor = (category: string) => DOTS[category] ?? "bg-muted-fg";
