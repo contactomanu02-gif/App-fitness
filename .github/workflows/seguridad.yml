@@ -131,6 +131,8 @@ jobs:
           supabase link --project-ref "$SUPABASE_PROJECT_ID" > /dev/null
           supabase db diff --linked --schema public -f cambios_a_mano > diff.log 2>&1 || { tail -n 30 diff.log; exit 1; }
           f=$(ls supabase/migrations/*_cambios_a_mano.sql 2>/dev/null | head -1 || true)
+          # rls_auto_enable la crea Supabase (opción «activar RLS automáticamente» del panel): no es nuestra.
+          [ -n "$f" ] && perl -00 -i -ne 'print unless /rls_auto_enable|check_function_bodies/' "$f"
           if [ -n "$f" ] && grep -vE '^\s*(--.*)?$' "$f" > /dev/null; then
             echo "Diferencias entre producción y las migraciones:"; cat "$f"
             if [ "${{ github.ref }}" = "refs/heads/main" ]; then
