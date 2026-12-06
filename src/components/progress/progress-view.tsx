@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { Award, CalendarCheck, Clock, Dumbbell, Flame, Lock, TrendingDown, TrendingUp, Trophy, XCircle } from "lucide-react";
+import { Award, BarChart3, CalendarCheck, CircleHelp, Clock, Dumbbell, Flame, Lock, TrendingDown, TrendingUp, Trophy, XCircle } from "lucide-react";
 import type { Database } from "@/lib/database.types";
-import { Card, CardHeader } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { BarChart, LineChart } from "@/components/charts/simple-charts";
 import { addDays, mondayOf, shiftMonth, todayISO } from "@/lib/dates";
 import { weeklyCompliance } from "@/lib/adherence";
@@ -19,7 +19,6 @@ import {
 import { achievements, fireSummary, tournamentWeeks, type Badge } from "@/lib/streak";
 import { Flame as FireFlame } from "./fire";
 import { cn } from "@/lib/utils";
-import { ScoreRing } from "./score-ring";
 
 type DB = SupabaseClient<Database>;
 
@@ -99,14 +98,40 @@ export async function loadProgress(supabase: DB, athlete: { id: string; org_id: 
 
 export type Progress = Awaited<ReturnType<typeof loadProgress>>;
 
-function Tile({ icon: Icon, label, value, sub, tone }: { icon: typeof Flame; label: string; value: string | number; sub?: string; tone: string }) {
+const PART_LOOK: Record<string, { ring: string; chip: string; Icon: typeof Flame }> = {
+  sessions: { ring: "stroke-[#ff3b3f]", chip: "bg-[#ff3b3f]", Icon: Dumbbell },
+  challenges: { ring: "stroke-white", chip: "bg-white", Icon: Trophy },
+  lifts: { ring: "stroke-amber-400", chip: "bg-amber-400", Icon: BarChart3 },
+};
+
+/** Tres anillos, uno adentro del otro: cada parte del puntaje se «cierra» al completarse. */
+function TripleRing({ parts, score, month }: { parts: Progress["current"]["parts"]; score: number; month: string }) {
+  const size = 150;
+  const stroke = 11;
+  const gap = 4;
   return (
-    <div className={cn("rounded-2xl p-4", tone)}>
-      <div className="flex items-center gap-1.5 text-xs font-semibold">
-        <Icon size={15} aria-hidden /> {label}
+    <div className="relative shrink-0" style={{ width: size, height: size }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`Puntaje ${score} de 100`} className="-rotate-90">
+        {parts.map((part, i) => {
+          const r = size / 2 - stroke / 2 - i * (stroke + gap);
+          const c = 2 * Math.PI * r;
+          const v = part.max ? part.points / part.max : 0;
+          return (
+            <g key={part.key}>
+              <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} className="stroke-white/12" />
+              {v > 0 ? (
+                <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} strokeLinecap="round" strokeDasharray={`${c * v} ${c}`} className={cn(PART_LOOK[part.key]?.ring ?? "stroke-white", "transition-[stroke-dasharray] duration-700")} />
+              ) : null}
+            </g>
+          );
+        })}
+      </svg>
+      <div className="absolute inset-0 grid place-items-center text-center leading-none" aria-hidden>
+        <span>
+          <span className="block font-display text-[40px] font-extrabold tabular-nums">{score}</span>
+          <span className="text-[10px] font-semibold tracking-widest uppercase opacity-70">{month}</span>
+        </span>
       </div>
-      <p className="mt-1 font-display text-4xl font-bold text-fg tabular-nums">{value}</p>
-      {sub ? <p className="text-xs opacity-80">{sub}</p> : null}
     </div>
   );
 }
@@ -115,29 +140,68 @@ export function ScoreHero({ p, name }: { p: Progress; name?: string }) {
   const level = levelOf(p.current.score);
   return (
     <Card className="notch-lg hero-brand relative overflow-hidden border-transparent p-5 text-white">
-      <span aria-hidden className="watermark -right-3 -bottom-4 text-[120px]">{p.current.score}</span>
-      <p className="kicker relative text-[#ff3b3f]">Puntaje de {monthName(p.thisMonth)}</p>
-      <div className="relative mt-3 flex items-center gap-5">
-        <ScoreRing score={p.current.score} tone={level.tone} />
-        <div className="min-w-0 flex-1">
-          <p className="font-display text-3xl font-bold uppercase leading-none">{level.label}</p>
-          <p className="mt-1 text-sm text-white/70">{name ? `${name}, así` : "Así"} venís este mes.</p>
-          <ul className="mt-3 space-y-2">
-            {p.current.parts.map((part) => (
-              <li key={part.key}>
-                <div className="flex justify-between text-xs">
-                  <span className="text-white/80">{part.label}</span>
-                  <span className="tabular-nums text-white/60">{part.points}/{part.max}</span>
-                </div>
-                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/15">
-                  <div className="h-full rounded-full bg-[#ff3b3f]" style={{ width: `${part.max ? (part.points / part.max) * 100 : 0}%` }} />
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
+      <div className="relative flex items-center justify-between gap-3">
+        <p className="kicker text-[#ff3b3f]">Puntaje de {monthName(p.thisMonth)}</p>
+        <span className="shrink-0 -rotate-3 rounded-[3px] bg-white/10 px-2 py-1 font-condensed text-[11px] font-bold tracking-wider uppercase">
+          {level.label}
+          <span className="sr-only">. {name ? `${name}, así` : "Así"} venís este mes.</span>
+        </span>
       </div>
+      <div className="relative mt-3 flex items-center gap-4">
+        <TripleRing parts={p.current.parts} score={p.current.score} month={monthName(p.thisMonth, { month: "short" })} />
+        <ul className="min-w-0 flex-1 space-y-3">
+          {p.current.parts.map((part) => {
+            const look = PART_LOOK[part.key];
+            return (
+              <li key={part.key} className="flex items-center gap-2" title={part.label}>
+                <span className={cn("h-3 w-3 shrink-0 -skew-x-[12deg] rounded-[2px]", look?.chip)} aria-hidden />
+                {look ? <look.Icon size={15} className="shrink-0 text-white/70" aria-hidden /> : null}
+                <span className="sr-only">{part.label}:</span>
+                <span className="font-display text-[22px] leading-none font-extrabold tabular-nums">{part.points}</span>
+                <span className="text-xs text-white/50 tabular-nums">/{part.max}</span>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      <details className="group relative mt-3 text-xs text-white/70">
+        <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-white/60 [&::-webkit-details-marker]:hidden">
+          <CircleHelp size={14} aria-hidden /> ¿Cómo se calcula?
+        </summary>
+        <p className="mt-2 leading-relaxed">
+          <span className="text-[#ff3b3f]">Rojo:</span> entrenamientos del mes (hasta 60, una sesión a medias suma la mitad). <span className="text-white">Blanco:</span> desafíos del mes (hasta 25). <span className="text-amber-400">Amarillo:</span> control de pesos (10 por cargarlo y 5 más si mejoraste algún básico). Si un mes no hay desafíos, sus puntos se reparten.
+        </p>
+      </details>
     </Card>
+  );
+}
+
+function Stat({ icon: Icon, value, label, sub, tone }: { icon: typeof Flame; value: string | number; label: string; sub?: string; tone: string }) {
+  return (
+    <div className="rounded-xl border border-border bg-card px-2 py-3 text-center" title={sub}>
+      <Icon size={18} strokeWidth={2.5} className={cn("mx-auto", tone)} aria-hidden />
+      <p className="mt-1 font-display text-[26px] leading-none font-extrabold tabular-nums">{value}</p>
+      <p className="mt-1 text-[10px] leading-tight text-muted-fg">{label}</p>
+      {sub ? <span className="sr-only">{sub}</span> : null}
+    </div>
+  );
+}
+
+/** Curvita del máximo estimado mes a mes (sin ejes: el número grande al lado dice cuánto). */
+function Spark({ values, up }: { values: number[]; up: boolean | null }) {
+  const W = 96;
+  const H = 30;
+  if (values.length < 2) return <span className="block h-[30px] w-24" aria-hidden />;
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const pts = values.map((v, i) => [(i / (values.length - 1)) * (W - 6) + 3, max === min ? H / 2 : H - 4 - ((v - min) / (max - min)) * (H - 8)]);
+  const d = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
+  const [lx, ly] = pts.at(-1)!;
+  return (
+    <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden className={cn("shrink-0", up === false ? "text-danger" : "text-accent")}>
+      <path d={d} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+      <circle cx={lx} cy={ly} r={3.5} fill="currentColor" />
+    </svg>
   );
 }
 
@@ -145,130 +209,135 @@ export function ProgressView({ p, liftsSlot, coach }: { p: Progress; liftsSlot?:
   const m = p.current.stats;
   const faltas = m.skipped + m.missed;
   const got = p.badges.filter((b) => b.got).length;
+  const charts = p.trends.filter((t) => t.points.length > 1);
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3">
-        <Tile icon={CalendarCheck} label="Cumplimiento" value={m.pct === null ? "—" : `${m.pct}%`} sub={m.total ? `${m.done + m.partial} de ${m.total} sesiones del mes` : "Sin sesiones este mes"} tone="bg-success-soft text-success" />
-        <Tile icon={Clock} label="Minutos" value={m.minutes} sub={m.avgRpe ? `entrenados · esfuerzo medio ${m.avgRpe}/10` : "entrenados este mes"} tone="bg-info-soft text-info" />
-        <Tile icon={XCircle} label="Faltas del mes" value={faltas} sub={faltas ? `${m.skipped} no ${coach ? "pudo" : "pudiste"} · ${m.missed} sin registrar` : "¡Ninguna!"} tone="bg-warn-soft text-warn" />
-        <Tile icon={Flame} label="Semanas perfectas" value={p.fire.perfectWeeks} sub="con todas las sesiones hechas" tone="bg-accent-soft text-accent" />
+      <div className="grid grid-cols-4 gap-2" data-testid="numeros-mes">
+        <Stat icon={CalendarCheck} value={m.pct === null ? "—" : `${m.pct}%`} label="Cumplimiento" sub={m.total ? `${m.done + m.partial} de ${m.total} sesiones del mes` : "Sin sesiones este mes"} tone="text-success" />
+        <Stat icon={Flame} value={p.fire.perfectWeeks} label="Semanas perfectas" sub="con todas las sesiones hechas" tone="text-accent" />
+        <Stat icon={XCircle} value={faltas} label="Faltas del mes" sub={faltas ? `${m.skipped} no ${coach ? "pudo" : "pudiste"} · ${m.missed} sin registrar` : "¡Ninguna!"} tone="text-warn" />
+        <Stat icon={Clock} value={`${m.minutes}'`} label="Minutos" sub={m.avgRpe ? `entrenados · esfuerzo medio ${m.avgRpe}/10` : "entrenados este mes"} tone="text-info" />
       </div>
 
-      <Card>
-        <CardHeader title="Fuerza en los básicos" subtitle="Control mensual de sentadilla, press de banca y jalón al pecho. «Máx. estimado» compara meses aunque cambien las repeticiones." />
-        <div className="space-y-4 px-5 pb-5">
-          <div className="grid gap-3 sm:grid-cols-3">
-            {p.trends.map((t) => (
-              <div key={t.lift} className="rounded-xl border border-border p-3">
-                <p className="text-sm font-medium">{t.label}</p>
-                {t.last ? (
-                  <>
-                    <p className="mt-1 font-display text-3xl font-bold tabular-nums">
-                      {fmtKg(t.last.kg)}
-                      <span className="ml-1 text-base font-semibold text-muted-fg">kg x {t.last.reps}</span>
-                    </p>
-                    <p className="text-xs text-muted-fg">Máx. estimado {fmtKg(t.last.e1rm)} kg · {monthName(t.last.month, { month: "short" })}</p>
-                    {t.change !== null ? (
-                      <p className={cn("mt-1 inline-flex items-center gap-1 text-xs font-semibold", t.change > 0 ? "text-success" : t.change < 0 ? "text-danger" : "text-muted-fg")}>
-                        {t.change >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
-                        {t.change > 0 ? "+" : ""}
-                        {fmtKg(t.change)} kg ({t.changePct! > 0 ? "+" : ""}
-                        {t.changePct}%) desde {monthName(t.points[0].month, { month: "short" })}
-                      </p>
-                    ) : (
-                      <p className="mt-1 text-xs text-muted-fg">El mes que viene vas a ver la diferencia.</p>
-                    )}
-                  </>
-                ) : (
-                  <p className="mt-1 text-sm text-muted-fg">Sin datos todavía.</p>
-                )}
-              </div>
-            ))}
-          </div>
-          {p.trends.some((t) => t.points.length > 1) ? (
-            <div className="space-y-4">
-              {p.trends
-                .filter((t) => t.points.length > 1)
-                .map((t) => (
-                  <div key={t.lift}>
-                    <p className="mb-1 text-sm font-medium">{t.label}: máximo estimado por mes</p>
-                    <LineChart
-                      data={t.points.map((x) => ({ label: monthName(x.month, { month: "short" }), value: x.e1rm, detail: `${fmtKg(x.kg)} kg x ${x.reps} (máx. est. ${fmtKg(x.e1rm)} kg)` }))}
-                      unit=" kg"
-                      label={`Evolución de ${t.label}`}
-                      valueLabel="Máx. estimado"
-                    />
-                  </div>
-                ))}
+      <Card className="p-4">
+        <h2 className="kicker text-accent">Fuerza · máximo estimado</h2>
+        <span className="sr-only">Control mensual de sentadilla, press de banca y jalón al pecho.</span>
+        <ul className="mt-2 divide-y divide-border">
+          {p.trends.map((t) => (
+            <li key={t.lift} className="flex items-center gap-3 py-3">
+              <span className="w-[86px] shrink-0 text-[15px] leading-tight font-semibold">{t.label}</span>
+              <span className="flex min-w-0 flex-1 justify-center">
+                <Spark values={t.points.map((x) => x.e1rm)} up={t.change === null ? null : t.change >= 0} />
+              </span>
+              {t.last ? (
+                <span className="shrink-0 text-right" title={`${fmtKg(t.last.kg)} kg x ${t.last.reps} · ${monthName(t.last.month, { month: "short" })}`}>
+                  <span className="block font-display text-[26px] leading-none font-extrabold tabular-nums">
+                    {fmtKg(t.last.e1rm)}
+                    <span className="ml-0.5 text-xs font-semibold text-muted-fg">kg</span>
+                  </span>
+                  <span className="sr-only">
+                    Máx. estimado · último control {fmtKg(t.last.kg)} kg x {t.last.reps}
+                  </span>
+                  {t.change !== null ? (
+                    <span className={cn("mt-0.5 inline-flex items-center gap-0.5 text-[11px] font-bold tabular-nums", t.change > 0 ? "text-success" : t.change < 0 ? "text-danger" : "text-muted-fg")}>
+                      {t.change >= 0 ? <TrendingUp size={12} aria-hidden /> : <TrendingDown size={12} aria-hidden />}
+                      {`${t.change > 0 ? "+" : ""}${fmtKg(t.change)} kg (${t.changePct! > 0 ? "+" : ""}${t.changePct}%)`}
+                    </span>
+                  ) : (
+                    <span className="mt-0.5 block text-[11px] text-muted-fg">1er control</span>
+                  )}
+                </span>
+              ) : (
+                <span className="shrink-0 text-sm text-muted-fg">Sin datos</span>
+              )}
+            </li>
+          ))}
+        </ul>
+        {charts.length ? (
+          <details className="mt-1">
+            <summary className="cursor-pointer text-sm font-medium text-accent">Ver los gráficos mes a mes</summary>
+            <div className="mt-3 space-y-4">
+              {charts.map((t) => (
+                <div key={t.lift}>
+                  <p className="mb-1 text-sm font-medium">{t.label}: máximo estimado por mes</p>
+                  <LineChart
+                    data={t.points.map((x) => ({ label: monthName(x.month, { month: "short" }), value: x.e1rm, detail: `${fmtKg(x.kg)} kg x ${x.reps} (máx. est. ${fmtKg(x.e1rm)} kg)` }))}
+                    unit=" kg"
+                    label={`Evolución de ${t.label}`}
+                    valueLabel="Máx. estimado"
+                  />
+                </div>
+              ))}
             </div>
-          ) : null}
-          {liftsSlot}
-        </div>
+          </details>
+        ) : null}
+        {liftsSlot ? <div className="mt-3">{liftsSlot}</div> : null}
       </Card>
 
-      <Card>
-        <CardHeader title="Cumplimiento por semana" subtitle="Últimas 8 semanas" />
-        <div className="px-3 pb-4">
-          <BarChart
-            data={p.weeks.map((w) => ({ label: `${Number(w.start.slice(8))}/${Number(w.start.slice(5, 7))}`, value: w.pct, detail: w.due ? `${w.pct}% · ${w.done} de ${w.due}` : "Sin sesiones" }))}
-            unit="%"
-            label="Cumplimiento semanal"
-            valueLabel="Cumplimiento"
-          />
+      <Card className="p-4">
+        <div className="flex items-baseline justify-between">
+          <h2 className="kicker text-accent">Logros</h2>
+          <span className="font-display text-xl font-extrabold tabular-nums" aria-label={`${got} de ${p.badges.length} desbloqueados`}>
+            {got}/{p.badges.length}
+          </span>
         </div>
-      </Card>
-
-      <Card>
-        <CardHeader title="Puntaje por mes" subtitle="Entrenamientos, desafíos y control de pesos" />
-        <div className="px-3 pb-4">
-          <BarChart
-            data={p.history.map((h) => { const empty = h.month !== p.thisMonth && !h.stats.total && h.share.fraction === null; return { label: monthName(h.month, { month: "short" }), value: empty ? null : h.score, detail: empty ? "Sin entrenamientos" : `${h.score} puntos` }; })}
-            label="Puntaje por mes"
-            valueLabel="Puntaje"
-          />
-        </div>
-      </Card>
-
-      <Card>
-        <CardHeader title="Logros" subtitle={`${got} de ${p.badges.length} desbloqueados`} />
-        <ul className="grid grid-cols-1 gap-2 px-5 pb-5 min-[380px]:grid-cols-2 sm:grid-cols-3">
+        <ul className="mt-3 grid grid-cols-4 gap-x-2 gap-y-3 min-[420px]:grid-cols-5">
           {p.badges.map((b) => (
             <BadgeItem key={b.key} b={b} />
           ))}
         </ul>
       </Card>
 
-      <Card className="p-4 text-sm text-muted-fg">
-        <p>
-          <b className="text-fg">Cómo se calcula el puntaje:</b> entrenamientos del mes (hasta 60 puntos, una sesión a medias suma la mitad), desafíos del mes (hasta 25) y el control de pesos (10 por cargarlo y 5 más si mejoraste algún básico). En total {p.all.done + p.all.partial} sesiones hechas en el último año.
-        </p>
-      </Card>
+      <details className="rounded-2xl border border-border bg-card p-4">
+        <summary className="cursor-pointer text-sm font-medium">Más gráficos: por semana y por mes</summary>
+        <div className="mt-3 space-y-5">
+          <div>
+            <p className="mb-1 text-sm font-medium">Cumplimiento por semana · últimas 8</p>
+            <BarChart
+              data={p.weeks.map((w) => ({ label: `${Number(w.start.slice(8))}/${Number(w.start.slice(5, 7))}`, value: w.pct, detail: w.due ? `${w.pct}% · ${w.done} de ${w.due}` : "Sin sesiones" }))}
+              unit="%"
+              label="Cumplimiento semanal"
+              valueLabel="Cumplimiento"
+            />
+          </div>
+          <div>
+            <p className="mb-1 text-sm font-medium">Puntaje por mes</p>
+            <BarChart
+              data={p.history.map((h) => { const empty = h.month !== p.thisMonth && !h.stats.total && h.share.fraction === null; return { label: monthName(h.month, { month: "short" }), value: empty ? null : h.score, detail: empty ? "Sin entrenamientos" : `${h.score} puntos` }; })}
+              label="Puntaje por mes"
+              valueLabel="Puntaje"
+            />
+          </div>
+          <p className="text-xs text-muted-fg">En total {p.all.done + p.all.partial} sesiones hechas en el último año.</p>
+        </div>
+      </details>
     </div>
   );
 }
 
 const BADGE_ICON = { medal: Award, trophy: Trophy, strength: Dumbbell } as const;
 
+/** Medalla redonda con su nombre corto abajo; la explicación queda en el título (se lee al tocarla o pasar el mouse). */
 export function BadgeItem({ b }: { b: Badge }) {
   const Icon = b.kind === "fire" ? null : BADGE_ICON[b.kind];
+  const pct = !b.got && b.goal > 1 ? (b.cur / b.goal) * 100 : 0;
   return (
-    <li className={cn("flex items-center gap-2.5 rounded-md border p-2.5", b.got ? (b.kind === "fire" ? "border-transparent bg-[#0b0b0b] text-white" : "border-accent/30 bg-accent-soft") : "border-border")}>
-      <span className={cn("grid h-10 w-10 shrink-0 -skew-x-[8deg] place-items-center rounded-[4px]", b.got ? (b.kind === "fire" ? "bg-white/10" : "bg-accent text-accent-fg") : "bg-muted text-muted-fg")}>
-        <span className="skew-x-[8deg]">
-          {b.kind === "fire" ? <FireFlame size={22} heat={b.got ? Math.min(5, 1 + Math.floor(Math.log2(Math.max(1, b.goal)))) : 0} still={!b.got} /> : b.got && Icon ? <Icon size={18} aria-hidden /> : <Lock size={15} aria-hidden />}
+    <li className="flex flex-col items-center text-center" title={`${b.label}: ${b.hint}${!b.got && b.goal > 1 ? ` (${b.cur}/${b.goal})` : ""}`}>
+      <span className="relative grid h-14 w-14 place-items-center">
+        {pct > 0 ? (
+          <svg width={56} height={56} viewBox="0 0 56 56" aria-hidden className="absolute inset-0 -rotate-90">
+            <circle cx={28} cy={28} r={26} fill="none" strokeWidth={3} className={b.kind === "fire" ? "stroke-orange-500" : "stroke-accent"} strokeDasharray={`${(2 * Math.PI * 26 * pct) / 100} 999`} strokeLinecap="round" />
+          </svg>
+        ) : null}
+        <span className={cn("grid h-12 w-12 place-items-center rounded-full", b.got ? (b.kind === "fire" ? "bg-[#0b0b0b] text-white" : "bg-accent text-accent-fg") : "bg-muted text-muted-fg")}>
+          {b.kind === "fire" ? <FireFlame size={22} heat={b.got ? Math.min(5, 1 + Math.floor(Math.log2(Math.max(1, b.goal)))) : 0} still={!b.got} /> : b.got && Icon ? <Icon size={20} aria-hidden /> : <Lock size={16} aria-hidden />}
         </span>
       </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm leading-tight font-semibold">{b.label}</span>
-        <span className={cn("block text-[11px] leading-tight", b.got && b.kind === "fire" ? "text-white/60" : "text-muted-fg")}>{b.hint}</span>
-        {!b.got && b.goal > 1 ? (
-          <span className="mt-1 flex items-center gap-1.5">
-            <span className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
-              <span className={cn("block h-full rounded-full", b.kind === "fire" ? "fire-bar" : "bg-accent")} style={{ width: `${(b.cur / b.goal) * 100}%` }} />
-            </span>
-            <span className="text-[10px] text-muted-fg tabular-nums">{b.cur}/{b.goal}</span>
-          </span>
-        ) : null}
+      <span className={cn("mt-1 block text-[10px] leading-tight font-semibold", b.got ? "" : "text-muted-fg")}>{b.label}</span>
+      <span className="sr-only">
+        {b.got ? "Desbloqueado. " : "Bloqueado. "}
+        {b.hint}
+        {!b.got && b.goal > 1 ? ` ${b.cur}/${b.goal}` : ""}
       </span>
     </li>
   );

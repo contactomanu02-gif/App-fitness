@@ -41,7 +41,6 @@ export default async function Page() {
       {challenges.length ? (
         <section id="desafios" className="scroll-mt-20 space-y-3">
           <h2 className="section-title">Desafíos del mes</h2>
-          <p className="-mt-1 text-sm text-muted-fg">Fuera de la rutina. Cada desafío tiene etapas: marcá cada vez que lo hagas y suma puntos.</p>
           <ul className="space-y-3">
             {challenges.map((c, i) => (
               <ChallengeCard key={c.id} {...c} index={i} doneToday={c.lastDay === today} />
