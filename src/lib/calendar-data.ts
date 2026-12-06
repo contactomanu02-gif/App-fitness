@@ -2,6 +2,8 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
 import type { CalEvent, CalSession } from "@/components/calendar/month-calendar";
+import { tournamentWeeks, isOptional } from "@/lib/streak";
+import { tournamentWeeksBy } from "@/lib/adherence";
 
 /**
  * Sesiones y eventos de un alumno entre dos fechas.
@@ -25,6 +27,8 @@ export async function loadCalendar(supabase: SupabaseClient<Database>, athleteId
       .gte("end_date", from)
       .order("start_date"),
   ]);
+  // Semanas de torneo: registrar es opcional (lo no hecho no se pinta en rojo).
+  const torneos = tournamentWeeks((evs ?? []).filter((e) => e.kind === "torneo"));
   const sessions: CalSession[] = (rows ?? [])
     .filter((r) => r.workouts)
     .map((r) => ({
@@ -35,6 +39,7 @@ export async function loadCalendar(supabase: SupabaseClient<Database>, athleteId
       name: r.workouts!.name,
       items: r.workouts!.workout_items.length,
       program: r.programs?.name ?? null,
+      optional: isOptional(r, torneos),
     }));
   const events: CalEvent[] = (evs ?? []).map((e) => ({
     id: e.id,
@@ -55,7 +60,7 @@ export async function loadOrgCalendar(supabase: SupabaseClient<Database>, orgId:
   const [{ data: rows }, { data: evs }] = await Promise.all([
     supabase
       .from("scheduled_workouts")
-      .select("id, workout_id, date, status, programs(name), workouts(name, workout_items(id)), athletes!inner(first_name, last_name, status)")
+      .select("id, athlete_id, workout_id, date, status, programs(name), workouts(name, workout_items(id)), athletes!inner(first_name, last_name, status)")
       .eq("org_id", orgId)
       .eq("athletes.status", "active")
       .gte("date", from)
@@ -64,7 +69,7 @@ export async function loadOrgCalendar(supabase: SupabaseClient<Database>, orgId:
       .order("created_at"),
     supabase
       .from("calendar_events")
-      .select("id, kind, title, start_date, end_date, location, notes, importance, athletes!inner(first_name, last_name, status)")
+      .select("id, athlete_id, kind, title, start_date, end_date, location, notes, importance, athletes!inner(first_name, last_name, status)")
       .eq("org_id", orgId)
       .eq("athletes.status", "active")
       .lte("start_date", to)
@@ -72,6 +77,7 @@ export async function loadOrgCalendar(supabase: SupabaseClient<Database>, orgId:
       .order("start_date"),
   ]);
   const name = (a: { first_name: string; last_name: string }) => `${a.first_name} ${a.last_name}`.trim();
+  const torneosBy = tournamentWeeksBy((evs ?? []).filter((e) => e.kind === "torneo"));
   const sessions: CalSession[] = (rows ?? [])
     .filter((r) => r.workouts)
     .map((r) => ({
@@ -83,6 +89,7 @@ export async function loadOrgCalendar(supabase: SupabaseClient<Database>, orgId:
       items: r.workouts!.workout_items.length,
       program: r.programs?.name ?? null,
       athlete: name(r.athletes),
+      optional: isOptional(r, torneosBy.get(r.athlete_id)),
     }));
   const events: CalEvent[] = (evs ?? []).map((e) => ({
     id: e.id,

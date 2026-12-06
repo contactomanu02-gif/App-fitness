@@ -79,7 +79,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { supabase } = await requireStaff();
   const today = todayISO();
   const monday = mondayOf(today);
-  const [{ data: a }, { data: upcoming }, { data: programs }, { data: swaps }, { data: lastTest }, { data: week }] = await Promise.all([
+  const [{ data: a }, { data: upcoming }, { data: programs }, { data: swaps }, { data: lastTest }, { data: week }, { data: weekComps }] = await Promise.all([
     supabase
       .from("athletes")
       .select(
@@ -102,7 +102,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       .order("created_at", { ascending: false }),
     supabase.from("max_tests").select("tested_on").eq("athlete_id", id).order("tested_on", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("scheduled_workouts").select("date, status").eq("athlete_id", id).gte("date", monday).lte("date", addDays(monday, 6)),
+    // ¿Semana de torneo? Registrar es opcional: lo no hecho no se pinta en rojo.
+    supabase.from("calendar_events").select("id").eq("athlete_id", id).eq("kind", "torneo").gte("end_date", monday).lte("start_date", addDays(monday, 6)).limit(1),
   ]);
+  const torneoWeek = Boolean(weekComps?.length);
   if (!a) notFound();
   // Test de máximos: avisa en el botón cuando toca el re-test (o si nunca se lo tomó).
   const retest = retestStatus(lastTest?.tested_on ?? null, today);
@@ -131,7 +134,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       .map((f) => ({ label: f.label, value: String(sportValues[f.key]), unit: f.unit ?? undefined })),
     { label: activeInjuries === 1 ? "Lesión" : "Lesiones", value: activeInjuries, warn: activeInjuries > 0 },
   ].filter(Boolean) as { label: string; value: React.ReactNode; unit?: string; warn?: boolean }[];
-  const weekDue = (week ?? []).length;
+  const weekDue = (week ?? []).filter((w) => !torneoWeek || w.status === "done" || w.status === "partial" || (w.date >= today && w.status === "planned")).length;
   const weekDone = (week ?? []).filter((w) => w.status === "done" || w.status === "partial").length;
 
   return (
@@ -187,18 +190,26 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           <h2 className="kicker text-accent">Esta semana</h2>
           {weekDue ? <span className="font-display text-xl font-extrabold tabular-nums">{weekDone}/{weekDue}</span> : <span className="text-sm text-muted-fg">Sin sesiones</span>}
         </div>
+        {torneoWeek ? (
+          <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-fg">
+            <Trophy size={13} className="text-amber-500" aria-hidden /> Semana de torneo: registrar es opcional
+          </p>
+        ) : null}
         <ol className="mt-2 grid grid-cols-7 gap-1.5">
           {DAYS.map((d, i) => {
             const date = addDays(monday, i);
             const list = (week ?? []).filter((w) => w.date === date);
             const done = list.length > 0 && list.every((w) => w.status === "done" || w.status === "partial");
             const missed = list.length > 0 && !done && (date < today || list.some((w) => w.status === "skipped"));
-            const tone = done ? "bg-emerald-600" : missed ? "bg-accent" : list.length ? "bg-ink" : "bg-muted";
-            const text = done ? "hecho" : missed ? "no lo hizo" : list.length ? "le toca" : "libre";
+            const optional = missed && torneoWeek;
+            const tone = done ? "bg-emerald-600" : optional ? "bg-muted" : missed ? "bg-accent" : list.length ? "bg-ink" : "bg-muted";
+            const text = done ? "hecho" : optional ? "torneo, registrar es opcional" : missed ? "no lo hizo" : list.length ? "le toca" : "libre";
             return (
               <li key={d.v} className="flex flex-col items-center gap-1" aria-label={`${d.label}: ${text}`}>
                 <span className="text-[10px] font-bold text-muted-fg">{d.label[0]}</span>
-                <span className={cn("h-7 w-full -skew-x-[8deg] rounded-[3px]", tone, date === today && "outline-2 outline-offset-2 outline-accent")} />
+                <span className={cn("grid h-7 w-full -skew-x-[8deg] place-items-center rounded-[3px]", tone, date === today && "outline-2 outline-offset-2 outline-accent")}>
+                  {optional ? <Trophy size={13} className="skew-x-[8deg] text-amber-500" aria-hidden /> : null}
+                </span>
               </li>
             );
           })}

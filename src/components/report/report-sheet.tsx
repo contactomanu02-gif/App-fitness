@@ -3,7 +3,7 @@ import { LEVELS as ATH_LEVELS, labelOf } from "@/lib/athletes";
 import { SIDES, TEST_CATEGORIES, formatResult, isLimited, type AssessmentTest, type Side } from "@/lib/assessments";
 import { addDays, isoDow, monthLabel, shortDate } from "@/lib/dates";
 import { fmtKg, levelOf } from "@/lib/progress";
-import { monthEnd, sessionLabel, type Report } from "@/lib/report";
+import { monthEnd, sessionLabel, statusKey, type Report } from "@/lib/report";
 import { ageFrom } from "@/lib/utils";
 import { CoachNote } from "./coach-note";
 
@@ -89,10 +89,11 @@ const DAY_LOOK: Record<string, { cls: string; label: string }> = {
   partial: { cls: "rp-d-partial", label: "Una parte" },
   skipped: { cls: "rp-d-skipped", label: "No pudo" },
   missed: { cls: "rp-d-missed", label: "Sin registrar" },
+  torneo: { cls: "rp-d-torneo", label: "Torneo (opcional)" },
   pending: { cls: "rp-d-pending", label: "Por venir" },
 };
 // Si un día tiene más de una sesión, manda la mejor.
-const RANK = ["done", "partial", "pending", "missed", "skipped"];
+const RANK = ["done", "partial", "pending", "torneo", "missed", "skipped"];
 
 /** El mes en cuadritos de color, de lunes a domingo. */
 function MonthGrid({ report: r, today, competitions }: { report: Report; today: string; competitions: { start_date: string; end_date: string }[] }) {
@@ -100,7 +101,7 @@ function MonthGrid({ report: r, today, competitions }: { report: Report; today: 
   const last = monthEnd(r.month);
   const byDay = new Map<string, string>();
   for (const x of r.sessions) {
-    const k = x.status === "planned" ? (x.date < today ? "missed" : "pending") : x.status;
+    const k = statusKey(x, today);
     const had = byDay.get(x.date);
     if (!had || RANK.indexOf(k) < RANK.indexOf(had)) byDay.set(x.date, k);
   }
@@ -430,7 +431,7 @@ function SessionTable({ report: r, today }: { report: Report; today: string }) {
                 {x.comment ? <p className="rp-comment">«{x.comment}»</p> : null}
               </td>
               <td>
-                <span className={`rp-status rp-st-${x.status === "planned" ? (x.date < today ? "missed" : "pending") : x.status}`}>{st}</span>
+                <span className={`rp-status rp-st-${statusKey(x, today)}`}>{st}</span>
               </td>
               <td className="rp-right rp-num">{x.session_rpe ? `${x.session_rpe}/10` : "—"}</td>
               <td className="rp-right rp-num">{x.duration_min ?? "—"}</td>

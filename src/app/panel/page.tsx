@@ -8,7 +8,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { SEVERITIES, labelOf } from "@/lib/athletes";
 import { cn, formatDate, fullName, initials } from "@/lib/utils";
 import { addDays, mondayOf, shortDate, todayISO } from "@/lib/dates";
-import { adherence, lowAdherence } from "@/lib/adherence";
+import { adherence, lowAdherence, tournamentWeeksBy } from "@/lib/adherence";
+import { isOptional } from "@/lib/streak";
 import { AlertsList } from "@/components/alerts-list";
 import { PushToggle } from "@/components/push-toggle";
 import { Flame, heatOf } from "@/components/progress/fire";
@@ -34,7 +35,7 @@ export default async function Page() {
   const today = todayISO();
   const from14 = addDays(today, -13);
   const monday = mondayOf(today);
-  const [{ data: athletes }, { data: injuries }, { data: alerts }, { data: recent }, { data: comps }, streaks, { data: weekRows }] = await Promise.all([
+  const [{ data: athletes }, { data: injuries }, { data: alerts }, { data: recent }, { data: comps }, streaks, { data: weekRows }, { data: recentComps }] = await Promise.all([
     supabase.from("athletes").select("id, first_name, last_name, user_id, email, invitations(accepted_at, revoked_at, expires_at)").eq("org_id", org.id).eq("status", "active"),
     supabase
       .from("injuries")
@@ -65,16 +66,28 @@ export default async function Page() {
       .limit(12),
     orgStreaks(supabase, org.id, today),
     supabase.from("scheduled_workouts").select("athlete_id, date, status").eq("org_id", org.id).gte("date", monday).lte("date", addDays(monday, 6)),
+    // Torneos de estas semanas: ahí registrar es opcional (no cuenta como falta ni se pinta en rojo).
+    supabase
+      .from("calendar_events")
+      .select("athlete_id, start_date, end_date")
+      .eq("org_id", org.id)
+      .eq("kind", "torneo")
+      .gte("end_date", mondayOf(from14))
+      .lte("start_date", addDays(monday, 6))
+      .limit(1000),
   ]);
+  const torneosBy = tournamentWeeksBy(recentComps ?? []);
+  const optional = (r: { athlete_id: string; date: string; status: string }) => isOptional(r, torneosBy.get(r.athlete_id));
   const soon = (comps ?? []).filter((c) => c.start_date <= addDays(today, 14));
   const { data: kits } = soon.length
     ? await supabase.from("competition_kits").select("event_id").in("event_id", soon.map((c) => c.id))
     : { data: [] };
   const withKit = new Set((kits ?? []).map((k) => k.event_id));
   const rows = recent ?? [];
-  const week = adherence(rows, mondayOf(today), addDays(mondayOf(today), 6), today);
-  const pending = rows.filter((r) => r.status === "planned" && r.date < today && r.date >= addDays(today, -7));
-  const low = lowAdherence(rows, from14, today);
+  const counted = rows.filter((r) => !optional(r));
+  const week = adherence(counted, mondayOf(today), addDays(mondayOf(today), 6), today);
+  const pending = counted.filter((r) => r.status === "planned" && r.date < today && r.date >= addDays(today, -7));
+  const low = lowAdherence(rows, from14, today, 60, 2, torneosBy);
 
   const list = athletes ?? [];
   const withAccount = list.filter((a) => a.user_id).length;
@@ -93,13 +106,14 @@ export default async function Page() {
         if (!day.length) return { date, st: "none" as const };
         if (day.every((r) => r.status === "done")) return { date, st: "done" as const };
         if (day.some((r) => r.status === "done" || r.status === "partial")) return { date, st: "partial" as const };
+        if (day.every((r) => optional(r))) return { date, st: date < today || day.some((r) => r.status === "skipped") ? ("torneo" as const) : ("next" as const) };
         if (day.some((r) => r.status === "skipped") || date < today) return { date, st: "miss" as const };
         return { date, st: "next" as const };
       });
       const missed = days.filter((d) => d.st === "miss").length;
       const level = missed >= 2 || (lowIds.has(a.id) && missed) ? 2 : missed || lowIds.has(a.id) ? 1 : 0;
       const done = days.filter((d) => d.st === "done" || d.st === "partial").length;
-      return { a, days, level, missed, done, due: mine.length };
+      return { a, days, level, missed, done, due: mine.filter((r) => !optional(r) || r.date >= today).length };
     })
     .sort((x, y) => y.level - x.level || y.missed - x.missed || fullName(x.a).localeCompare(fullName(y.a), "es"));
   const first = profile?.full_name?.split(" ")[0];
@@ -153,6 +167,12 @@ export default async function Page() {
                     {l}
                   </li>
                 ))}
+                {board.some((b) => b.days.some((d) => d.st === "torneo")) ? (
+                  <li className="flex items-center gap-1">
+                    <Trophy size={11} className="text-amber-500" aria-hidden />
+                    torneo (opcional)
+                  </li>
+                ) : null}
               </ul>
             </div>
             <ul className="mt-2 divide-y divide-border">
@@ -173,11 +193,13 @@ export default async function Page() {
                         <span
                           key={d.date}
                           className={cn(
-                            "h-4 w-3.5 -skew-x-[8deg] rounded-[2px] sm:w-5",
-                            { done: "bg-emerald-600", partial: "bg-amber-400", miss: "bg-accent", next: "bg-ink", none: "bg-muted" }[d.st],
+                            "grid h-4 w-3.5 -skew-x-[8deg] place-items-center rounded-[2px] sm:w-5",
+                            { done: "bg-emerald-600", partial: "bg-amber-400", miss: "bg-accent", next: "bg-ink", none: "bg-muted", torneo: "bg-muted" }[d.st],
                             d.date === today && "outline-1 outline-offset-1 outline-fg",
                           )}
-                        />
+                        >
+                          {d.st === "torneo" ? <Trophy size={10} className="skew-x-[8deg] text-amber-500" /> : null}
+                        </span>
                       ))}
                     </span>
                   </Link>

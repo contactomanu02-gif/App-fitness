@@ -242,11 +242,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
             {week.map((d) => {
               const ev = weekEvents?.some((e) => e.start_date <= d.date && e.end_date >= d.date && e.kind === "torneo");
               return (
-                <span key={d.v} title={`${d.label} ${d.day}${d.done ? " · hecho" : d.sessions.length && d.date < today ? " · no hecho" : d.sessions.length ? " · entrenamiento" : ""}`}>
+                <span key={d.v} title={`${d.label} ${d.day}${d.done ? " · hecho" : d.sessions.length && d.date < today ? (f.week.torneo ? " · semana de torneo, registrar es opcional" : " · no hecho") : d.sessions.length ? " · entrenamiento" : ""}`}>
                   <span className={`block text-[9px] font-bold ${d.today ? "text-accent" : "text-muted-fg"}`}>{d.label.slice(0, 1)}</span>
                   <span
                     className={`mt-0.5 block h-3.5 -skew-x-[12deg] rounded-[2px] ${
-                      d.done ? "bg-success" : d.today && d.sessions.length ? "bg-[#0b0b0b] dark:bg-white" : d.sessions.length && d.date < today ? "bg-accent" : d.sessions.length ? "bg-accent/30" : ev ? "bg-amber-400" : "bg-muted"
+                      d.done ? "bg-success" : d.today && d.sessions.length ? "bg-[#0b0b0b] dark:bg-white" : d.sessions.length && d.date < today ? (f.week.torneo ? "bg-muted-fg/30" : "bg-accent") : d.sessions.length ? "bg-accent/30" : ev ? "bg-amber-400" : "bg-muted"
                     } ${d.today ? "outline-2 outline-offset-1 outline-accent" : ""}`}
                   />
                 </span>

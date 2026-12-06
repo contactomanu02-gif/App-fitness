@@ -9,6 +9,7 @@ import { addDays, shortDate, todayISO } from "@/lib/dates";
 import { ageFrom } from "@/lib/utils";
 import type { ExportInput } from "@/lib/claude-bridge";
 import { PHASES, buildPlan } from "@/lib/peaking";
+import { countable, tournamentWeeks } from "@/lib/streak";
 
 type DB = SupabaseClient<Database>;
 
@@ -104,6 +105,8 @@ export async function loadExport(supabase: DB, orgId: string, athleteId: string 
   }
 
   const past = (sched ?? []).filter((s) => s.date < today || s.status !== "planned");
+  // Semanas de torneo: lo no hecho era opcional y no cuenta como falta.
+  const due = countable(past, tournamentWeeks(comps ?? []));
   const closed = past.filter((s) => s.status === "done" || s.status === "partial");
   const rpes = closed.map((s) => s.session_rpe).filter((x): x is number => x !== null);
   const best = new Map<string, { kg: number; reps: number | null; date: string }>();
@@ -117,7 +120,7 @@ export async function loadExport(supabase: DB, orgId: string, athleteId: string 
   const recent = past.length || best.size
     ? {
         done: closed.length,
-        planned: past.length,
+        planned: due.length,
         avgRpe: rpes.length ? Math.round((rpes.reduce((x, y) => x + y, 0) / rpes.length) * 10) / 10 : null,
         pains: past.filter((s) => s.pain).map((s) => `${shortDate(s.date)}: ${s.pain_area}${s.pain_level ? ` (${s.pain_level}/10)` : ""}`),
         comments: past.filter((s) => s.comment).slice(-5).map((s) => `${shortDate(s.date)}: «${s.comment}»`),

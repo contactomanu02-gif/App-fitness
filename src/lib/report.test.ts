@@ -41,6 +41,17 @@ describe("informe mensual", () => {
     expect(sessionLabel({ status: "planned", date: "2026-11-20" }, "2026-11-27")).toBe("Sin registrar");
     expect(sessionLabel({ status: "planned", date: "2026-11-27" }, "2026-11-27")).toBe("Pendiente");
     expect(sessionLabel({ status: "skipped", date: "2026-11-20" }, "2026-11-27")).toBe("No la hizo");
+    // Semana de torneo: lo no hecho es opcional
+    expect(sessionLabel({ status: "planned", date: "2026-11-20", optional: true }, "2026-11-27")).toBe("Torneo · opcional");
+    expect(sessionLabel({ status: "skipped", date: "2026-11-20", optional: true }, "2026-11-27")).toBe("Torneo · opcional");
+    expect(sessionLabel({ status: "planned", date: "2026-11-28", optional: true }, "2026-11-27")).toBe("Pendiente");
+  });
+
+  it("semana de torneo: lo no registrado no baja el cumplimiento", () => {
+    const rows = [s("2026-11-02", "done"), s("2026-11-04", "planned", { optional: true }), s("2026-11-05", "skipped", { optional: true })];
+    expect(monthWeeks(rows, "2026-11", "2026-11-27")[1]).toMatchObject({ due: 1, done: 1, pct: 100 });
+    const r = buildReport({ month: "2026-11", today: "2026-11-27", sessions: rows, prevSessions: [], lifts: [], challenges: [] });
+    expect(r.stats).toMatchObject({ total: 1, done: 1, skipped: 0, missed: 0, pct: 100 });
   });
 
   it("pesos contra el control anterior", () => {
