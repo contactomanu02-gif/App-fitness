@@ -180,6 +180,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"athlete_private_notes": {
+                  Row: {
+                    "athlete_id": string,"notes": string,"org_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "athlete_id": string,"notes": string,"org_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "athlete_id"?: string,"notes"?: string,"org_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "athlete_private_notes_athlete_id_fkey"
+      columns: ["athlete_id"]
+isOneToOne: true
+      referencedRelation: "athletes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "athlete_private_notes_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"athlete_sport_profiles": {
                   Row: {
                     "athlete_id": string,"sport_id": string,"updated_at": string,"values": NonNullable<Json>

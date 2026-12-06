@@ -13,7 +13,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { id } = await params;
   const { supabase } = await requireStaff();
   const [{ data: athlete }, { data: sports }] = await Promise.all([
-    supabase.from("athletes").select("*, athlete_sport_profiles(sport_id, values)").eq("id", id).maybeSingle(),
+    supabase.from("athletes").select("*, athlete_sport_profiles(sport_id, values), athlete_private_notes(notes)").eq("id", id).maybeSingle(),
     supabase.from("sports").select("id, name, slug, sport_fields(key, label, field_type, unit, options, sort_order)").order("name"),
   ]);
   if (!athlete) notFound();
@@ -27,7 +27,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       <AthleteForm
         action={saveAthlete.bind(null, id)}
         sports={sortSports(sports ?? [])}
-        athlete={athlete}
+        athlete={{ ...athlete, notes: athlete.athlete_private_notes?.notes ?? null }}
         sportValues={(values as Record<string, unknown>) ?? {}}
         submitLabel="Guardar cambios"
       />

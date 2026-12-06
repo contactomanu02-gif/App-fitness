@@ -53,7 +53,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     supabase
       .from("athletes")
       .select(
-        "*, sports!athletes_sport_id_fkey(id, name, sport_fields(key, label, field_type, unit, sort_order)), athlete_sport_profiles(sport_id, values), injuries(*), invitations(created_at, accepted_at, revoked_at, expires_at), group_members(athlete_groups(id, name))",
+        "*, sports!athletes_sport_id_fkey(id, name, sport_fields(key, label, field_type, unit, sort_order)), athlete_sport_profiles(sport_id, values), injuries(*), athlete_private_notes(notes), invitations(created_at, accepted_at, revoked_at, expires_at), group_members(athlete_groups(id, name))",
       )
       .eq("id", id)
       .maybeSingle(),
@@ -329,10 +329,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             </div>
           </Card>
 
-          {a.notes ? (
+          {a.athlete_private_notes?.notes ? (
             <Card>
               <CardHeader title="Notas privadas" />
-              <p className="px-5 pb-5 text-sm whitespace-pre-line">{a.notes}</p>
+              <p className="px-5 pb-5 text-sm whitespace-pre-line">{a.athlete_private_notes.notes}</p>
             </Card>
           ) : null}
 

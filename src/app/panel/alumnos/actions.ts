@@ -30,19 +30,26 @@ export async function saveAthlete(athleteId: string | null, _: AthleteFormState,
   const sport = sportValuesFromForm(form, fields);
   if (sport.errors.length) return { error: sport.errors[0] };
 
+  // Las notas privadas van en su propia tabla (solo las ve el staff, nunca el alumno).
+  const { notes, ...fieldsData } = parsed.data;
   let id = athleteId;
   if (id) {
     const { data: current } = await supabase.from("athletes").select("email, user_id").eq("id", id).single();
     if (current?.user_id && current.email !== parsed.data.email) {
       return { error: "El alumno ya tiene su cuenta vinculada; el email no se puede cambiar desde acá." };
     }
-    const { error } = await supabase.from("athletes").update(parsed.data).eq("id", id);
+    const { error } = await supabase.from("athletes").update(fieldsData).eq("id", id);
     if (error) return { error: friendlyDbError(error.message) };
   } else {
-    const { data, error } = await supabase.from("athletes").insert({ ...parsed.data, org_id: org.id }).select("id").single();
+    const { data, error } = await supabase.from("athletes").insert({ ...fieldsData, org_id: org.id }).select("id").single();
     if (error) return { error: friendlyDbError(error.message) };
     id = data.id;
   }
+
+  const { error: notesError } = notes
+    ? await supabase.from("athlete_private_notes").upsert({ athlete_id: id!, org_id: org.id, notes })
+    : await supabase.from("athlete_private_notes").delete().eq("athlete_id", id!);
+  if (notesError) return { error: "Se guardó la ficha pero no las notas privadas. Probá de nuevo." };
 
   if (parsed.data.sport_id) {
     const { error } = await supabase

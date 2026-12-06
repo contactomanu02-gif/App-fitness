@@ -43,7 +43,7 @@ export async function loadExport(supabase: DB, orgId: string, athleteId: string 
   const [{ data: a }, { data: ev }, { data: sched }, { data: logs }, tests, { data: comps }, { data: maxTest }] = await Promise.all([
     supabase
       .from("athletes")
-      .select("*, sports!athletes_sport_id_fkey(id, name, sport_fields(key, label, unit, sort_order)), athlete_sport_profiles(sport_id, values), injuries(*)")
+      .select("*, sports!athletes_sport_id_fkey(id, name, sport_fields(key, label, unit, sort_order)), athlete_sport_profiles(sport_id, values), injuries(*), athlete_private_notes(notes)")
       .eq("id", athleteId)
       .eq("org_id", orgId)
       .maybeSingle(),
@@ -139,7 +139,7 @@ export async function loadExport(supabase: DB, orgId: string, athleteId: string 
       training_days: a.training_days.map((d) => labelOf(DAYS, d) ?? d),
       sessions_per_week: a.sessions_per_week,
       equipment: a.equipment,
-      notes: a.notes,
+      notes: a.athlete_private_notes?.notes ?? null,
       sportFields,
       injuries: a.injuries
         .filter((i) => i.status !== "resuelta")

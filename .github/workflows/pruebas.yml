@@ -41,6 +41,12 @@ jobs:
             echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
             echo "NEXT_PUBLIC_SITE_URL=http://localhost:3000"
           } > .env.local
+      - name: Revisión de seguridad de la base (RLS en todas las tablas, nada abierto sin sesión)
+        run: |
+          r=$(docker exec -i supabase_db_golf-training psql -U postgres -d postgres -tA < scripts/seguridad/revisar.sql)
+          echo "$r" | jq -r '.[]'
+          [ "$r" = "[]" ] || { echo "::error::La revisión de seguridad encontró problemas (arriba)."; exit 1; }
+          echo "✅ Seguridad de la base: sin problemas."
       - name: Revisión de tipos y estilo
         run: |
           npx tsc --noEmit
