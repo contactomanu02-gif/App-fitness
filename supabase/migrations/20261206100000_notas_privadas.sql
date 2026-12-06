@@ -53,3 +53,12 @@ create trigger athletes_move_private_notes before insert or update of notes on p
   for each row execute function public.athletes_move_private_notes();
 
 comment on column public.athletes.notes is 'Sin uso: las notas privadas están en athlete_private_notes (solo staff).';
+
+-- Recomendación de Supabase («Function Search Path Mutable»): fijar dónde buscan las tablas
+-- estas funciones. No cambia lo que hacen. (challenge_total y schedule_date quedan igual:
+-- son cálculos puros sin tablas y así la base las puede seguir optimizando.)
+alter function public.athletes_guard_user_id() set search_path = public;
+alter function public.injuries_set_created_by() set search_path = public;
+alter function public.set_updated_at() set search_path = public;
+alter function public.storage_athlete(text) set search_path = public;
+alter function public.storage_org(text) set search_path = public;
