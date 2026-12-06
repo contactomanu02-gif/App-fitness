@@ -97,3 +97,46 @@ jobs:
           errores=$(echo "$r" | jq '[.lints[] | select(.level=="ERROR")] | length')
           [ "$errores" = 0 ] || { echo "::error::Supabase marca $errores problemas graves de seguridad (arriba)."; exit 1; }
           echo "✅ Sin problemas graves según Supabase ($(echo "$r" | jq '.lints | length') recomendaciones menores)."
+
+      - name: 5) Todas las migraciones del repositorio están aplicadas, y ninguna más
+        run: |
+          jq -n '{query: "select coalesce(json_agg(version order by version), $$[]$$) as v from supabase_migrations.schema_migrations", read_only: true}' > body.json
+          remotas=$(curl -sS -f -X POST "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/database/query" \
+                      -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data @body.json | jq -r '.[0].v[]' | sort)
+          locales=$(ls supabase/migrations | sed -E 's/^([0-9]+)_.*/\1/' | sort)
+          solo_prod=$(comm -13 <(echo "$locales") <(echo "$remotas"))
+          pendientes=$(comm -23 <(echo "$locales") <(echo "$remotas"))
+          echo "Migraciones: $(echo "$locales" | wc -l) en el repositorio, $(echo "$remotas" | wc -l) aplicadas en producción."
+          if [ -n "$solo_prod" ]; then echo "::error::Producción tiene migraciones que no están en el repositorio: $solo_prod"; exit 1; fi
+          if [ -n "$pendientes" ]; then
+            if [ "${{ github.ref }}" = "refs/heads/main" ]; then echo "::error::Hay migraciones sin aplicar en producción: $pendientes"; exit 1; fi
+            echo "Pendientes de publicar (normal en una rama): $pendientes"
+          fi
+          echo "✅ La base de producción tiene exactamente las migraciones del repositorio."
+
+  estructura:
+    # Compara la estructura real de producción (tablas, reglas, funciones) con la que arman las
+    # migraciones desde cero. Si alguien cambió algo a mano en el panel de Supabase, aparece acá.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.4.0
+      - name: 6) La base se puede recrear desde cero con las migraciones
+        run: |
+          supabase link --project-ref "$SUPABASE_PROJECT_ID" > /dev/null
+          supabase db diff --linked --schema public -f cambios_a_mano > diff.log 2>&1 || { tail -n 30 diff.log; exit 1; }
+          f=$(ls supabase/migrations/*_cambios_a_mano.sql 2>/dev/null | head -1 || true)
+          if [ -n "$f" ] && grep -vE '^\s*(--.*)?$' "$f" > /dev/null; then
+            echo "Diferencias entre producción y las migraciones:"; cat "$f"
+            if [ "${{ github.ref }}" = "refs/heads/main" ]; then
+              echo "::error::La base de producción tiene cambios que no están en las migraciones."; exit 1
+            fi
+            echo "(En una rama es normal si trae migraciones nuevas todavía no publicadas.)"
+          else
+            echo "✅ Producción coincide con las migraciones: la base se puede recrear desde cero."
+          fi
