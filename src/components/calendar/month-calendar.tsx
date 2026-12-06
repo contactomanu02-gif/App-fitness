@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import { ChevronLeft, ChevronRight, Dumbbell, Flag, Plane, Moon, CalendarPlus, Plus, Trash2, Pencil, Check } from "lucide-react";
+import { ChevronLeft, ChevronRight, Dumbbell, Plane, Moon, CalendarPlus, Plus, Trash2, Pencil, Check, Trophy, X } from "lucide-react";
+import { Ring } from "@/components/ui/ring";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
 import { Field, FormError, FormNotice, Input, Select, Textarea } from "@/components/ui/form";
@@ -40,7 +41,7 @@ export type CalEvent = {
 };
 type State = { error?: string; ok?: string } | undefined;
 
-const EVENT_ICON = { torneo: Flag, viaje: Plane, descanso: Moon, otro: CalendarPlus } as const;
+const EVENT_ICON = { torneo: Trophy, viaje: Plane, descanso: Moon, otro: CalendarPlus } as const;
 const EVENT_TONE: Record<string, string> = {
   torneo: "bg-amber-400 text-black dark:bg-amber-400 dark:text-black",
   viaje: "bg-sky-500 text-white",
@@ -49,14 +50,30 @@ const EVENT_TONE: Record<string, string> = {
 };
 const EVENT_DOT: Record<string, string> = { torneo: "bg-amber-400", viaje: "bg-sky-500", descanso: "bg-violet-500", otro: "bg-slate-500" };
 
-/** Color de fondo del día según lo que tiene (la competencia manda). */
+/** Compu: color suave de fondo del día según lo que tiene (la competencia manda). */
 function dayTone(sessions: CalSession[], events: CalEvent[]) {
-  if (events.some((e) => e.kind === "torneo")) return "bg-amber-400/25 dark:bg-amber-400/20";
-  if (sessions.length && sessions.every((s) => s.status === "done")) return "bg-emerald-500/20 dark:bg-emerald-500/20";
-  if (sessions.length) return "bg-red-600/12 dark:bg-red-500/20";
-  if (events.some((e) => e.kind === "viaje")) return "bg-sky-500/15";
-  if (events.length) return "bg-violet-500/12";
+  if (events.some((e) => e.kind === "torneo")) return "md:bg-amber-400/25 md:dark:bg-amber-400/20";
+  if (sessions.length && sessions.every((s) => s.status === "done")) return "md:bg-emerald-500/20";
+  if (sessions.length) return "md:bg-red-600/12 md:dark:bg-red-500/20";
+  if (events.some((e) => e.kind === "viaje")) return "md:bg-sky-500/15";
+  if (events.length) return "md:bg-violet-500/12";
   return "";
+}
+
+const isDone = (s: CalSession) => s.status === "done" || s.status === "partial";
+
+/** Celular: el cuadrito entero se pinta y lleva su ícono, así no hace falta leyenda. */
+function dayPaint(sessions: CalSession[], events: CalEvent[], past: boolean) {
+  const comp = events.some((e) => e.kind === "torneo");
+  const done = sessions.length > 0 && sessions.every(isDone);
+  const missed = past && sessions.length > 0 && !done;
+  if (comp) return { cls: "bg-amber-400 text-black", Icon: Trophy, extra: sessions.length ? (done ? Check : Dumbbell) : null };
+  if (done) return { cls: "bg-emerald-600 text-white", Icon: Check, extra: null };
+  if (missed) return { cls: "border-2 border-dashed border-accent text-accent", Icon: X, extra: null };
+  if (sessions.length) return { cls: "bg-ink text-ink-fg", Icon: Dumbbell, extra: null };
+  const ev = events[0];
+  if (ev) return { cls: EVENT_TONE[ev.kind] ?? EVENT_TONE.otro, Icon: EVENT_ICON[ev.kind as keyof typeof EVENT_ICON] ?? CalendarPlus, extra: null };
+  return null;
 }
 
 export function MonthCalendar({
@@ -72,6 +89,7 @@ export function MonthCalendar({
   assign,
   onSaveEvent,
   onDeleteEvent,
+  team,
 }: {
   month: string;
   today: string;
@@ -88,6 +106,8 @@ export function MonthCalendar({
   assign?: AssignConfig;
   onSaveEvent?: (eventId: string | null, s: State, f: FormData) => Promise<State>;
   onDeleteEvent?: (id: string) => Promise<void>;
+  /** Calendario de todos los alumnos: cada día muestra una ruedita con cuántos entrenan y cuántos cumplieron. */
+  team?: boolean;
 }) {
   const [sessions, setSessions] = useState(initialSessions);
   useEffect(() => setSessions(initialSessions), [initialSessions]);
@@ -126,7 +146,10 @@ export function MonthCalendar({
     <div className="overflow-hidden rounded-2xl border border-border bg-card">
       <div className="grid grid-cols-7 border-b border-border text-center text-[11px] font-medium text-muted-fg">
         {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((d) => (
-          <div key={d} className="py-2">{d}</div>
+          <div key={d} className="py-2">
+            <span className="md:hidden" aria-hidden>{d[0]}</span>
+            <span className="max-md:sr-only">{d}</span>
+          </div>
         ))}
       </div>
       {weeks.map((w) => (
@@ -137,6 +160,8 @@ export function MonthCalendar({
               date={d}
               inMonth={monthOf(d) === month}
               today={d === today}
+              past={d < today}
+              team={Boolean(team)}
               selected={d === selected}
               onSelect={() => {
                 setSelected(d);
@@ -182,7 +207,8 @@ export function MonthCalendar({
       ) : (
         grid
       )}
-      <ul className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted-fg" aria-label="Referencias">
+      {team ? null : <MonthCount month={month} sessions={sessions} events={events} today={today} />}
+      <ul className="mt-2.5 hidden flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted-fg md:flex" aria-label="Referencias">
         {[
           ["bg-accent", "Entrenamiento"],
           ["bg-emerald-500", "Hecho"],
@@ -245,10 +271,26 @@ export function MonthCalendar({
               </Card>
             );
           })}
-          {daySessions.map((s) => (
+          {team && daySessions.length ? (
+            <Card className="divide-y divide-border p-0" data-testid="dia-alumnos">
+              {daySessions.map((s) => (
+                <Link key={s.id} href={sessionHref(s)} className="flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-muted/40">
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ink text-[11px] font-bold text-ink-fg" aria-hidden>
+                    {initials(s.athlete ?? s.name)}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{s.athlete ?? s.name}{s.athlete ? <span className="sr-only"> · </span> : null}</span>
+                    <span className="block truncate text-xs text-muted-fg">{s.athlete ? `${s.name} · ` : ""}{s.items} {s.items === 1 ? "ejercicio" : "ejercicios"}</span>
+                  </span>
+                  <StatusMark status={s.status} />
+                </Link>
+              ))}
+            </Card>
+          ) : null}
+          {(team ? [] : daySessions).map((s) => (
             <Link key={s.id} href={sessionHref(s)} className="block">
               <Card className="flex items-center gap-3 p-3 transition-colors hover:bg-muted/40">
-                <div className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-xl", s.status === "done" ? "bg-emerald-600 text-white" : "bg-accent text-accent-fg")}>
+                <div className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-xl", s.status === "done" ? "bg-emerald-600 text-white" : "bg-ink text-ink-fg")}>
                   {s.status === "done" ? <Check size={17} /> : <Dumbbell size={17} />}
                 </div>
                 <div className="min-w-0 flex-1">
@@ -305,6 +347,8 @@ function DayCell({
   date,
   inMonth,
   today,
+  past,
+  team,
   selected,
   onSelect,
   sessions,
@@ -315,6 +359,8 @@ function DayCell({
   date: string;
   inMonth: boolean;
   today: boolean;
+  past: boolean;
+  team: boolean;
   selected: boolean;
   onSelect: () => void;
   sessions: CalSession[];
@@ -324,12 +370,16 @@ function DayCell({
 }) {
   const { setNodeRef, isOver } = useDroppableSafe(date, draggable);
   const day = Number(date.slice(8));
+  const paint = team ? null : dayPaint(sessions, events, past);
+  const doneN = sessions.filter(isDone).length;
+  const comp = events.some((e) => e.kind === "torneo");
   return (
     <div
       ref={setNodeRef}
       className={cn(
-        "relative min-h-12 border-r border-border p-1 last:border-r-0 md:min-h-28 md:p-1.5",
+        "relative min-h-13 border-r border-border p-0.5 last:border-r-0 md:min-h-28 md:p-1.5",
         dayTone(sessions, events),
+        team && comp && "max-md:bg-amber-400/80",
         !inMonth && "opacity-45",
         selected && "ring-2 ring-accent ring-inset",
         isOver && "bg-accent-soft",
@@ -340,26 +390,37 @@ function DayCell({
         type="button"
         onClick={onSelect}
         className="absolute inset-0 z-0"
-        aria-label={`${longDate(date)}${sessions.length ? `, ${sessions.length} ${sessions.length === 1 ? "sesión" : "sesiones"}` : ""}${events.length ? `, ${events.map((e) => e.title).join(", ")}` : ""}`}
+        aria-label={`${longDate(date)}${sessions.length ? `, ${sessions.length} ${sessions.length === 1 ? "sesión" : "sesiones"}` : ""}${sessions.length && doneN ? ` (${doneN} ${doneN === 1 ? "hecha" : "hechas"})` : ""}${events.length ? `, ${events.map((e) => e.title).join(", ")}` : ""}`}
         aria-pressed={selected}
       />
+      {/* Celular: cuadrito pintado con ícono (un alumno) o ruedita con cuántos entrenan (todos). */}
+      {paint ? (
+        <div className={cn("pointer-events-none absolute inset-[3px] z-10 grid place-items-center rounded-[4px] md:hidden", paint.cls, selected && "inset-[5px]")} aria-hidden>
+          <span className="flex items-center gap-0.5">
+            <paint.Icon size={paint.extra ? 14 : 17} strokeWidth={2.5} />
+            {paint.extra ? <paint.extra size={12} strokeWidth={2.5} /> : null}
+          </span>
+        </div>
+      ) : null}
+      {team && sessions.length ? (
+        <div className="pointer-events-none absolute inset-x-0 bottom-1 z-10 grid place-items-center md:hidden" aria-hidden>
+          <Ring value={(doneN / sessions.length) * 100} size={28} stroke={3.5} tone="stroke-emerald-500" track={comp ? "stroke-white/60" : "stroke-muted"}>
+            <span className="text-[11px] font-bold">{sessions.length}</span>
+          </Ring>
+        </div>
+      ) : null}
+      {team && comp && !sessions.length ? (
+        <Trophy size={15} className="pointer-events-none absolute right-1 bottom-1.5 z-10 md:hidden" aria-hidden />
+      ) : null}
       <span
         className={cn(
-          "pointer-events-none relative z-10 grid h-6 w-6 place-items-center rounded-full text-xs",
-          today ? "bg-accent font-bold text-white" : sessions.length || events.length ? "font-semibold" : inMonth ? "" : "text-muted-fg",
+          "pointer-events-none relative z-20 grid place-items-center rounded-full md:h-6 md:w-6 md:text-xs",
+          "max-md:absolute max-md:top-[5px] max-md:left-[6px] max-md:text-[10px] max-md:leading-none max-md:font-semibold",
+          today ? "max-md:h-4 max-md:w-4 max-md:left-[4px] max-md:top-[4px] bg-accent font-bold text-white" : paint ? "max-md:opacity-80" : sessions.length || events.length ? "font-semibold" : inMonth ? "max-md:text-muted-fg" : "text-muted-fg",
         )}
       >
         {day}
       </span>
-      {/* Celular: puntitos. Compu: chips. */}
-      <div className="pointer-events-none relative z-10 mt-1 flex flex-wrap gap-0.5 md:hidden">
-        {events.map((e) => (
-          <span key={e.id} className={cn("h-2 w-2 rounded-full", EVENT_DOT[e.kind] ?? "bg-slate-500")} />
-        ))}
-        {sessions.slice(0, 6).map((s) => (
-          <span key={s.id} className={cn("h-2 w-2 rounded-full", s.status === "done" ? "bg-emerald-500" : "bg-accent")} />
-        ))}
-      </div>
       <div className="relative z-10 mt-1 hidden space-y-1 md:block">
         {events.map((e) => (
           <div key={e.id} className={cn("pointer-events-none truncate rounded-md px-1.5 py-0.5 text-[11px] font-medium", EVENT_TONE[e.kind])}>
@@ -375,6 +436,45 @@ function DayCell({
       </div>
     </div>
   );
+}
+
+/** Tres contadores del mes (solo los días de este mes): hechos, por hacer y competencias. */
+function MonthCount({ month, sessions, events, today }: { month: string; sessions: CalSession[]; events: CalEvent[]; today: string }) {
+  const mine = sessions.filter((s) => monthOf(s.date) === month);
+  const done = mine.filter(isDone).length;
+  const left = mine.filter((s) => s.status === "planned" && s.date >= today).length;
+  const comps = events.filter((e) => e.kind === "torneo" && (monthOf(e.start_date) === month || monthOf(e.end_date) === month)).length;
+  const tiles = [
+    { n: done, label: done === 1 ? "hecho" : "hechos", Icon: Check, tone: "text-emerald-600" },
+    { n: left, label: "por hacer", Icon: Dumbbell, tone: "text-fg" },
+    { n: comps, label: comps === 1 ? "torneo" : "torneos", Icon: Trophy, tone: "text-amber-500" },
+  ];
+  return (
+    <ul className="mt-2.5 grid grid-cols-3 gap-2" aria-label="Este mes" data-testid="cuenta-mes">
+      {tiles.map((t) => (
+        <li key={t.label} className="rounded-xl border border-border bg-card px-3 py-2">
+          <span className="flex items-center gap-1.5">
+            <t.Icon size={17} strokeWidth={2.5} className={t.tone} aria-hidden />
+            <span className="font-display text-[24px] leading-none font-extrabold">{t.n}</span>
+          </span>
+          <span className="mt-0.5 block text-[11px] leading-tight text-muted-fg">{t.label}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function initials(name: string) {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
+}
+
+/** Tilde verde (hecha), medio (en parte), cruz (no la hizo) o puntito gris (pendiente). */
+function StatusMark({ status }: { status: string }) {
+  const label = labelOf(SCHEDULE_STATUS, status);
+  if (status === "done") return <Check size={18} strokeWidth={3} className="shrink-0 text-emerald-600" aria-label={label} />;
+  if (status === "partial") return <span className="shrink-0 text-sm font-bold text-emerald-600" aria-label={label}>½</span>;
+  if (status === "skipped") return <X size={18} strokeWidth={3} className="shrink-0 text-accent" aria-label={label} />;
+  return <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-muted-fg/40" aria-label={label} role="img" />;
 }
 
 function useDroppableSafe(id: string, enabled: boolean) {

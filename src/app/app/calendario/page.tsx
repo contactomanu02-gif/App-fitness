@@ -16,8 +16,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
   return (
     <div>
       <p className="kicker text-muted-fg">Tu temporada</p>
-      <h1 className="mt-1 mb-1 text-[40px]">Calendario</h1>
-      <p className="mb-4 text-sm text-muted-fg">Cargá tus torneos y viajes para que tu entrenador los tenga en cuenta.</p>
+      <h1 className="mt-1 mb-4 text-[40px]">Calendario</h1>
       <MonthCalendar
         month={month}
         today={today}
