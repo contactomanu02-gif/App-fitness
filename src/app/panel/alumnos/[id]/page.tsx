@@ -1,13 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarDays, ChevronLeft, ClipboardCheck, Dumbbell, FileDown, Flag, LineChart as LineChartIcon, Pencil, ScanLine, Sparkles, Trophy } from "lucide-react";
-import { shortDate, todayISO } from "@/lib/dates";
+import { CalendarDays, ChevronLeft, ClipboardCheck, Dumbbell, FileDown, Flag, LineChart as LineChartIcon, MessageCircle, Pencil, ScanLine, Sparkles, Trophy } from "lucide-react";
+import { addDays, mondayOf, shortDate, todayISO } from "@/lib/dates";
 import { PROGRAM_STATUS } from "@/lib/programs";
 import { requireStaff } from "@/lib/session";
 import { photoUrls } from "@/lib/athlete-photo";
 import { PhotoPicker } from "@/components/athletes/photo-picker";
 import { Badge, Card, CardHeader } from "@/components/ui/card";
-import { buttonVariants } from "@/components/ui/button";
 import { ConfirmAction } from "@/components/confirm-action";
 import { InvitePanel } from "@/components/athletes/invite-panel";
 import { ResetLinkPanel } from "@/components/athletes/reset-link-panel";
@@ -16,7 +15,7 @@ import { InjuryList } from "@/components/athletes/injury-list";
 import { DAYS, LEVELS, labelOf } from "@/lib/athletes";
 import { emailConfigured } from "@/lib/email";
 import { retestStatus } from "@/lib/max-test";
-import { ageFrom, formatDate, fullName, initials } from "@/lib/utils";
+import { ageFrom, cn, formatDate, fullName, initials } from "@/lib/utils";
 import {
   addInjury,
   createResetLink,
@@ -45,11 +44,42 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
+function Tile({ value, unit, label, warn }: { value: React.ReactNode; unit?: string; label: string; warn?: boolean }) {
+  return (
+    <div className={cn("rounded-xl border px-2 py-3 text-center", warn ? "border-accent/30 bg-accent-soft text-accent" : "border-border bg-card")}>
+      <dd className="font-display text-[26px] leading-none font-extrabold tabular-nums">
+        {value}
+        {unit ? <span className="text-xs font-semibold text-muted-fg"> {unit}</span> : null}
+      </dd>
+      <dt className={cn("mt-1 text-[10px] font-semibold tracking-wider uppercase", warn ? "" : "text-muted-fg")}>{label}</dt>
+    </div>
+  );
+}
+
+/** Botón redondo de la botonera: ícono grande y nombre corto; el nombre completo va en aria-label. */
+function Action({ href, icon: Icon, short, name, tone = "dark", dot, external }: { href: string; icon: typeof Flag; short: string; name: string; tone?: "dark" | "red" | "green" | "light"; dot?: string; external?: boolean }) {
+  return (
+    <Link href={href} aria-label={dot ? `${name} (${dot})` : name} className="group flex flex-col items-center gap-1 text-center" {...(external ? { target: "_blank", rel: "noreferrer" } : {})}>
+      <span
+        className={cn(
+          "relative grid h-12 w-12 place-items-center rounded-full transition-transform group-hover:scale-105",
+          tone === "red" ? "bg-accent text-white" : tone === "green" ? "bg-emerald-600 text-white" : tone === "light" ? "border border-border bg-card text-fg" : "bg-ink text-ink-fg",
+        )}
+      >
+        <Icon size={20} aria-hidden />
+        {dot ? <span className="absolute -top-1 -right-1 rounded-[3px] bg-warn px-1 text-[9px] font-bold text-white uppercase">{dot}</span> : null}
+      </span>
+      <span className="text-[11px] leading-tight font-medium" aria-hidden>{short}</span>
+    </Link>
+  );
+}
+
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { supabase } = await requireStaff();
   const today = todayISO();
-  const [{ data: a }, { data: upcoming }, { data: programs }, { data: swaps }, { data: lastTest }] = await Promise.all([
+  const monday = mondayOf(today);
+  const [{ data: a }, { data: upcoming }, { data: programs }, { data: swaps }, { data: lastTest }, { data: week }] = await Promise.all([
     supabase
       .from("athletes")
       .select(
@@ -71,6 +101,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       .eq("athlete_id", id)
       .order("created_at", { ascending: false }),
     supabase.from("max_tests").select("tested_on").eq("athlete_id", id).order("tested_on", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("scheduled_workouts").select("date, status").eq("athlete_id", id).gte("date", monday).lte("date", addDays(monday, 6)),
   ]);
   if (!a) notFound();
   // Test de máximos: avisa en el botón cuando toca el re-test (o si nunca se lo tomó).
@@ -87,6 +118,21 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     .sort((x, y) => Number(x.status === "resuelta") - Number(y.status === "resuelta") || y.created_at.localeCompare(x.created_at))
     .map((i) => ({ ...i, reported_by_athlete: Boolean(a.user_id && i.created_by === a.user_id) }));
   const archived = a.status === "archived";
+  const phone = a.phone?.replace(/\D/g, "") ?? "";
+  const whatsapp = phone.length >= 8 ? `https://wa.me/${phone.startsWith("54") ? phone : `549${phone.replace(/^0/, "")}`}` : null;
+  const activeInjuries = a.injuries.filter((i) => i.status !== "resuelta").length;
+  const stats = [
+    age !== null ? { label: "Años", value: age } : null,
+    a.height_cm ? { label: "Altura", value: (a.height_cm / 100).toFixed(2).replace(".", ",") } : null,
+    a.weight_kg ? { label: "Peso", value: a.weight_kg, unit: "kg" } : null,
+    a.sessions_per_week ? { label: "Días/sem", value: a.sessions_per_week } : a.training_days.length ? { label: "Días/sem", value: a.training_days.length } : null,
+    ...sportFields
+      .filter((f) => f.field_type !== "long_text" && sportValues[f.key] !== undefined && sportValues[f.key] !== "")
+      .map((f) => ({ label: f.label, value: String(sportValues[f.key]), unit: f.unit ?? undefined })),
+    { label: activeInjuries === 1 ? "Lesión" : "Lesiones", value: activeInjuries, warn: activeInjuries > 0 },
+  ].filter(Boolean) as { label: string; value: React.ReactNode; unit?: string; warn?: boolean }[];
+  const weekDue = (week ?? []).length;
+  const weekDone = (week ?? []).filter((w) => w.status === "done" || w.status === "partial").length;
 
   return (
     <div>
@@ -94,7 +140,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         <ChevronLeft size={16} /> Alumnos
       </Link>
 
-      <div className="mt-3 flex flex-wrap items-center gap-4">
+      <div className="mt-3 flex items-center gap-4">
         <PhotoPicker
           orgId={a.org_id}
           athleteId={a.id}
@@ -103,49 +149,63 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           compact
         />
         <div className="min-w-0 flex-1">
-          <h1 className="text-[40px]">{fullName(a)}</h1>
-          <p className="text-sm text-muted-fg">
-            {[a.sports?.name, labelOf(LEVELS, a.level), age !== null ? `${age} años` : null].filter(Boolean).join(" · ") || "Ficha incompleta"}
+          <h1 className="text-[36px] leading-none">{fullName(a)}</h1>
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-fg">
+            {[a.sports?.name, labelOf(LEVELS, a.level)].filter(Boolean).join(" · ") || "Ficha incompleta"}
+            {archived ? <Badge>Archivado</Badge> : null}
+            {a.user_id ? <Badge tone="accent">Con cuenta</Badge> : pendingInvite ? <Badge tone="warn">Invitado</Badge> : <Badge>Sin invitar</Badge>}
           </p>
-        </div>
-        <div className="-mx-4 flex w-[calc(100%+2rem)] items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:w-auto sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&>*]:shrink-0">
-          {archived ? <Badge>Archivado</Badge> : null}
-          {a.user_id ? <Badge tone="accent">Con cuenta</Badge> : pendingInvite ? <Badge tone="warn">Invitado</Badge> : <Badge>Sin invitar</Badge>}
-          <Link href={`/panel/alumnos/${id}/calendario`} className={buttonVariants({ size: "sm" })}>
-            <CalendarDays size={15} /> Calendario
-          </Link>
-          <Link href={`/panel/alumnos/${id}/competencias`} className={buttonVariants({ variant: "outline", size: "sm" })}>
-            <Flag size={15} /> Plan a torneos
-          </Link>
-          <Link href={`/panel/alumnos/${id}/seguimiento`} className={buttonVariants({ variant: "outline", size: "sm" })}>
-            <LineChartIcon size={15} /> Seguimiento
-          </Link>
-          <Link href={`/panel/alumnos/${id}/progreso`} className={buttonVariants({ variant: "outline", size: "sm" })}>
-            <Trophy size={15} /> Progreso
-          </Link>
-          <Link href={`/panel/alumnos/${id}/informe`} className={buttonVariants({ variant: "outline", size: "sm" })}>
-            <FileDown size={15} /> Informe PDF
-          </Link>
-          <Link href={`/panel/alumnos/${id}/evaluaciones`} className={buttonVariants({ variant: "outline", size: "sm" })}>
-            <ClipboardCheck size={15} /> Evaluación
-          </Link>
-          <Link href={`/panel/alumnos/${id}/maximos`} className={buttonVariants({ variant: "outline", size: "sm" })}>
-            <Dumbbell size={15} /> Test de máximos
-            {retest.due ? <span className="rounded-[3px] bg-warn-soft px-1 text-[10px] font-semibold tracking-[0.04em] text-warn uppercase">{retest.never ? "Sin test" : "Re-test"}</span> : null}
-          </Link>
-          <Link href={`/panel/alumnos/${id}/tpi`} className={buttonVariants({ variant: "outline", size: "sm" })}>
-            <ScanLine size={15} /> Test TPI
-          </Link>
-          <Link href={`/panel/claude?alumno=${id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
-            <Sparkles size={15} /> Armar con Claude
-          </Link>
-          <Link href={`/panel/alumnos/${id}/editar`} className={buttonVariants({ variant: "outline", size: "sm" })}>
-            <Pencil size={15} /> Editar ficha
-          </Link>
         </div>
       </div>
 
-      <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-[1fr_340px]">
+      <nav aria-label="Acciones del alumno" className="mt-5 grid grid-cols-5 gap-x-1 gap-y-4 sm:grid-cols-6 lg:grid-cols-11">
+        <Action href={`/panel/alumnos/${id}/seguimiento`} icon={LineChartIcon} short="Seguim." name="Seguimiento" tone="red" />
+        <Action href={`/panel/alumnos/${id}/calendario`} icon={CalendarDays} short="Calendario" name="Calendario" />
+        <Action href={`/panel/alumnos/${id}/competencias`} icon={Flag} short="Torneos" name="Plan a torneos" />
+        <Action href={`/panel/alumnos/${id}/progreso`} icon={Trophy} short="Progreso" name="Progreso" />
+        {whatsapp ? (
+          <Action href={whatsapp} icon={MessageCircle} short="WhatsApp" name={`Escribirle por WhatsApp a ${a.first_name}`} tone="green" external />
+        ) : (
+          <Action href={`/panel/alumnos/${id}/informe`} icon={FileDown} short="Informe" name="Informe PDF" />
+        )}
+        {whatsapp ? <Action href={`/panel/alumnos/${id}/informe`} icon={FileDown} short="Informe" name="Informe PDF" tone="light" /> : null}
+        <Action href={`/panel/alumnos/${id}/evaluaciones`} icon={ClipboardCheck} short="Evaluación" name="Evaluación" tone="light" />
+        <Action href={`/panel/alumnos/${id}/maximos`} icon={Dumbbell} short="Máximos" name="Test de máximos" tone="light" dot={retest.due ? (retest.never ? "Sin test" : "Re-test") : undefined} />
+        <Action href={`/panel/alumnos/${id}/tpi`} icon={ScanLine} short="TPI" name="Test TPI" tone="light" />
+        <Action href={`/panel/claude?alumno=${id}`} icon={Sparkles} short="Claude" name="Armar con Claude" tone="light" />
+        <Action href={`/panel/alumnos/${id}/editar`} icon={Pencil} short="Editar" name="Editar ficha" tone="light" />
+      </nav>
+
+      <dl className="mt-5 grid grid-cols-3 gap-2 sm:grid-cols-6" aria-label="Ficha deportiva">
+        {stats.map((t) => (
+          <Tile key={t.label} value={t.value} unit={t.unit} label={t.label} warn={t.warn} />
+        ))}
+      </dl>
+
+      <Card className="mt-3 p-4" data-testid="semana-alumno">
+        <div className="flex items-baseline justify-between">
+          <h2 className="kicker text-accent">Esta semana</h2>
+          {weekDue ? <span className="font-display text-xl font-extrabold tabular-nums">{weekDone}/{weekDue}</span> : <span className="text-sm text-muted-fg">Sin sesiones</span>}
+        </div>
+        <ol className="mt-2 grid grid-cols-7 gap-1.5">
+          {DAYS.map((d, i) => {
+            const date = addDays(monday, i);
+            const list = (week ?? []).filter((w) => w.date === date);
+            const done = list.length > 0 && list.every((w) => w.status === "done" || w.status === "partial");
+            const missed = list.length > 0 && !done && (date < today || list.some((w) => w.status === "skipped"));
+            const tone = done ? "bg-emerald-600" : missed ? "bg-accent" : list.length ? "bg-ink" : "bg-muted";
+            const text = done ? "hecho" : missed ? "no lo hizo" : list.length ? "le toca" : "libre";
+            return (
+              <li key={d.v} className="flex flex-col items-center gap-1" aria-label={`${d.label}: ${text}`}>
+                <span className="text-[10px] font-bold text-muted-fg">{d.label[0]}</span>
+                <span className={cn("h-7 w-full -skew-x-[8deg] rounded-[3px]", tone, date === today && "outline-2 outline-offset-2 outline-accent")} />
+              </li>
+            );
+          })}
+        </ol>
+      </Card>
+
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[1fr_340px]">
         <div className="space-y-4">
           <Card>
             <CardHeader
@@ -190,39 +250,24 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             </div>
           </Card>
 
-          <Card>
-            <CardHeader title="Ficha deportiva" />
-            <dl className="divide-y divide-border px-5 pb-3">
-              <Row label="Edad" value={age !== null ? `${age} años (${formatDate(a.birth_date)})` : null} />
-              <Row label="Altura" value={a.height_cm ? `${a.height_cm} cm` : null} />
-              <Row label="Peso" value={a.weight_kg ? `${a.weight_kg} kg` : null} />
-              <Row label="Deporte" value={a.sports?.name} />
-              <Row label="Nivel" value={labelOf(LEVELS, a.level)} />
-              <Row
-                label="Disponibilidad"
-                value={
-                  [
-                    a.training_days.length ? DAYS.filter((d) => a.training_days.includes(d.v)).map((d) => d.label).join(", ") : null,
-                    a.sessions_per_week ? `${a.sessions_per_week} sesiones/semana` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ") || null
-                }
-              />
-            </dl>
-            {a.goals ? (
-              <div className="border-t border-border px-5 py-4">
-                <p className="text-sm text-muted-fg">Objetivos</p>
-                <p className="mt-1 text-sm whitespace-pre-line">{a.goals}</p>
-              </div>
-            ) : null}
-          </Card>
+          {a.goals || a.training_days.length || a.birth_date ? (
+            <Card className="space-y-2 p-4 text-sm">
+              {a.training_days.length ? (
+                <p>
+                  <span className="text-muted-fg">Disponibilidad: </span>
+                  <span className="font-medium">{DAYS.filter((d) => a.training_days.includes(d.v)).map((d) => d.label).join(", ")}</span>
+                </p>
+              ) : null}
+              {a.birth_date ? <p className="text-muted-fg">Nació el {formatDate(a.birth_date)}</p> : null}
+              {a.goals ? <p className="whitespace-pre-line"><span className="text-muted-fg">Objetivos: </span>{a.goals}</p> : null}
+            </Card>
+          ) : null}
 
-          {sportFields.length ? (
+          {sportFields.some((f) => f.field_type === "long_text") ? (
             <Card>
               <CardHeader title={`Datos de ${a.sports!.name.toLowerCase()}`} />
               <dl className="divide-y divide-border px-5 pb-3">
-                {sportFields.map((f) => {
+                {sportFields.filter((f) => f.field_type === "long_text").map((f) => {
                   const v = sportValues[f.key];
                   const shown = v === undefined || v === "" ? null : `${v}${f.unit ? ` ${f.unit}` : ""}`;
                   return f.field_type === "long_text" ? (

@@ -1,14 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft } from "lucide-react";
+import { Bandage, Check, ChevronLeft, Gauge } from "lucide-react";
+import { Ring } from "@/components/ui/ring";
 import { requireStaff } from "@/lib/session";
 import { Badge, Card, CardHeader } from "@/components/ui/card";
 import { BarChart, LineChart } from "@/components/charts/simple-charts";
-import { addDays, shortDate, todayISO } from "@/lib/dates";
+import { addDays, mondayOf, shortDate, todayISO } from "@/lib/dates";
 import { adherence, weeklyCompliance } from "@/lib/adherence";
 import { SCHEDULE_STATUS } from "@/lib/calendar";
 import { labelOf } from "@/lib/athletes";
-import { fullName } from "@/lib/utils";
+import { cn, fullName } from "@/lib/utils";
 import { ExercisePicker } from "./exercise-picker";
 import { FEELS, mergeMaxes, ownMaxes } from "@/lib/intensity";
 import { testMaxes } from "@/lib/max-test";
@@ -23,7 +24,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { ej } = await searchParams;
   const { supabase, org } = await requireStaff();
   const today = todayISO();
-  const from = addDays(today, -7 * 12);
+  const firstMonday = addDays(mondayOf(today), -7 * 11);
+  const from = firstMonday;
 
   const [{ data: athlete }, { data: rows }, { data: logs }, { data: maxLogs }, { data: tests }, load] = await Promise.all([
     supabase.from("athletes").select("id, first_name, last_name").eq("id", id).eq("org_id", org.id).maybeSingle(),
@@ -77,6 +79,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const maxList = Object.entries(own)
     .map(([exId, m]) => ({ exId, ...m, feel: feelOf.get(exId) ?? null }))
     .sort((a, b) => (a.name ?? "").localeCompare(b.name ?? "", "es"));
+  // Mapa de 12 semanas: una columna por semana, una fila por día.
+  const byDay = new Map<string, typeof list>();
+  for (const r of list) byDay.set(r.date, [...(byDay.get(r.date) ?? []), r]);
+  const avgRpe = rpeSeries.length ? (rpeSeries.reduce((s, r) => s + (r.session_rpe ?? 0), 0) / rpeSeries.length).toFixed(1) : "—";
+  const painCount = list.filter((r) => r.pain).length;
   const recent = [...list].reverse().filter((r) => r.status !== "planned" || r.date < today).slice(0, 12);
 
   return (
@@ -85,65 +92,101 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <ChevronLeft size={16} /> {fullName(athlete)}
       </Link>
       <h1 className="mt-2 text-3xl">Seguimiento</h1>
-      <p className="mb-5 text-sm text-muted-fg">Últimas 12 semanas de {athlete.first_name}.</p>
+      <p className="sr-only">Últimas 12 semanas de {athlete.first_name}.</p>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Card className="p-4">
-          <p className="text-sm text-muted-fg">Cumplimiento 14 días</p>
-          <p className="mt-1 font-display text-4xl leading-none font-extrabold tabular-nums">{last14.pct === null ? "—" : `${last14.pct}%`}</p>
-          <p className="text-xs text-muted-fg">{last14.done} de {last14.due} sesiones</p>
+      <div className="mt-4 grid grid-cols-4 gap-2" data-testid="numeros-seguimiento">
+        <Card className="flex flex-col items-center px-1 py-3 text-center">
+          <Ring value={last14.pct ?? 0} size={40} stroke={5} tone="stroke-emerald-500" />
+          <p className="mt-1 font-display text-[24px] leading-none font-extrabold tabular-nums">{last14.pct === null ? "—" : `${last14.pct}%`}</p>
+          <p className="mt-1 text-[10px] leading-tight text-muted-fg">14 días<span className="sr-only">: </span><br />{last14.done} de {last14.due} sesiones</p>
         </Card>
-        <Card className="p-4">
-          <p className="text-sm text-muted-fg">Sesiones hechas</p>
-          <p className="mt-1 font-display text-4xl leading-none font-extrabold tabular-nums">{closed.length}</p>
-          <p className="text-xs text-muted-fg">en 12 semanas</p>
+        <Card className="flex flex-col items-center px-1 py-3 text-center">
+          <Check size={22} strokeWidth={3} className="text-emerald-600" aria-hidden />
+          <p className="mt-1 font-display text-[24px] leading-none font-extrabold tabular-nums">{closed.length}</p>
+          <p className="mt-1 text-[10px] leading-tight text-muted-fg">hechas en 12 semanas</p>
         </Card>
-        <Card className="p-4">
-          <p className="text-sm text-muted-fg">Esfuerzo promedio</p>
-          <p className="mt-1 font-display text-4xl leading-none font-extrabold tabular-nums">
-            {rpeSeries.length ? (rpeSeries.reduce((s, r) => s + (r.session_rpe ?? 0), 0) / rpeSeries.length).toFixed(1) : "—"}
-          </p>
-          <p className="text-xs text-muted-fg">de 10, últimas {rpeSeries.length}</p>
+        <Card className="flex flex-col items-center px-1 py-3 text-center">
+          <Gauge size={22} className="text-amber-500" aria-hidden />
+          <p className="mt-1 font-display text-[24px] leading-none font-extrabold tabular-nums">{avgRpe}</p>
+          <p className="mt-1 text-[10px] leading-tight text-muted-fg">esfuerzo medio (últimas {rpeSeries.length})</p>
         </Card>
-        <Card className="p-4">
-          <p className="text-sm text-muted-fg">Con dolor</p>
-          <p className={`mt-1 font-display text-4xl leading-none font-extrabold tabular-nums ${list.some((r) => r.pain) ? "text-danger" : ""}`}>{list.filter((r) => r.pain).length}</p>
-          <p className="text-xs text-muted-fg">sesiones</p>
+        <Card className={cn("flex flex-col items-center px-1 py-3 text-center", painCount && "border-accent/30 bg-accent-soft")}>
+          <Bandage size={22} className={painCount ? "text-danger" : "text-muted-fg"} aria-hidden />
+          <p className={cn("mt-1 font-display text-[24px] leading-none font-extrabold tabular-nums", painCount && "text-danger")}>{painCount}</p>
+          <p className="mt-1 text-[10px] leading-tight text-muted-fg">con dolor</p>
         </Card>
       </div>
+
+      <Card className="mt-3 p-4" data-testid="mapa-12-semanas">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="kicker text-accent">12 semanas</h2>
+          <ul className="flex gap-2.5 text-[11px] text-muted-fg" aria-label="Colores">
+            {[
+              ["bg-emerald-600", "hizo"],
+              ["bg-amber-400", "parte"],
+              ["bg-accent", "faltó"],
+              ["border border-dashed border-muted-fg bg-transparent", "le toca"],
+            ].map(([c, l]) => (
+              <li key={l} className="flex items-center gap-1">
+                <span className={cn("h-2.5 w-2.5 rounded-[2px]", c)} aria-hidden />
+                {l}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="mt-3 grid grid-cols-[14px_repeat(12,minmax(0,1fr))] gap-[3px]">
+          {["L", "M", "M", "J", "V", "S", "D"].map((d, row) => (
+            <div key={row} className="contents">
+              <span className="self-center text-[10px] font-bold text-muted-fg" aria-hidden>{d}</span>
+              {Array.from({ length: 12 }, (_, w) => {
+                const date = addDays(firstMonday, w * 7 + row);
+                const day = byDay.get(date) ?? [];
+                const st = day.length ? (day.every((r) => r.status === "done") ? "done" : day.some((r) => r.status === "done" || r.status === "partial") ? "partial" : day.some((r) => r.status === "skipped") || date < today ? "miss" : "next") : date > today ? "future" : "none";
+                const tone = { done: "bg-emerald-600", partial: "bg-amber-400", miss: "bg-accent", next: "border border-dashed border-muted-fg", future: "bg-muted/50", none: "bg-muted" }[st];
+                const pain = day.some((r) => r.pain);
+                return (
+                  <span
+                    key={w}
+                    className={cn("relative h-5 rounded-[2px] sm:h-6", tone, date === today && "outline-2 outline-offset-1 outline-fg")}
+                    title={`${shortDate(date)}${day.length ? `: ${day.map((r) => `${r.workouts?.name ?? "Sesión"} (${r.status === "planned" ? (date < today ? "sin registrar" : "pendiente") : labelOf(SCHEDULE_STATUS, r.status).toLowerCase()})`).join(", ")}` : ""}${pain ? " · con dolor" : ""}`}
+                  >
+                    {pain ? <span className="absolute top-0.5 right-0.5 h-1.5 w-1.5 rounded-full bg-white" aria-hidden /> : null}
+                  </span>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </Card>
 
       <WeeklyLoadCard className="mt-4" weeks={load.weeks} warnings={load.warnings} />
 
-      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader title="Cumplimiento semanal" subtitle="Sesiones hechas sobre las agendadas hasta hoy" />
-          <div className="px-4 pb-4">
-            <BarChart
-              label="Cumplimiento semanal"
-              valueLabel="Cumplimiento"
-              unit="%"
-              data={weeks.map((w) => ({ label: shortDate(w.start).split(" ")[1], value: w.pct, detail: w.pct === null ? "Sin sesiones" : `${w.pct}% (${w.done} de ${w.due})` }))}
-            />
-          </div>
-        </Card>
-        <Card>
-          <CardHeader title="Esfuerzo por sesión" subtitle="Lo que marca el alumno al terminar (1 a 10)" />
-          <div className="px-4 pb-4">
-            {rpeSeries.length >= 2 ? (
-              <LineChart
-                label="Esfuerzo por sesión"
-                valueLabel="Esfuerzo"
-                min={0}
-                max={10}
-                data={rpeSeries.map((r) => ({ label: shortDate(r.date).split(" ")[1], value: r.session_rpe, detail: `${r.session_rpe}/10 · ${r.workouts?.name ?? ""}` }))}
-              />
-            ) : (
-              <p className="py-8 text-center text-sm text-muted-fg">Aparece cuando cierre al menos dos sesiones.</p>
-            )}
-          </div>
-        </Card>
-      </div>
-
+      <Card className="mt-4">
+        <CardHeader title="Últimas sesiones" />
+        {recent.length ? (
+          <ul className="divide-y divide-border border-t border-border">
+            {recent.map((r) => (
+              <li key={r.id}>
+                <Link href={`/panel/rutinas/sesion/${r.workout_id}`} className="block px-5 py-3 hover:bg-muted/60">
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="truncate font-medium">{r.workouts?.name}</p>
+                    <Badge tone={r.status === "planned" ? "warn" : r.status === "skipped" ? "warn" : "accent"}>
+                      {r.status === "planned" ? "Sin registrar" : labelOf(SCHEDULE_STATUS, r.status)}
+                    </Badge>
+                  </div>
+                  <p className="text-sm text-muted-fg">
+                    {[shortDate(r.date), r.duration_min ? `${r.duration_min} min` : null, r.session_rpe ? `esfuerzo ${r.session_rpe}/10` : null].filter(Boolean).join(" · ")}
+                  </p>
+                  {r.pain ? <p className="text-sm text-danger">Dolor en {r.pain_area} ({r.pain_level}/10)</p> : null}
+                  {r.comment ? <p className="mt-0.5 text-sm">“{r.comment}”</p> : null}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="px-5 pb-5 text-sm text-muted-fg">Todavía no hay sesiones pasadas.</p>
+        )}
+      </Card>
       <Card className="mt-4">
         <CardHeader title="Evolución de cargas" subtitle="Carga más alta registrada en cada sesión" />
         <div className="px-4 pb-4">
@@ -195,32 +238,39 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         )}
       </Card>
 
-      <Card className="mt-4">
-        <CardHeader title="Últimas sesiones" />
-        {recent.length ? (
-          <ul className="divide-y divide-border border-t border-border">
-            {recent.map((r) => (
-              <li key={r.id}>
-                <Link href={`/panel/rutinas/sesion/${r.workout_id}`} className="block px-5 py-3 hover:bg-muted/60">
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="truncate font-medium">{r.workouts?.name}</p>
-                    <Badge tone={r.status === "planned" ? "warn" : r.status === "skipped" ? "warn" : "accent"}>
-                      {r.status === "planned" ? "Sin registrar" : labelOf(SCHEDULE_STATUS, r.status)}
-                    </Badge>
-                  </div>
-                  <p className="text-sm text-muted-fg">
-                    {[shortDate(r.date), r.duration_min ? `${r.duration_min} min` : null, r.session_rpe ? `esfuerzo ${r.session_rpe}/10` : null].filter(Boolean).join(" · ")}
-                  </p>
-                  {r.pain ? <p className="text-sm text-danger">Dolor en {r.pain_area} ({r.pain_level}/10)</p> : null}
-                  {r.comment ? <p className="mt-0.5 text-sm">“{r.comment}”</p> : null}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="px-5 pb-5 text-sm text-muted-fg">Todavía no hay sesiones pasadas.</p>
-        )}
-      </Card>
+      <details className="mt-4 rounded-2xl border border-border bg-card p-4">
+        <summary className="cursor-pointer text-sm font-medium">Más gráficos: cumplimiento y esfuerzo por semana</summary>
+      <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader title="Cumplimiento semanal" subtitle="Sesiones hechas sobre las agendadas hasta hoy" />
+          <div className="px-4 pb-4">
+            <BarChart
+              label="Cumplimiento semanal"
+              valueLabel="Cumplimiento"
+              unit="%"
+              data={weeks.map((w) => ({ label: shortDate(w.start).split(" ")[1], value: w.pct, detail: w.pct === null ? "Sin sesiones" : `${w.pct}% (${w.done} de ${w.due})` }))}
+            />
+          </div>
+        </Card>
+        <Card>
+          <CardHeader title="Esfuerzo por sesión" subtitle="Lo que marca el alumno al terminar (1 a 10)" />
+          <div className="px-4 pb-4">
+            {rpeSeries.length >= 2 ? (
+              <LineChart
+                label="Esfuerzo por sesión"
+                valueLabel="Esfuerzo"
+                min={0}
+                max={10}
+                data={rpeSeries.map((r) => ({ label: shortDate(r.date).split(" ")[1], value: r.session_rpe, detail: `${r.session_rpe}/10 · ${r.workouts?.name ?? ""}` }))}
+              />
+            ) : (
+              <p className="py-8 text-center text-sm text-muted-fg">Aparece cuando cierre al menos dos sesiones.</p>
+            )}
+          </div>
+        </Card>
+      </div>
+
+      </details>
     </div>
   );
 }

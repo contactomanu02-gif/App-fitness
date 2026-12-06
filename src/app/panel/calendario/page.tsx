@@ -31,8 +31,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
 
   return (
     <div>
-      <h1 className="text-[40px]">Calendario</h1>
-      <p className="mb-4 text-sm text-muted-fg">Las sesiones y competencias de todos tus alumnos. Tocá un día para asignar una rutina.</p>
+      <h1 className="mb-4 text-[40px]">Calendario</h1>
       <MonthCalendar
         month={month}
         today={today}
@@ -41,6 +40,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
         basePath="/panel/calendario"
         sessionBase="/panel/rutinas/sesion/"
         sessionKey="workoutId"
+        team
         canMove
         onMove={onMove}
         assign={{ ...routines, ...people, onAssign }}
