@@ -1,19 +1,19 @@
 import Link from "next/link";
-import { Check, ChevronRight, Dumbbell, Lightbulb, Plus, TriangleAlert, Trophy, X } from "lucide-react";
+import { Check, ChevronRight, Clock, Dumbbell, Gauge, Lightbulb, Play, Plus, TriangleAlert, Trophy, X } from "lucide-react";
 import { requireAthlete } from "@/lib/session";
-import { Badge, Card } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
+import { Ring } from "@/components/ui/ring";
 import { DAYS, labelOf } from "@/lib/athletes";
 import { addDays, longDate, mondayOf, todayISO } from "@/lib/dates";
-import { EVENT_KINDS, SCHEDULE_STATUS } from "@/lib/calendar";
+import { SCHEDULE_STATUS } from "@/lib/calendar";
 import { monthStart } from "@/lib/progress";
 import { ensureMonthChallenges, monthChallenges } from "@/lib/progress-data";
 import { loadProgress } from "@/components/progress/progress-view";
 import { Flame as FireFlame, heatOf } from "@/components/progress/fire";
-import { newlyUnlocked, weekMessage } from "@/lib/streak";
+import { newlyUnlocked } from "@/lib/streak";
 import type { Progress } from "@/components/progress/progress-view";
 import { ChallengesFold } from "@/components/progress/challenges-fold";
-import { challengeProgress } from "@/lib/shared/challenges";
 import { Stars } from "@/components/stars";
 import { PushToggle } from "@/components/push-toggle";
 import { STEP_LABEL, kitHeadline, kitVisible, type KitStep } from "@/lib/tournament";
@@ -84,9 +84,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
   const [y, m] = thisMonth.split("-").map(Number);
   const daysLeft = new Date(Date.UTC(y, m, 0)).getUTCDate() - Number(today.slice(8)) + 1;
   const challengeItems = challenges.map((c) => ({ id: c.id, title: c.title, icon: c.icon, points: c.points, steps: c.steps, done: c.done, doneToday: c.lastDay === today }));
-  const won = challenges.filter((c) => challengeProgress(c.steps, c.done).finished).length;
-  const tagline =
-    won === challenges.length ? "¡Los completaste todos! Sos una máquina." : won === 0 ? (daysLeft <= 7 ? "Quedan pocos días, pero todavía llegás." : "Nuevo mes, nuevos desafíos.") : won >= challenges.length / 2 ? "Vas volando. ¡No aflojes!" : "Buen arranque. Vamos por el próximo.";
   const f = progress.fire;
   // El modo torneo ya muestra la competencia: no repetirla abajo.
   const compInKit = !!(kit?.calendar_events && nextComp && kit.calendar_events.start_date === nextComp.start_date && kit.calendar_events.title === nextComp.title);
@@ -101,10 +98,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
         {f.streak ? (
           <Link
             href="/app/progreso#racha"
-            className="mb-1 inline-flex shrink-0 items-center gap-1.5 rounded-[4px] bg-[#0b0b0b] py-1.5 pr-3 pl-2 font-condensed text-[13px] font-bold tracking-wider text-white uppercase tabular-nums dark:bg-white/10"
+            className="mb-1 inline-flex shrink-0 items-center gap-1 rounded-[4px] bg-[#0b0b0b] py-1.5 pr-3 pl-2 font-bold text-white tabular-nums dark:bg-white/10"
             aria-label={`Racha de ${f.streak} ${f.streak === 1 ? "semana" : "semanas"} seguidas`}
+            title={`Racha: ${f.streak} ${f.streak === 1 ? "semana" : "semanas"} seguidas`}
           >
-            <FireFlame size={17} heat={heatOf(f.streak)} still /> {f.streak} {f.streak === 1 ? "semana" : "semanas"}
+            <FireFlame size={18} heat={heatOf(f.streak)} still /> <span className="font-display text-[20px] leading-none italic">{f.streak}</span>
           </Link>
         ) : null}
       </div>
@@ -121,16 +119,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
           <Link key={t.id} href={`/app/sesion/${t.id}`} className="block" data-testid="entrenamiento-hoy">
             <Card className="notch-lg relative overflow-hidden border-transparent hero-brand p-5 text-white transition-opacity hover:opacity-95">
               <span aria-hidden className="watermark -right-2 -bottom-3 text-[150px]">Hoy</span>
-              <p className="kicker relative text-[#ff3b3f]">Entrenamiento de hoy</p>
-              <p className="relative mt-1.5 font-display text-[38px] leading-[0.95] font-extrabold italic uppercase">{t.workouts?.name}</p>
-              <p className="relative mt-1.5 text-sm text-white/70">
-                {t.workouts?.workout_items.length} {t.workouts?.workout_items.length === 1 ? "ejercicio" : "ejercicios"}
-                {t.workouts?.est_duration_min ? ` · ${t.workouts.est_duration_min} min` : ""}
-                {t.workouts?.intensity_pct ? ` · Intensidad ${t.workouts.intensity_pct}%` : ""}
-              </p>
+              <p className="kicker relative text-[#ff3b3f]">Hoy</p>
+              <p className="relative mt-1.5 font-display text-[40px] leading-[0.95] font-extrabold italic uppercase">{t.workouts?.name}</p>
+              <SessionStats w={t.workouts} />
               {t.status === "planned" ? (
                 <span className={buttonVariants({ variant: "brand", className: "relative mt-5 h-[52px] w-full text-[17px]" })}>
-                  Empezar entrenamiento <ChevronRight size={18} aria-hidden />
+                  <Play size={16} fill="currentColor" aria-hidden /> Empezar<span className="sr-only"> entrenamiento</span>
                 </span>
               ) : (
                 <span className="relative mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-white/12 text-[15px] font-semibold">
@@ -145,15 +139,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
           <Card className="notch-lg relative overflow-hidden border-transparent hero-brand p-5 text-white transition-opacity hover:opacity-95">
             <span aria-hidden className="watermark -right-2 -bottom-3 text-[120px]">Libre</span>
             <p className="kicker relative text-[#ff3b3f]">Hoy descansás</p>
-            <p className="relative mt-2 text-sm text-white/70">
-              Próximo entrenamiento · <span className="font-semibold text-white">{longDate(next.date)}</span>
+            <p className="relative mt-2 text-sm text-white/70 first-letter:uppercase">
+              <span className="sr-only">Próximo entrenamiento: </span>
+              <span className="font-semibold text-white">{longDate(next.date)}</span>
             </p>
             <p className="relative mt-1 font-display text-[32px] leading-[0.95] font-extrabold italic uppercase">{next.workouts?.name}</p>
-            <p className="relative mt-1 text-sm text-white/70">
-              {next.workouts?.workout_items.length} {next.workouts?.workout_items.length === 1 ? "ejercicio" : "ejercicios"}
-              {next.workouts?.est_duration_min ? ` · ${next.workouts.est_duration_min} min` : ""}
-              {next.workouts?.intensity_pct ? ` · Intensidad ${next.workouts.intensity_pct}%` : ""}
-            </p>
+            <SessionStats w={next.workouts} />
             <span className="relative mt-4 flex h-12 w-full items-center justify-center gap-1.5 rounded-xl bg-white/12 text-[15px] font-semibold">
               Ver la sesión <ChevronRight size={18} aria-hidden />
             </span>
@@ -185,133 +176,149 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
         />
       ) : null}
 
-      {nextComp && daysToComp !== null ? (
-        compInKit ? null : (
-          <Link href={`/app/calendario?mes=${nextComp.start_date.slice(0, 7)}`} className="block">
-            <Card className="flex items-center gap-4 p-4 transition hover:border-accent">
-              <div className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-accent text-accent-fg">
-                {daysToComp <= 0 ? (
-                  <Trophy size={28} />
-                ) : (
-                  <span className="text-center leading-none">
-                    <span className="block font-display text-3xl font-bold">{daysToComp}</span>
-                    <span className="text-[10px] font-semibold uppercase">{daysToComp === 1 ? "día" : "días"}</span>
-                  </span>
-                )}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="kicker text-accent">{daysToComp <= 0 ? "Estás compitiendo" : "Próxima competencia"}</p>
-                <p className="truncate font-semibold">{nextComp.title}</p>
-                <Stars value={nextComp.importance} size={15} className="my-0.5" />
-                <p className="text-sm text-muted-fg">
-                  {longDate(nextComp.start_date)}
-                  {nextComp.location ? ` · ${nextComp.location}` : ""}
-                </p>
-              </div>
-              <ChevronRight size={18} className="shrink-0 text-muted-fg" aria-hidden />
-            </Card>
-          </Link>
-        )
-      ) : (
-        <Link href="/app/calendario" className="block" data-testid="cargar-torneo">
-          <Card className="border-2 border-dashed border-accent bg-accent-soft p-5 transition hover:opacity-95">
-            <div className="flex items-center gap-4">
-              <div className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-2xl bg-accent text-accent-fg">
-                <Trophy size={24} aria-hidden />
-              </div>
-              <div className="min-w-0">
-                <p className="kicker text-accent">Tus torneos</p>
-                <p className="mt-0.5 text-[17px] leading-tight font-bold">¿Cuándo es tu próximo torneo?</p>
-              </div>
-            </div>
-            <p className="mt-3 text-sm text-muted-fg">Cargalo y tu entrenador arma la planificación para que llegues en tu mejor forma.</p>
-            <span className={buttonVariants({ variant: "brand", className: "mt-3 w-full" })}>
-              <Plus size={18} aria-hidden /> Cargar torneo
-            </span>
-          </Card>
-        </Link>
-      )}
-
-      <Card className="p-5">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="section-title">Tu semana</h2>
-          <Link href="/app/calendario" className="text-sm font-semibold text-accent">Calendario</Link>
-        </div>
-        <div className="mt-3 grid grid-cols-7 gap-1.5 px-1 text-center">
-          {week.map((d) => (
-            <div
-              key={d.v}
-              className={`relative -skew-x-[8deg] rounded-md py-2 ${d.today ? "bg-[#0b0b0b] text-white shadow-[inset_0_-3px_0_var(--accent)] dark:bg-white dark:text-black" : d.done ? "bg-success-soft text-success" : d.sessions.length ? "bg-accent-soft text-accent" : "bg-muted"}`}
-              aria-label={`${d.label} ${d.day}${d.sessions.length ? `, ${d.sessions.map((x) => x.workouts?.name).join(", ")}${d.done ? ", hecho" : ""}` : ""}`}
+      <div className="grid grid-cols-2 gap-3">
+        {nextComp && daysToComp !== null ? (
+          compInKit ? null : (
+            <Link
+              href={`/app/calendario?mes=${nextComp.start_date.slice(0, 7)}`}
+              data-testid="proxima-competencia"
+              aria-label={`Próxima competencia: ${nextComp.title}, ${daysToComp <= 0 ? "estás compitiendo" : `faltan ${daysToComp} ${daysToComp === 1 ? "día" : "días"}`}, ${longDate(nextComp.start_date)}${nextComp.location ? `, ${nextComp.location}` : ""}`}
+              className="flex min-w-0 flex-col items-center rounded-lg border border-border bg-card p-3 text-center shadow-card transition hover:border-accent"
             >
-              <div className="skew-x-[8deg]">
-              <p className={`text-[10px] font-semibold tracking-wider uppercase ${d.today || d.sessions.length ? "opacity-80" : "text-muted-fg"}`}>{d.label}</p>
-              <p className="font-display text-xl leading-tight font-bold">{d.day}</p>
-              <span className={`mx-auto mt-1 block h-1.5 w-1.5 rounded-full ${d.done ? "bg-success" : d.sessions.length ? "bg-accent" : "bg-transparent"}`} />
-              </div>
-            </div>
-          ))}
-        </div>
-        {weekEvents?.length ? (
-          <div className="mt-3 flex flex-wrap gap-2">
-            {weekEvents.map((e) => (
-              <Badge key={e.id} tone={e.kind === "torneo" ? "warn" : "neutral"}>
-                {labelOf(EVENT_KINDS, e.kind)}: {e.title}
-                {e.kind === "torneo" ? <Stars value={e.importance} size={11} className="ml-1" /> : null}
-              </Badge>
-            ))}
-          </div>
-        ) : null}
-        {f.week.total ? (
-          <div className="mt-4" data-testid="progreso-semana">
-            <div className="flex items-baseline justify-between gap-3">
-              <p className="text-sm">
-                <span className="font-display text-lg font-bold tabular-nums">{f.week.done} de {f.week.total}</span> {f.week.total === 1 ? "entrenamiento" : "entrenamientos"}
-              </p>
-              <p className="text-[13px] text-muted-fg">{f.week.state === "lit" ? "Semana cumplida" : f.week.left ? (f.week.left === 1 ? "Falta 1" : `Faltan ${f.week.left}`) : ""}</p>
-            </div>
-            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={f.week.done} aria-valuemin={0} aria-valuemax={f.week.total} aria-label={`${f.week.done} de ${f.week.total} entrenamientos de la semana`}>
-              <div className={`h-full rounded-full transition-all ${f.week.state === "lit" ? "bg-success" : "bg-accent"}`} style={{ width: `${Math.round((f.week.done / f.week.total) * 100)}%` }} />
-            </div>
-          </div>
-        ) : null}
-        <Link href="/app/progreso#racha" data-testid="racha-semana" className="mt-3 flex items-center gap-2 text-[13px] leading-snug text-muted-fg">
-          <FireFlame size={18} heat={heatOf(f.streak)} still />
-          <span>
-            {f.week.state === "open" && !f.week.torneo
-              ? f.streak
-                ? `Completá la semana y tu racha sube a ${f.ifCompleted} semanas.`
-                : "Completá la semana y prendé el fuego de tu racha."
-              : weekMessage(f)}
+              <Ring value={daysToComp <= 0 ? 100 : Math.max(6, 100 - (daysToComp / 60) * 100)} size={80} stroke={7}>
+                {daysToComp <= 0 ? (
+                  <Trophy size={30} className="text-accent" aria-hidden />
+                ) : (
+                  <>
+                    <span className="block font-display text-[32px] font-extrabold text-accent italic tabular-nums">{daysToComp}</span>
+                    <span className="block text-[10px] font-bold tracking-wider uppercase">{daysToComp === 1 ? "día" : "días"}</span>
+                  </>
+                )}
+              </Ring>
+              <Stars value={nextComp.importance} size={13} className="mt-1.5" />
+              <span className="mt-1 flex w-full min-w-0 items-center justify-center gap-1 text-[13px] leading-tight font-semibold">
+                <Trophy size={13} className="shrink-0 text-accent" aria-hidden />
+                <span className="truncate">{nextComp.title}</span>
+              </span>
+            </Link>
+          )
+        ) : (
+          <Link
+            href="/app/calendario"
+            data-testid="cargar-torneo"
+            className="flex min-w-0 flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-accent bg-accent-soft p-3 text-center transition hover:opacity-95"
+          >
+            <span className="relative grid h-14 w-14 place-items-center rounded-full bg-accent text-accent-fg">
+              <Trophy size={26} aria-hidden />
+              <span className="absolute -right-1 -bottom-1 grid h-6 w-6 place-items-center rounded-full border-2 border-card bg-[#0b0b0b] text-white">
+                <Plus size={14} strokeWidth={3} aria-hidden />
+              </span>
+            </span>
+            <span className="text-[15px] leading-tight font-bold">¿Cuándo es tu próximo torneo?</span>
+          </Link>
+        )}
+
+        <Link
+          href="/app/calendario"
+          data-testid="progreso-semana"
+          aria-label={`Tu semana: ${f.week.done} de ${f.week.total} ${f.week.total === 1 ? "entrenamiento" : "entrenamientos"}${f.week.state === "lit" ? ", semana cumplida" : f.week.left ? `, ${f.week.left === 1 ? "falta 1" : `faltan ${f.week.left}`}` : ""}`}
+          className={`flex min-w-0 items-center rounded-lg border border-border bg-card p-3 shadow-card transition hover:border-accent ${compInKit ? "col-span-2 flex-row gap-4" : "flex-col"}`}
+        >
+          <Ring value={f.week.total ? (f.week.done / f.week.total) * 100 : 0} size={80} stroke={7} tone="stroke-success">
+            <span className="font-display text-[30px] font-extrabold italic tabular-nums">
+              {f.week.done}
+              <span className="text-[18px] text-muted-fg">/{f.week.total}</span>
+            </span>
+          </Ring>
+          <span className="sr-only">
+            {f.week.done} de {f.week.total} {f.week.total === 1 ? "entrenamiento" : "entrenamientos"}
+          </span>
+          <span className={`flex w-full min-w-0 flex-col ${compInKit ? "items-start" : "items-center"}`}>
+          <span className={`mt-1 text-[11px] leading-tight font-bold tracking-wide uppercase ${f.week.state === "lit" ? "text-success" : "text-muted-fg"}`}>
+            {f.week.state === "lit" ? "¡Semana cumplida!" : f.week.left ? (f.week.left === 1 ? "Falta 1" : `Faltan ${f.week.left}`) : "Tu semana"}
+          </span>
+          <span className="mt-2 grid w-full grid-cols-7 gap-1 text-center">
+            {week.map((d) => {
+              const ev = weekEvents?.some((e) => e.start_date <= d.date && e.end_date >= d.date && e.kind === "torneo");
+              return (
+                <span key={d.v} title={`${d.label} ${d.day}${d.done ? " · hecho" : d.sessions.length && d.date < today ? " · no hecho" : d.sessions.length ? " · entrenamiento" : ""}`}>
+                  <span className={`block text-[9px] font-bold ${d.today ? "text-accent" : "text-muted-fg"}`}>{d.label.slice(0, 1)}</span>
+                  <span
+                    className={`mt-0.5 block h-3.5 -skew-x-[12deg] rounded-[2px] ${
+                      d.done ? "bg-success" : d.today && d.sessions.length ? "bg-[#0b0b0b] dark:bg-white" : d.sessions.length && d.date < today ? "bg-accent" : d.sessions.length ? "bg-accent/30" : ev ? "bg-amber-400" : "bg-muted"
+                    } ${d.today ? "outline-2 outline-offset-1 outline-accent" : ""}`}
+                  />
+                </span>
+              );
+            })}
+          </span>
           </span>
         </Link>
-      </Card>
+      </div>
 
-      {challengeItems.length ? <ChallengesFold items={challengeItems} monthLabel={monthLabel} daysLeft={daysLeft} tagline={tagline} /> : null}
+      {challengeItems.length ? <ChallengesFold items={challengeItems} monthLabel={monthLabel} daysLeft={daysLeft} /> : null}
 
-      <Card className="todo-card overflow-hidden">
-        <p className="kicker px-4 pt-3.5 text-muted-fg">Para hacer</p>
+      <div className={`grid gap-3 ${liftsDone ? "grid-cols-1" : "grid-cols-2"}`}>
         {!liftsDone ? (
-          <Link href="/app/progreso#pesos" className="todo-item flex items-center gap-3 px-4 py-3.5 transition hover:bg-muted/50">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">
+          <Link
+            href="/app/progreso#pesos"
+            aria-label={`Control de ${monthLabel}: Cargá cuánto levantás en los básicos`}
+            className="flex min-w-0 items-center gap-2.5 rounded-lg border border-border bg-card p-3 shadow-card transition hover:border-accent"
+          >
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-accent-soft text-accent">
               <Dumbbell size={19} aria-hidden />
             </span>
-            <span className="min-w-0 flex-1">
-              <span className="block font-semibold leading-tight">Control de {monthLabel}</span>
-              <span className="mt-0.5 block text-[13px] leading-snug text-muted-fg">Cargá cuánto levantás en los básicos · 1 minuto</span>
-            </span>
-            <ChevronRight size={18} className="shrink-0 text-muted-fg" aria-hidden />
+            <span className="text-[14px] leading-tight font-bold">Control de fuerza</span>
           </Link>
         ) : null}
+        <Link
+          href="/app/perfil#molestias"
+          aria-label={`Avisar una molestia o dolor${injuries?.length ? ` (${injuries.length} ${injuries.length === 1 ? "registrada" : "registradas"})` : ""}`}
+          className="flex min-w-0 items-center gap-2.5 rounded-lg border border-border bg-card p-3 shadow-card transition hover:border-accent"
+        >
+          <span className="relative grid h-10 w-10 shrink-0 place-items-center rounded-md bg-warn-soft text-warn">
+            <TriangleAlert size={19} aria-hidden />
+            {injuries?.length ? (
+              <span className="absolute -top-1.5 -right-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-bold text-accent-fg">{injuries.length}</span>
+            ) : null}
+          </span>
+          <span className="text-[14px] leading-tight font-bold">Molestia o dolor</span>
+        </Link>
+      </div>
+
+      <Card className="todo-card overflow-hidden">
         <PushToggle row description="Te avisamos los días que tenés entrenamiento." />
       </Card>
-
-      <Link href="/app/perfil#molestias" className="flex items-center justify-center gap-2 py-1 text-sm text-muted-fg">
-        <TriangleAlert size={16} aria-hidden />
-        <span className="underline underline-offset-2">Avisar una molestia o dolor</span>
-        {injuries?.length ? <Badge tone="warn">{injuries.length === 1 ? "1 registrada" : `${injuries.length} registradas`}</Badge> : null}
-      </Link>
     </div>
+  );
+}
+
+/** Ejercicios, minutos e intensidad de una sesión como íconos con número. */
+function SessionStats({ w }: { w: { est_duration_min: number | null; intensity_pct: number | null; workout_items: { id: string }[] } | null | undefined }) {
+  if (!w) return null;
+  const n = w.workout_items.length;
+  return (
+    <p className="relative mt-3 flex flex-wrap items-center gap-x-5 gap-y-1">
+      <span className="inline-flex items-center gap-1.5" title="Ejercicios">
+        <Dumbbell size={20} className="text-[#ff3b3f]" aria-hidden />
+        <span className="font-display text-[28px] leading-none font-extrabold italic tabular-nums">{n}</span>
+        <span className="sr-only">{n === 1 ? "ejercicio" : "ejercicios"}</span>
+      </span>
+      {w.est_duration_min ? (
+        <span className="inline-flex items-center gap-1.5" title="Duración">
+          <Clock size={20} className="text-[#ff3b3f]" aria-hidden />
+          <span className="font-display text-[28px] leading-none font-extrabold italic tabular-nums">{w.est_duration_min}&apos;</span>
+          <span className="sr-only">minutos</span>
+        </span>
+      ) : null}
+      {w.intensity_pct ? (
+        <span className="inline-flex items-center gap-1.5" title="Intensidad">
+          <Gauge size={20} className="text-[#ff3b3f]" aria-hidden />
+          <span className="sr-only">Intensidad</span>
+          <span className="font-display text-[28px] leading-none font-extrabold italic tabular-nums">{w.intensity_pct}%</span>
+        </span>
+      ) : null}
+    </p>
   );
 }
 

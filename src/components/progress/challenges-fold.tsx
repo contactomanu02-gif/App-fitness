@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { CalendarClock, Check, ChevronDown, Flame, Trophy } from "lucide-react";
+import { CalendarClock, Check, ChevronDown, Trophy } from "lucide-react";
+import { Ring } from "@/components/ui/ring";
 import { challengeProgress, type ChallengeStep } from "@/lib/shared/challenges";
 import { cn } from "@/lib/utils";
 import { logChallenge, undoChallenge } from "@/app/app/actions";
@@ -10,16 +11,15 @@ import { CHALLENGE_TONES, ChallengeIcon } from "./challenge-icon";
 type Item = { id: string; title: string; icon: string; points: number; steps: ChallengeStep[]; done: number; doneToday: boolean };
 
 /**
- * Desafíos del mes en el inicio del alumno: una tarjeta cerrada con los trofeos.
+ * Desafíos del mes en el inicio del alumno: una tarjeta cerrada con un anillo por desafío.
  * Al tocar el título se despliegan, un renglón por desafío con su tilde para marcarlo.
  * Las etapas y los puntos completos están en Progreso.
  */
-export function ChallengesFold({ items, monthLabel, daysLeft, tagline }: { items: Item[]; monthLabel: string; daysLeft: number; tagline: string }) {
+export function ChallengesFold({ items, monthLabel, daysLeft }: { items: Item[]; monthLabel: string; daysLeft: number }) {
   const ref = useRef<HTMLDetailsElement>(null);
   const total = items.length;
-  const finished = items.map((c) => challengeProgress(c.steps, c.done).finished);
-  const won = finished.filter(Boolean).length;
-  const pts = items.reduce((a, c, i) => a + (finished[i] ? c.points : 0), 0);
+  const progress = items.map((c) => challengeProgress(c.steps, c.done));
+  const won = progress.filter((p) => p.finished).length;
 
   // Llega con #desafios (desde Progreso o un aviso): se abre solo.
   useEffect(() => {
@@ -28,40 +28,39 @@ export function ChallengesFold({ items, monthLabel, daysLeft, tagline }: { items
 
   return (
     <details ref={ref} id="desafios" className="group scroll-mt-20" data-testid="desafios">
-      <summary className="notch-lg hero-brand relative block cursor-pointer list-none overflow-hidden rounded-2xl p-5 text-white group-open:rounded-b-none [&::-webkit-details-marker]:hidden">
-        <span aria-hidden className="watermark -right-3 -bottom-4 text-[110px]">{monthLabel.slice(0, 3)}</span>
-        <div className="relative flex items-start justify-between gap-3">
-          <p className="kicker text-[#ff3b3f]">Desafíos del mes</p>
-          <span className="inline-flex shrink-0 -rotate-3 items-center gap-1 rounded-[3px] bg-accent px-2 py-1 font-condensed text-[11px] font-bold tracking-wider uppercase shadow-lg">
-            <CalendarClock size={13} aria-hidden /> {daysLeft === 1 ? "Último día" : `Quedan ${daysLeft} días`}
+      <summary className="notch-lg hero-brand relative block cursor-pointer list-none overflow-hidden rounded-2xl p-4 text-white group-open:rounded-b-none [&::-webkit-details-marker]:hidden">
+        <div className="relative flex items-center justify-between gap-3">
+          <p className="kicker text-[#ff3b3f]">
+            Desafíos del mes<span className="sr-only"> de {monthLabel}</span>
+          </p>
+          <span className="flex shrink-0 items-center gap-2">
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-white/60 tabular-nums" title={daysLeft === 1 ? "Último día" : `Quedan ${daysLeft} días`}>
+              <CalendarClock size={13} aria-hidden /> {daysLeft === 1 ? "Último día" : `${daysLeft} d`}
+            </span>
+            <span className="font-display text-xl leading-none font-extrabold italic tabular-nums" aria-label={`${won} de ${total} desafíos cumplidos`}>
+              {won}/{total}
+            </span>
           </span>
         </div>
-        <div className="relative mt-2 flex items-center justify-between gap-3">
-          <h2 className="font-display text-[34px] leading-[0.92] font-extrabold uppercase">
-            Desafíos de <span className="text-[#ff3b3f]">{monthLabel}</span>
-          </h2>
-          <ChallengeStickers icons={items.slice(0, 4).map((c) => c.icon)} />
+        <div className="relative mt-3 flex flex-wrap justify-around gap-2" aria-hidden>
+          {items.map((c, i) => (
+            <Ring
+              key={c.id}
+              value={progress[i].finished ? 100 : progress[i].pct}
+              size={56}
+              stroke={5}
+              tone={progress[i].finished ? "stroke-success" : "stroke-[#ff3b3f]"}
+              track="stroke-white/15"
+              className={cn("sticker", progress[i].finished ? "text-success" : "text-white")}
+            >
+              {progress[i].finished ? <Trophy size={22} /> : <ChallengeIcon icon={c.icon} size={22} />}
+            </Ring>
+          ))}
         </div>
-        <div className="relative mt-3 flex items-center gap-1.5">
-          <div className="flex flex-wrap gap-1.5" aria-label={`${won} de ${total} desafíos cumplidos`}>
-            {items.map((c, i) => (
-              <span key={c.id} className={cn("grid h-7 w-7 -skew-x-[8deg] place-items-center rounded-[5px]", i < won ? "bg-[#ff3b3f] text-white" : "bg-white/10 text-white/35")}>
-                <Trophy size={13} className="skew-x-[8deg]" aria-hidden />
-              </span>
-            ))}
-          </div>
-          <span className="ml-1.5 font-display text-xl font-bold tabular-nums">
-            {won}/{total}
-          </span>
-          <span className="ml-auto inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-white/75 tabular-nums">
-            <Flame size={13} className="text-[#ff3b3f]" aria-hidden /> {pts} pts
-          </span>
-        </div>
-        <p className="relative mt-3 text-[13px] text-white/65 group-open:hidden">{tagline}</p>
-        <span className="relative mt-4 flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#ff3b3f] font-condensed text-[15px] font-bold tracking-[0.08em] text-white uppercase group-open:bg-white/10">
+        <span className="relative mt-3 flex h-10 items-center justify-center gap-1.5 rounded-lg bg-[#ff3b3f] font-condensed text-[14px] font-bold tracking-[0.08em] text-white uppercase group-open:bg-white/10">
           <span className="group-open:hidden">Ver los desafíos</span>
           <span className="hidden group-open:inline">Ocultar</span>
-          <ChevronDown size={20} strokeWidth={3} className="transition-transform group-open:rotate-180" aria-hidden />
+          <ChevronDown size={18} strokeWidth={3} className="transition-transform group-open:rotate-180" aria-hidden />
         </span>
       </summary>
       <div className="rounded-b-2xl border border-t-0 border-border bg-card px-4 pb-1 shadow-card">
@@ -78,26 +77,6 @@ export function ChallengesFold({ items, monthLabel, daysLeft, tagline }: { items
         </p>
       </div>
     </details>
-  );
-}
-
-/** Los íconos de los desafíos del mes como stickers inclinados: lo que se viene, de un vistazo. */
-function ChallengeStickers({ icons }: { icons: string[] }) {
-  if (!icons.length) return null;
-  const tilt = ["-rotate-[10deg]", "rotate-[8deg]", "rotate-[6deg]", "-rotate-[7deg]"];
-  const tone = ["bg-[#ff3b3f] text-white", "bg-white text-[#0b0b0b]", "bg-white text-[#0b0b0b]", "bg-[#ff3b3f] text-white"];
-  return (
-    <div className={cn("grid shrink-0 gap-1", icons.length > 1 ? "grid-cols-2" : "grid-cols-1")} aria-hidden>
-      {icons.map((icon, i) => (
-        <span
-          key={i}
-          className={cn("sticker grid h-[30px] w-[30px] place-items-center rounded-[7px] shadow-[0_4px_10px_-3px_rgb(0_0_0/0.6)]", tilt[i % 4], tone[i % 4])}
-          style={{ animationDelay: `${i * 0.35}s` }}
-        >
-          <ChallengeIcon icon={icon} size={17} />
-        </span>
-      ))}
-    </div>
   );
 }
 

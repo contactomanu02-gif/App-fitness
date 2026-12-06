@@ -24,7 +24,7 @@ async function athleteWith(name: string, weekdays: number[], comp: boolean) {
     p_workout: w!.id,
     p_data: { name: "Fuerza B", est_duration_min: 60, intensity_pct: 75, items: exs!.map((e) => ({ exercise_id: e.id, sets: "3", reps: "8" })) },
   });
-  const { error } = await coach.client.rpc("assign_workout", { p_workout: w!.id, p_athletes: [ath!.id], p_start: addDays(monday, -21), p_weekdays: weekdays, p_weeks: 4 });
+  const { error } = await coach.client.rpc("assign_workout", { p_workout: w!.id, p_athletes: [ath!.id], p_start: addDays(monday, -21), p_weekdays: weekdays, p_weeks: 5 });
   expect(error).toBeNull();
   await admin.from("scheduled_workouts").update({ status: "done", duration_min: 55, session_rpe: 7 }).eq("athlete_id", ath!.id).lt("date", today);
   if (comp)
@@ -53,8 +53,8 @@ test("inicio del alumno: primero el entrenamiento, después el torneo, la semana
   const hero = ap.getByTestId("entrenamiento-hoy");
   await expect(hero).toContainText("Fuerza B");
   await expect(hero).toContainText("Empezar entrenamiento");
-  await expect(ap.getByText("Próxima competencia")).toBeVisible();
-  await expect(ap.getByText("Abierto del Litoral")).toBeVisible();
+  await expect(ap.getByTestId("proxima-competencia")).toContainText("Abierto del Litoral");
+  await expect(ap.getByTestId("proxima-competencia")).toHaveAccessibleName(/Próxima competencia: Abierto del Litoral, faltan 12 días/);
   await expect(ap.getByTestId("cargar-torneo")).toHaveCount(0);
   await expect(ap.getByTestId("progreso-semana")).toContainText(/de \d+ entrenamientos/);
   await expect(ap.getByRole("link", { name: /Racha de 3 semanas/ })).toBeVisible();
@@ -64,7 +64,7 @@ test("inicio del alumno: primero el entrenamiento, después el torneo, la semana
   // Orden de arriba a abajo: entrenamiento → competencia → semana → desafíos
   const y = async (l: ReturnType<typeof ap.getByTestId>) => (await l.boundingBox())!.y;
   const desafios = ap.getByTestId("desafios");
-  const order = [await y(hero), await y(ap.getByText("Próxima competencia")), await y(ap.getByTestId("progreso-semana")), await y(desafios)];
+  const order = [await y(hero), await y(ap.getByTestId("proxima-competencia")), await y(ap.getByTestId("progreso-semana")), await y(desafios)];
   expect([...order].sort((a, b) => a - b)).toEqual(order);
 
   // Desafíos cerrados: se abren al tocar el título

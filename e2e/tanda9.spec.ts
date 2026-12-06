@@ -62,7 +62,7 @@ test("inicio con dos zonas y registro del alumno con el enlace del entrenador", 
   await page.getByRole("button", { name: "Terminar registro" }).click();
   await page.waitForURL(/\/app\?bienvenida=1/);
   await expect(page.getByText("¡Listo, ya estás registrado!")).toBeVisible();
-  await expect(page.getByText("Próxima competencia")).toBeVisible();
+  await expect(page.getByTestId("proxima-competencia")).toBeVisible();
   await expect(page.getByText("Abierto del Norte")).toBeVisible();
   await expect(page.getByRole("img", { name: "Importancia 4 de 5" }).first()).toBeVisible();
 
