@@ -186,6 +186,25 @@ export default async function Page() {
             </ul>
           </Card>
 
+          {pending.length ? (
+            <Card className="mt-4">
+              <CardHeader title="Sin registrar" subtitle="Últimos 7 días" />
+              <ul className="divide-y divide-border border-t border-border">
+                {pending.slice(0, 8).map((r) => (
+                  <li key={r.id}>
+                    <Link href={`/panel/rutinas/sesion/${r.workout_id}`} className="flex items-center justify-between gap-3 px-5 py-2.5 hover:bg-muted/60">
+                      <div className="min-w-0">
+                        <p className="truncate font-medium">{fullName(r.athletes)}</p>
+                        <p className="truncate text-sm text-muted-fg">{r.workouts?.name}</p>
+                      </div>
+                      <span className="shrink-0 text-sm text-muted-fg">{shortDate(r.date)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ) : null}
+
           <Link href="/panel/desafios" className="mt-4 block">
             <Card className="flex items-center gap-3 p-3 transition hover:border-accent">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent"><Trophy size={18} aria-hidden /></span>
