@@ -48,6 +48,7 @@ export function PhotoPicker({
   className,
   label = "Cambiar foto",
   compact = false,
+  stacked = false,
 }: {
   orgId: string;
   athleteId: string;
@@ -57,6 +58,8 @@ export function PhotoPicker({
   label?: string;
   /** Solo la foto con el botón de cámara (para encabezados). */
   compact?: boolean;
+  /** Foto grande con «Quitar foto» chiquito abajo (carnet del perfil). */
+  stacked?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const router = useRouter();
@@ -108,6 +111,45 @@ export function PhotoPicker({
       router.refresh();
     }
   }
+
+  const fileInput = (
+    <input
+      ref={input}
+      type="file"
+      accept="image/*"
+      className="sr-only"
+      aria-label="Elegir foto de perfil"
+      onChange={(e) => onFile(e.target.files?.[0])}
+    />
+  );
+  if (stacked)
+    return (
+      <div className="flex flex-col items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => input.current?.click()}
+          disabled={busy}
+          aria-label={shown ? label : "Agregar foto"}
+          className="group relative shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-accent"
+        >
+          <Avatar text={initials} src={shown} className={cn("h-24 w-24 rounded-full border-[3px] border-[#ff3b3f] bg-white/10 text-3xl text-white", busy && "opacity-60", className)} />
+          <span className="absolute right-0 bottom-0 grid h-8 w-8 place-items-center rounded-full border-2 border-[#0b0b0b] bg-accent text-white shadow">
+            <Camera size={15} />
+          </span>
+        </button>
+        {busy ? <span className="text-xs text-white/60">Guardando…</span> : shown ? (
+          <button type="button" onClick={onRemove} className="text-xs text-white/50 hover:text-white">
+            Quitar foto
+          </button>
+        ) : null}
+        {error ? (
+          <p role="alert" className="text-sm text-[#ff8a8d]">
+            {error}
+          </p>
+        ) : null}
+        {fileInput}
+      </div>
+    );
 
   return (
     <div className={cn("flex items-center", compact ? "gap-2" : "gap-4")}>
@@ -163,14 +205,7 @@ export function PhotoPicker({
           ) : null}
         </div>
       )}
-      <input
-        ref={input}
-        type="file"
-        accept="image/*"
-        className="sr-only"
-        aria-label="Elegir foto de perfil"
-        onChange={(e) => onFile(e.target.files?.[0])}
-      />
+      {fileInput}
     </div>
   );
 }
