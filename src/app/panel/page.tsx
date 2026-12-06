@@ -218,8 +218,18 @@ export default async function Page() {
           </Card>
 
           {pending.length ? (
-            <Card className="mt-4">
-              <CardHeader title="Sin registrar" subtitle="Últimos 7 días" />
+            <details className="group/sr mt-4 overflow-hidden rounded-2xl border border-border bg-card shadow-card" data-testid="sin-registrar">
+              <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-warn-soft text-warn">
+                  <ClipboardList size={18} aria-hidden />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">Sin registrar</span>
+                  <span className="block text-sm text-muted-fg">Últimos 7 días</span>
+                </span>
+                <span className="rounded-full bg-warn-soft px-2.5 py-0.5 text-sm font-bold text-warn tabular-nums">{pending.length}</span>
+                <ChevronDown size={18} className="shrink-0 text-muted-fg transition-transform group-open/sr:rotate-180" aria-hidden />
+              </summary>
               <ul className="divide-y divide-border border-t border-border">
                 {pending.slice(0, 8).map((r) => (
                   <li key={r.id}>
@@ -233,7 +243,7 @@ export default async function Page() {
                   </li>
                 ))}
               </ul>
-            </Card>
+            </details>
           ) : null}
 
           <Link href="/panel/desafios" className="mt-4 block">
