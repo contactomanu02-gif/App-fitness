@@ -12,8 +12,11 @@ jobs:
     timeout-minutes: 10
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || 'f68bc8e18b4a1b34a419652c4c64dcc8' }}
       SITE: https://app.fitness-approach-app.workers.dev
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: Cloudflare por hora (ultimos 4 dias, hora UTC)
         run: |
