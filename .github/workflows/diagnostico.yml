@@ -18,33 +18,24 @@ jobs:
       run:
         shell: bash
     steps:
-      - name: Cloudflare por hora (ultimos 4 dias, hora UTC)
+      - name: Por minuto (ultimas 4 horas, UTC)
         run: |
-          desde=$(date -u -d '4 days ago' +%Y-%m-%dT00:00:00Z)
-          q='query($a:String!,$d:Time!){viewer{accounts(filter:{accountTag:$a}){workersInvocationsAdaptive(limit:2000,filter:{datetime_geq:$d,scriptName:"app"},orderBy:[datetimeHour_ASC]){sum{requests errors} quantiles{cpuTimeP50 cpuTimeP99 wallTimeP50 wallTimeP90 wallTimeP99} dimensions{datetimeHour status}}}}}'
+          desde=$(date -u -d '4 hours ago' +%Y-%m-%dT%H:%M:00Z)
+          q='query($a:String!,$d:Time!){viewer{accounts(filter:{accountTag:$a}){workersInvocationsAdaptive(limit:5000,filter:{datetime_geq:$d,scriptName:"app"},orderBy:[datetimeMinute_ASC]){sum{requests} quantiles{cpuTimeP50 wallTimeP50 wallTimeP99} dimensions{datetimeMinute status}}}}}'
           jq -n --arg q "$q" --arg a "$CLOUDFLARE_ACCOUNT_ID" --arg d "$desde" '{query:$q,variables:{a:$a,d:$d}}' > cf.json
           curl -sS https://api.cloudflare.com/client/v4/graphql -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' --data @cf.json > out.json
           jq -c '.errors' out.json
-          echo "hora | estado | pedidos | cpu p50/p99 ms | espera total p50/p90/p99 ms"
-          jq -r '.data.viewer.accounts[0].workersInvocationsAdaptive[] | [.dimensions.datetimeHour[5:13], .dimensions.status, .sum.requests, ((.quantiles.cpuTimeP50/1000|floor|tostring)+"/"+(.quantiles.cpuTimeP99/1000|floor|tostring)), ((.quantiles.wallTimeP50/1000|floor|tostring)+"/"+(.quantiles.wallTimeP90/1000|floor|tostring)+"/"+(.quantiles.wallTimeP99/1000|floor|tostring))] | @tsv' out.json
-      - name: Versiones publicadas hoy
+          jq -r '.data.viewer.accounts[0].workersInvocationsAdaptive[] | [.dimensions.datetimeMinute[11:16], .dimensions.status, .sum.requests, (.quantiles.cpuTimeP50/1000|floor), (.quantiles.wallTimeP50/1000|floor), (.quantiles.wallTimeP99/1000|floor)] | @tsv' out.json
+      - name: Eventos de las ultimas 4 horas (ruta, resultado, agente)
         run: |
-          curl -sS "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/app/deployments" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            | jq -r '.result.deployments[0:15][] | .created_on'
-      - name: Por pantalla (observability, 2 dias)
-        run: |
-          to=$(date +%s000); from=$(( $(date +%s) - 2*86400 ))000
-          q() {
-            jq -n --argjson f "$from" --argjson t "$to" --argjson c "$1" '{queryId:"d",timeframe:{from:$f,to:$t},view:"calculations",
-              parameters:{datasets:["cloudflare-workers"],filters:[{key:"$metadata.service",operation:"eq",type:"string",value:"app"}],calculations:[$c],groupBys:[{type:"string",value:"$workers.event.request.path"}],limit:80}}' > o.json
-            curl -sS -X POST "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/observability/telemetry/query" \
-              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' --data @o.json > out.json
-            jq -c '[.result.calculations[]?.aggregates[]? | {g: (.groups[0].value // "-" | tostring | gsub("[0-9a-f]{8}-[0-9a-f-]{27}";":id") | gsub("\\?.*";"")), v: (.value|floor)}] | sort_by(-.v) | .[0:40]' out.json
-          }
-          echo "=== cantidad"; q '{"operator":"count"}'
-          echo "=== p50 espera"; q '{"operator":"p50","key":"$workers.wallTimeMs","keyType":"number"}'
-          echo "=== p90 espera"; q '{"operator":"p90","key":"$workers.wallTimeMs","keyType":"number"}'
-          echo "=== p50 cpu"; q '{"operator":"p50","key":"$workers.cpuTimeMs","keyType":"number"}'
+          to=$(date +%s000); from=$(( $(date +%s) - 4*3600 ))000
+          jq -n --argjson f "$from" --argjson t "$to" '{queryId:"e",timeframe:{from:$f,to:$t},view:"events",limit:1000,
+              parameters:{datasets:["cloudflare-workers"],filters:[{key:"$metadata.service",operation:"eq",type:"string",value:"app"}]}}' > o.json
+          curl -sS -X POST "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/observability/telemetry/query" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' --data @o.json > ev.json
+          jq -c '{ok:.success, n: ((.result.events.events // [])|length), err:.errors}' ev.json
+          jq -r '(.result.events.events // [])[0] | keys' ev.json || true
+          jq -r '(.result.events.events // [])[] | [ ((.timestamp // 0)/1000|floor|strftime("%H:%M:%S")), (.["$workers"].outcome // "-"), (.["$workers"].event.request.method // "-"), (.["$workers"].event.request.path // .["$workers"].event.request.url // "-" | tostring | gsub("[0-9a-f]{8}-[0-9a-f-]{27}";":id") | gsub("\\?.*";"")), (.["$workers"].cpuTimeMs // "-"), (.["$workers"].wallTimeMs // "-"), ((.["$workers"].event.request.headers["user-agent"] // .["$workers"].event.request.userAgent // "-") | tostring | .[0:60]), (.["$workers"].event.request.headers.rsc // "") ] | @tsv' ev.json | sort | tail -400
       - name: Tiempo de respuesta ahora (sin sesion)
         run: |
           for i in 1 2 3; do for p in /ingresar /version.json /sw.js; do
