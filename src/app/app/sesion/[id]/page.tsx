@@ -99,12 +99,10 @@ export default async function Page({
       {open ? (
         <a
           href="#cerrar"
-          className="notch hero-brand flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm text-white"
+          className="flex w-fit items-center gap-1.5 rounded-[4px] bg-[#0b0b0b] px-3 py-2 font-condensed text-[13px] font-bold tracking-[0.06em] text-white uppercase dark:bg-white/10"
         >
-          <span>
-            Hacé los ejercicios a tu ritmo. <b>Cuando termines, marcalo al final.</b>
-          </span>
-          <ArrowDown size={18} className="shrink-0 text-accent" />
+          <CircleCheckBig size={15} className="text-[#ff3b3f]" aria-hidden /> Al terminar, marcalo abajo
+          <ArrowDown size={15} className="text-[#ff3b3f]" aria-hidden />
         </a>
       ) : (
         <Card className="p-4">
@@ -163,15 +161,14 @@ export default async function Page({
       />
 
       {open ? (
-        <section id="cerrar" className="scroll-mt-20 overflow-hidden rounded-2xl border-2 border-success/40 bg-success-soft">
-          <div className="flex items-center gap-3 bg-emerald-600 px-4 py-3 text-white">
-            <CircleCheckBig size={26} />
-            <div>
-              <h2 className="font-display text-[26px] leading-none font-extrabold uppercase">¿Hiciste el entrenamiento?</h2>
-              <p className="text-xs text-white/85">Marcalo acá así tu entrenador sabe si entrenaste.</p>
-            </div>
+        <section id="cerrar" className="scroll-mt-20 space-y-3">
+          <div className="notch-lg hero-brand relative overflow-hidden rounded-2xl px-4 py-3.5 text-white">
+            <p className="kicker text-[#ff3b3f]">{w.name}</p>
+            <h2 className="mt-1 font-display text-[34px] leading-none font-extrabold uppercase italic" aria-label="¿Hiciste el entrenamiento?">
+              ¿Lo hiciste?
+            </h2>
           </div>
-          <div className="p-4">
+          <div>
             <FinishForm scheduledId={s.id} duration={w.est_duration_min} initialStatus={null} />
           </div>
         </section>
