@@ -81,7 +81,8 @@ test("entrenar: marcar al final si entrenó, esfuerzo y dolor; el entrenador ve 
   await login(page, coach.email);
   await expect(page.getByText("Lucía Paz reportó dolor en Lumbar (5/10) en «Fuerza A».")).toBeVisible();
   await expect(page.getByText("Lucía Paz marcó esfuerzo 9/10 en «Fuerza A».")).toBeVisible();
-  // ayer quedó sin registrar
+  // ayer quedó sin registrar (la lista está plegada)
+  await page.getByTestId("sin-registrar").getByText("Sin registrar").click();
   await expect(page.getByRole("link", { name: /Lucía Paz Fuerza A/ })).toBeVisible();
   await page.getByRole("button", { name: "Marcar todas como vistas" }).click();
   await expect(page.getByText("reportó dolor")).toHaveCount(0);
