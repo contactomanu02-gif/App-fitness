@@ -131,14 +131,20 @@ jobs:
           # --- Límite de cálculo de Cloudflare (plan gratis: 10 ms por pedido) ---
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then aviso "Falta el secreto CLOUDFLARE_API_TOKEN: no se pudo revisar Cloudflare."; else
             desde=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
-            q='query($a:String!,$d:Time!){viewer{accounts(filter:{accountTag:$a}){workersInvocationsAdaptive(limit:100,filter:{datetime_geq:$d,scriptName:"app"}){sum{requests} quantiles{cpuTimeP50} dimensions{status}}}}}'
+            q='query($a:String!,$d:Time!){viewer{accounts(filter:{accountTag:$a}){workersInvocationsAdaptive(limit:100,filter:{datetime_geq:$d,scriptName:"app"}){sum{requests} quantiles{cpuTimeP50} dimensions{status date}}}}}'
             jq -n --arg q "$q" --arg a "$CLOUDFLARE_ACCOUNT_ID" --arg d "$desde" '{query:$q,variables:{a:$a,d:$d}}' > cf.json
             cf=$(curl -sS https://api.cloudflare.com/client/v4/graphql -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' --data @cf.json \
-              | jq -c '[.data.viewer.accounts[0].workersInvocationsAdaptive[]?] | {total: (map(.sum.requests) | add // 0), cortados: (map(select(.dimensions.status=="exceededResources") | .sum.requests) | add // 0)}')
+              | jq -c '[.data.viewer.accounts[0].workersInvocationsAdaptive[]?] | {total: (map(.sum.requests) | add // 0), cortados: (map(select(.dimensions.status=="exceededResources") | .sum.requests) | add // 0),
+                  dias: (map(select(.dimensions.status=="exceededResources")) | group_by(.dimensions.date) | map({d: .[0].dimensions.date, n: (map(.sum.requests) | add)}) | sort_by(-.n))}')
             ctotal=$(echo "$cf" | jq -r .total); cortados=$(echo "$cf" | jq -r .cortados)
             if [ "$ctotal" = 0 ]; then aviso "No se pudo leer la actividad de la app en Cloudflare.";
             elif [ "$cortados" = 0 ]; then ok "Cloudflare: $ctotal visitas a la app esta semana, ninguna cortada por exceso de cálculo (error 1102).";
-            else aviso "Cloudflare cortó $cortados de $ctotal visitas por exceso de cálculo (error 1102). Revisar qué páginas pesan más."; fi
+            else
+              # Por día, con cuántas veces se publicó ese día (cada versión nueva arranca «en frío» y pesa más).
+              pubs=$(gh api "repos/${{ github.repository }}/actions/workflows/publicar.yml/runs?per_page=100&created=>$desde" \
+                --jq '[.workflow_runs[] | .created_at[0:10]] | group_by(.) | map({(.[0]): length}) | add // {}')
+              detalle=$(echo "$cf" | jq -r --argjson p "$pubs" '.dias | map("\(.d[8:10])/\(.d[5:7]): \(.n)" + (if ($p[.d] // 0) > 0 then " (ese día se publicó \($p[.d]) veces)" else "" end)) | join("; ")')
+              aviso "Cloudflare cortó $cortados de $ctotal visitas por exceso de cálculo (error 1102). Por día: $detalle."; fi
           fi
 
           # --- Videos de YouTube del catálogo ---
