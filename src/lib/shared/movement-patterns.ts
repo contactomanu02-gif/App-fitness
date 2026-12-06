@@ -74,7 +74,7 @@ const NAME_RULES: [RegExp, Pattern][] = [
   // Potencia y velocidad
   [/swing ruso|swing con giro|cargada|lanzamiento desde abajo|lanzamiento hacia atras|vertical hacia arriba|pecho con salto|kettlebell swing/, "potencia_cadera"],
   [/rotacional|lanzamiento lateral|rotacion explosiva/, "rotacional_pot"],
-  [/swing/, "swing"],
+  [/swing|drill del paso|drill de bombeo/, "swing"],
   [/slam|por encima de la cabeza/, "potencia_arriba"],
   [/pase de pecho|flexiones con salto|press de pecho explosivo/, "pase_pecho"],
   [/salto|\bcmj\b|skater|pliometri/, "salto"],
