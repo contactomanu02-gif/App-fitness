@@ -110,7 +110,8 @@ test("progreso: pesos del mes, desafíos y puntaje; el entrenador edita desafío
   await card.getByLabel("Etapas").fill("Caminar 10 min en cinta | 2\nTrotar 20 min | 2");
   await card.getByRole("button", { name: "Guardar" }).click();
   await expect(card.getByText("Guardado.")).toBeVisible();
-  await expect(page.getByRole("cell", { name: "Tomás Ruiz" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Tomás Ruiz" })).toBeVisible();
+  await expect(page.getByRole("img", { name: /^Cinta y trote de Tomás: / }).first()).toBeVisible();
   if (SHOTS && !isMobile) await page.screenshot({ path: `${SHOTS}/3-panel-desafios.png`, fullPage: true });
 
   await page.goto(`/panel/alumnos/${ath!.id}/progreso`);
