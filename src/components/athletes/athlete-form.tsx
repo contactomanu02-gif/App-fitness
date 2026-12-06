@@ -28,11 +28,17 @@ type Athlete = {
   user_id?: string | null;
 };
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+// Campos cortos de a dos por renglón (también en el celular); los largos ocupan todo el ancho (col-span-2).
+const WIDE = "col-span-2";
+
+function Section({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
-    <Card className="p-5">
-      <h2 className="mb-4 text-[15px] font-semibold">{title}</h2>
-      <div className="grid gap-4 sm:grid-cols-2">{children}</div>
+    <Card className="p-4 sm:p-5">
+      <h2 className="mb-4 flex items-center gap-2.5 font-display text-[19px] leading-none font-extrabold uppercase">
+        <span className="grid h-7 w-7 shrink-0 -skew-x-[8deg] place-items-center rounded-md bg-ink text-[15px] text-ink-fg">{n}</span>
+        {title}
+      </h2>
+      <div className="grid grid-cols-2 items-end gap-x-3 gap-y-4">{children}</div>
     </Card>
   );
 }
@@ -43,8 +49,8 @@ function Chip({ name, value, label, defaultChecked }: { name: string; value: str
       <input type="checkbox" name={name} value={value} defaultChecked={defaultChecked} className="peer sr-only" />
       <span
         className={cn(
-          "inline-flex h-9 items-center rounded-full border border-border px-3.5 text-sm transition",
-          "peer-checked:border-accent peer-checked:bg-accent-soft peer-checked:text-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent/40",
+          "flex h-10 items-center justify-center rounded-lg border border-border text-sm font-semibold transition sm:inline-flex sm:h-9 sm:rounded-full sm:px-3.5 sm:font-normal",
+          "peer-checked:border-ink peer-checked:bg-ink peer-checked:text-ink-fg peer-focus-visible:ring-2 peer-focus-visible:ring-accent/40",
         )}
       >
         {label}
@@ -75,7 +81,7 @@ export function AthleteForm({
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <FormError message={state?.error} />
-      <Section title="Datos básicos">
+      <Section n={1} title="Datos básicos">
         <Field label="Nombre" htmlFor="first_name">
           <Input id="first_name" name="first_name" required maxLength={80} defaultValue={athlete?.first_name} autoComplete="off" />
         </Field>
@@ -85,11 +91,12 @@ export function AthleteForm({
         <Field
           label="Email"
           htmlFor="email"
+          className={WIDE}
           hint={athlete?.user_id ? "La cuenta ya está vinculada a este email." : "Lo usamos para invitarlo a su cuenta."}
         >
           <Input id="email" name="email" type="email" defaultValue={athlete?.email ?? ""} readOnly={Boolean(athlete?.user_id)} autoComplete="off" />
         </Field>
-        <Field label="Teléfono" htmlFor="phone">
+        <Field label="Teléfono" htmlFor="phone" className={WIDE}>
           <Input id="phone" name="phone" type="tel" defaultValue={athlete?.phone ?? ""} autoComplete="off" />
         </Field>
         <Field label="Fecha de nacimiento" htmlFor="birth_date">
@@ -111,7 +118,7 @@ export function AthleteForm({
         </Field>
       </Section>
 
-      <Section title="Deporte y objetivos">
+      <Section n={2} title="Deporte y objetivos">
         <Field label="Deporte" htmlFor="sport_id">
           <Select id="sport_id" name="sport_id" value={sportId} onChange={(e) => setSportId(e.target.value)}>
             <option value="">Sin deporte</option>
@@ -128,13 +135,13 @@ export function AthleteForm({
             ))}
           </Select>
         </Field>
-        <Field label="Objetivos" htmlFor="goals" className="sm:col-span-2">
+        <Field label="Objetivos" htmlFor="goals" className={WIDE}>
           <Textarea id="goals" name="goals" defaultValue={athlete?.goals ?? ""} maxLength={2000} />
         </Field>
       </Section>
 
       {fields.length ? (
-        <Section title={`Datos de ${sport!.name.toLowerCase()}`}>
+        <Section n={3} title={`Datos de ${sport!.name.toLowerCase()}`}>
           {fields.map((f) => {
             const id = `sf_${f.key}`;
             const value = sportValues?.[f.key];
@@ -154,7 +161,7 @@ export function AthleteForm({
             }
             if (f.field_type === "long_text") {
               return (
-                <Field key={f.key} label={label} htmlFor={id} className="sm:col-span-2">
+                <Field key={f.key} label={label} htmlFor={id} className={WIDE}>
                   <Textarea id={id} name={id} defaultValue={String(value ?? "")} maxLength={2000} />
                 </Field>
               );
@@ -168,11 +175,14 @@ export function AthleteForm({
         </Section>
       ) : null}
 
-      <Card className="space-y-5 p-5">
-        <h2 className="text-[15px] font-semibold">Disponibilidad y equipamiento</h2>
+      <Card className="space-y-5 p-4 sm:p-5">
+        <h2 className="flex items-center gap-2.5 font-display text-[19px] leading-none font-extrabold uppercase">
+          <span className="grid h-7 w-7 shrink-0 -skew-x-[8deg] place-items-center rounded-md bg-ink text-[15px] text-ink-fg">{fields.length ? 4 : 3}</span>
+          Disponibilidad
+        </h2>
         <div>
           <p className="mb-2 text-sm font-medium">Días en que puede entrenar</p>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-7 gap-1.5 sm:flex sm:flex-wrap sm:gap-2">
             {DAYS.map((d) => (
               <Chip key={d.v} name="training_days" value={d.v} label={d.label} defaultChecked={athlete?.training_days.includes(d.v)} />
             ))}

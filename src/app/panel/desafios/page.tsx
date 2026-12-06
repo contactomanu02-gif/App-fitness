@@ -8,6 +8,7 @@ import { fullName } from "@/lib/utils";
 import { Card, CardHeader, EmptyState } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { ConfirmAction } from "@/components/confirm-action";
+import { Ring } from "@/components/ui/ring";
 import { CHALLENGE_TONES, ChallengeIcon } from "@/components/progress/challenge-icon";
 import { ChallengeForm } from "./challenge-form";
 import { addSuggested, addTemplate, deleteChallenge, saveChallenge } from "./actions";
@@ -83,8 +84,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
                     </div>
                   </div>
                   <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
-                    <details className="w-full">
-                      <summary className="cursor-pointer text-sm font-medium text-accent">Editar</summary>
+                    <details className="min-w-0 flex-1 open:basis-full">
+                      <summary className="cursor-pointer text-sm font-semibold text-accent">Editar</summary>
                       <div className="mt-3">
                         <ChallengeForm
                           action={saveChallenge.bind(null, c.id, month)}
@@ -136,39 +137,34 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
         <Card>
           <CardHeader title="Cómo van tus alumnos" subtitle="Avance de cada uno en los desafíos de este mes" />
           {athletes?.length ? (
-            <div className="overflow-x-auto px-5 pb-5">
-              <table className="w-full min-w-[480px] text-left text-sm">
-                <thead>
-                  <tr className="text-xs text-muted-fg">
-                    <th className="py-1.5 font-medium">Alumno</th>
-                    {challenges.map((c) => (
-                      <th key={c.id} className="py-1.5 font-medium">{c.title}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {athletes.map((a) => (
-                    <tr key={a.id} className="border-t border-border">
-                      <td className="py-2">
-                        <Link href={`/panel/alumnos/${a.id}/progreso`} className="font-medium hover:text-accent">{fullName(a)}</Link>
-                      </td>
-                      {challenges.map((c) => {
-                        const pr = challengeProgress(c.steps as ChallengeStep[], count.get(`${a.id}:${c.id}`) ?? 0);
-                        return (
-                          <td key={c.id} className="py-2">
-                            <div className="flex items-center gap-2">
-                              <div className="h-1.5 w-16 overflow-hidden rounded-full bg-muted">
-                                <div className={`h-full rounded-full ${pr.finished ? "bg-success" : "bg-accent"}`} style={{ width: `${pr.pct}%` }} />
-                              </div>
-                              <span className="text-xs text-muted-fg tabular-nums">{pr.finished ? "✓" : `${pr.done}/${pr.total}`}</span>
-                            </div>
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="overflow-x-auto px-4 pb-4 sm:px-5 sm:pb-5">
+              {/* Un renglón por alumno; cada desafío es un anillo (lleno y verde = cumplido). */}
+              <div className="grid min-w-fit items-center gap-x-2 gap-y-1" style={{ gridTemplateColumns: `minmax(8rem, 1fr) repeat(${challenges.length}, 2.5rem)` }}>
+                <span className="text-xs text-muted-fg">Alumno</span>
+                {challenges.map((c, i) => (
+                  <span key={c.id} title={c.title} className={`mx-auto grid h-8 w-8 place-items-center rounded-lg ${CHALLENGE_TONES[i % CHALLENGE_TONES.length].chip}`}>
+                    <ChallengeIcon icon={c.icon} />
+                    <span className="sr-only">{c.title}</span>
+                  </span>
+                ))}
+                {athletes.map((a) => (
+                  <div key={a.id} className="contents">
+                    <Link href={`/panel/alumnos/${a.id}/progreso`} className="truncate border-t border-border py-2 text-sm font-medium hover:text-accent">
+                      {fullName(a)}
+                    </Link>
+                    {challenges.map((c) => {
+                      const pr = challengeProgress(c.steps as ChallengeStep[], count.get(`${a.id}:${c.id}`) ?? 0);
+                      return (
+                        <span key={c.id} role="img" className="grid h-full place-items-center border-t border-border py-1.5" aria-label={`${c.title}: ${pr.finished ? "cumplido" : `${pr.done} de ${pr.total}`}`}>
+                          <Ring value={pr.pct} size={34} stroke={4} tone={pr.finished ? "stroke-success" : "stroke-accent"}>
+                            <span className="text-[10px] font-bold tabular-nums">{pr.finished ? "✓" : pr.done}</span>
+                          </Ring>
+                        </span>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
             </div>
           ) : (
             <p className="px-5 pb-5 text-sm text-muted-fg">Cuando tus alumnos tengan cuenta vas a ver acá su avance.</p>
