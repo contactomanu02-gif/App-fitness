@@ -45,9 +45,9 @@ test("racha de fuego: el alumno completa la semana, sube la racha y desbloquea l
   const ap = await ctx.newPage();
   await login(ap, email);
   await expect(ap.getByRole("link", { name: /Racha de 3 semanas/ })).toBeVisible();
-  const strip = ap.getByTestId("racha-semana");
+  const strip = ap.getByTestId("progreso-semana");
   await expect(strip).toBeVisible();
-  await expect(strip).toContainText("Completá la semana y tu racha sube a 4 semanas.");
+  await expect(strip).toContainText(/Faltan? \d/);
   if (SHOTS && isMobile) {
     await strip.evaluate((el) => el.scrollIntoView({ block: "end" }));
     await ap.waitForTimeout(900); // que termine la animación de entrada
@@ -59,7 +59,7 @@ test("racha de fuego: el alumno completa la semana, sube la racha y desbloquea l
   await ap.getByText("7", { exact: true }).first().click();
   await ap.getByRole("button", { name: "Guardar" }).click();
   await expect(ap).toHaveURL(/\/app\?listo=done/);
-  await expect(ap.getByText("¡Semana cumplida!", { exact: true })).toBeVisible();
+  await expect(ap.getByRole("status").getByText("¡Semana cumplida!", { exact: true })).toBeVisible();
   await expect(ap.getByText("Tu racha sube a 4 semanas seguidas. Nuevo nivel: En llamas.")).toBeVisible();
   const nuevo = ap.getByText("Nuevo logro");
   await expect(nuevo.first()).toBeVisible();
@@ -69,7 +69,7 @@ test("racha de fuego: el alumno completa la semana, sube la racha y desbloquea l
   // Recargar el mensaje no rompe nada y el inicio ya muestra 4
   await ap.goto("/app");
   await expect(ap.getByRole("link", { name: /Racha de 4 semanas/ })).toBeVisible();
-  await expect(ap.getByTestId("racha-semana")).toContainText("¡Semana cumplida!");
+  await expect(ap.getByTestId("progreso-semana")).toContainText("¡Semana cumplida!");
 
   await ap.goto("/app/progreso");
   const hero = ap.locator("#racha");

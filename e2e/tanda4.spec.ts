@@ -183,7 +183,7 @@ test("asignar planificación y sesiones, calendario del entrenador y del alumno"
   await st.getByLabel("Acepto los términos y condiciones").check();
   await st.getByRole("button", { name: "Crear mi cuenta" }).click();
   await expect(st).toHaveURL(/\/app$/);
-  await expect(st.getByText(/Hoy descansás|Entrenamiento de hoy/)).toBeVisible();
+  await expect(st.getByTestId(/^(entrenamiento-hoy|proximo-entrenamiento)$/).first()).toBeVisible();
   await st.goto(`/app/calendario?mes=${nextMonth}`);
   await st.getByRole("button", { name: new RegExp(`^${label(tuesday)}, 2 sesiones`) }).click({ position: { x: 12, y: 12 } });
   await st.getByRole("region", { name: "Día elegido" }).getByRole("link", { name: /Fuerza base \(Sofía\)/ }).click();

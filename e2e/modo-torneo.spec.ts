@@ -123,7 +123,7 @@ test("modo torneo: el entrenador aprueba y el alumno ve su semana de torneo", as
   await expect(kit).toContainText("Consejos para el torneo");
   await expect(kit).toContainText("dormí bien");
   await expect(stPage.getByText(/\bIA\b|Claude|[Ii]nteligencia artificial/)).toHaveCount(0);
-  await expect(stPage.getByText("Entrenamiento de hoy")).toBeVisible();
+  await expect(stPage.getByTestId("entrenamiento-hoy")).toBeVisible();
   if (SHOTS) {
     await stPage.setViewportSize({ width: stPage.viewportSize()!.width, height: 1500 });
     await stPage.waitForTimeout(1200);
