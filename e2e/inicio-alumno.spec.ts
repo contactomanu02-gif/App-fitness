@@ -5,7 +5,8 @@ import { addDays, isoDow, mondayOf, todayISO } from "../src/lib/dates";
 const PASSWORD = "clave-segura-123";
 const SHOTS = process.env.SHOTS_DIR;
 
-/** Alumno con sesiones asignadas ciertos días de la semana (las semanas anteriores, hechas). */
+/** Alumno con sesiones asignadas ciertos días de la semana (las semanas anteriores, hechas).
+ *  Incluye la semana que viene: si no, un domingo ya no queda ningún «próximo entrenamiento». */
 async function athleteWith(name: string, weekdays: number[], comp: boolean) {
   const today = todayISO();
   const monday = mondayOf(today);
@@ -24,7 +25,7 @@ async function athleteWith(name: string, weekdays: number[], comp: boolean) {
     p_workout: w!.id,
     p_data: { name: "Fuerza B", est_duration_min: 60, intensity_pct: 75, items: exs!.map((e) => ({ exercise_id: e.id, sets: "3", reps: "8" })) },
   });
-  const { error } = await coach.client.rpc("assign_workout", { p_workout: w!.id, p_athletes: [ath!.id], p_start: addDays(monday, -21), p_weekdays: weekdays, p_weeks: 4 });
+  const { error } = await coach.client.rpc("assign_workout", { p_workout: w!.id, p_athletes: [ath!.id], p_start: addDays(monday, -21), p_weekdays: weekdays, p_weeks: 5 });
   expect(error).toBeNull();
   await admin.from("scheduled_workouts").update({ status: "done", duration_min: 55, session_rpe: 7 }).eq("athlete_id", ath!.id).lt("date", today);
   if (comp)

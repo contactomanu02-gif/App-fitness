@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { DAYS, LEVELS, type SportField } from "@/lib/shared/athletes";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
+import { LegalConsent } from "@/components/legal/legal-page";
+import { PrivacyBody, TermsBody } from "@/components/legal/contenido";
 import { checkAccount, registerAthlete } from "./actions";
 
 type Sport = { id: string; name: string; slug: string; fields: SportField[] };
@@ -341,10 +343,7 @@ export function JoinWizard({ code, orgName, sports, loggedInEmail }: { code: str
               ) : null}
             </div>
           ) : null}
-          <label className="flex items-start gap-3 rounded-2xl border border-border bg-card p-3 text-sm">
-            <input type="checkbox" name="consent" value="1" required className="mt-0.5 h-5 w-5 accent-[var(--accent)]" />
-            <span>Confirmo que los datos son correctos y acepto que mi entrenador los use para armar mi entrenamiento.</span>
-          </label>
+          <LegalConsent terms={<TermsBody compact />} privacy={<PrivacyBody compact />} />
         </div>
 
         <div className="flex gap-3 pt-2">

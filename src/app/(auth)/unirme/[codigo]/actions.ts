@@ -63,7 +63,7 @@ export async function registerAthlete(code: string, _: JoinState, form: FormData
     sessions_per_week: form.get("sessions_per_week"),
   });
   if (!data.success) return { error: data.error.issues[0].message, step: 2 };
-  if (!form.get("consent")) return { error: "Para seguir tenés que aceptar que tu entrenador use estos datos.", step: 4 };
+  if (!form.get("consent")) return { error: "Para seguir tenés que aceptar los términos y condiciones.", step: 4 };
   const sport = fields.length ? sportValuesFromForm(form, fields) : { values: {}, errors: [] };
   if (sport.errors.length) return { error: sport.errors[0], step: 3 };
 

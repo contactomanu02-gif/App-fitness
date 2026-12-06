@@ -86,6 +86,7 @@ test("recorrido completo: entrenador, alumno, invitación, lesiones y grupos", a
   await expect(student.getByText("te invitó a entrenar")).toBeVisible();
   await student.getByLabel("Contraseña", { exact: true }).fill(PASSWORD);
   await student.getByLabel("Repetila").fill(PASSWORD);
+  await student.getByLabel("Acepto los términos y condiciones").check();
   await student.getByRole("button", { name: "Crear mi cuenta" }).click();
   await expect(student).toHaveURL(/\/app$/);
   await expect(student.getByRole("heading", { name: "Juan" })).toBeVisible();

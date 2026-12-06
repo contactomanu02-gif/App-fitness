@@ -62,7 +62,7 @@ for (const sp of SPORTS) {
 
     // 4. Salud
     await page.getByText("No", { exact: true }).click();
-    await page.getByLabel(/Confirmo que los datos/).check();
+    await page.getByLabel("Acepto los términos y condiciones").check();
     await page.getByRole("button", { name: "Terminar registro" }).click();
     await page.waitForURL(/\/app\?bienvenida=1/);
     await expect(page.getByText("¡Listo, ya estás registrado!")).toBeVisible();

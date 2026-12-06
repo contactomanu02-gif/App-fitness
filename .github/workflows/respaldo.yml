@@ -1,6 +1,7 @@
 # Copia de seguridad diaria de la app: base de datos completa + fotos (Storage).
 # - Todo sale en un solo archivo CIFRADO con la frase BACKUP_PASSPHRASE (el repositorio es público).
-# - Se guarda en la pestaña Actions: 30 días las diarias, 90 días la del día 1 de cada mes.
+# - Se guarda en la pestaña Actions: 30 días las diarias; 90 días (el máximo) la de cada
+#   domingo y la del día 1 de cada mes. Así siempre hay unas 13 copias semanales a mano.
 # - Cada día se PRUEBA: la copia se restaura en una base de Supabase vacía dentro de GitHub
 #   y se comprueba que tenga exactamente las mismas filas y archivos que la original.
 # Cómo restaurar: ver RESPALDO.md.
@@ -100,7 +101,8 @@ jobs:
             -o "$GITHUB_WORKSPACE/$nombre.tgz.gpg" respaldo.tgz
           rm -rf r respaldo.tgz
           echo "nombre=$nombre" >> "$GITHUB_OUTPUT"
-          if [ "$(date +%d)" = "01" ]; then echo "dias=90" >> "$GITHUB_OUTPUT"; else echo "dias=30" >> "$GITHUB_OUTPUT"; fi
+          # Corre 7:17 UTC, que también es domingo en Argentina.
+          if [ "$(date -u +%d)" = "01" ] || [ "$(date -u +%u)" = "7" ]; then echo "dias=90" >> "$GITHUB_OUTPUT"; else echo "dias=30" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/upload-artifact@v4
         if: env.BACKUP_PASSPHRASE != ''
         with:

@@ -1,0 +1,144 @@
+# Control de seguridad de la app PUBLICADA (producción). Solo mira, no cambia nada.
+# 1) La base real: RLS activado en todas las tablas, nada abierto sin iniciar sesión,
+#    ningún depósito de archivos público (scripts/seguridad/revisar.sql).
+# 2) Desde afuera, sin iniciar sesión: ninguna tabla devuelve datos.
+# 3) La app que se descarga en el celular no contiene la clave secreta (service_role).
+# 4) Recomendaciones de seguridad de Supabase (las de nivel ERROR hacen fallar el control).
+# El repositorio es público: el informe muestra solo nombres de tablas y cantidades, nunca datos.
+# Si algo falla, el control queda en rojo y GitHub manda un mail.
+name: Control de seguridad
+
+on:
+  schedule:
+    - cron: "30 20 * * 0" # domingos 17:30 en Argentina (antes del control semanal)
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths: [".github/workflows/seguridad.yml", "scripts/seguridad/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seguridad
+  cancel-in-progress: false
+
+env:
+  SUPABASE_PROJECT_ID: jixprysxcuyzpvreohgi
+  SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+  APP_URL: ${{ vars.SITE_URL || 'https://app.fitness-approach-app.workers.dev' }}
+
+jobs:
+  seguridad:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 1) Reglas de la base de producción
+        run: |
+          api="https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID"
+          jq -n --rawfile q scripts/seguridad/revisar.sql '{query: $q, read_only: true}' > body.json
+          r=$(curl -sS -f -X POST "$api/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+                -H "Content-Type: application/json" --data @body.json | jq -c '.[0].problemas')
+          echo "$r" | jq -r '.[]'
+          [ "$r" = "[]" ] || { echo "::error::La base de producción tiene problemas de seguridad (arriba)."; exit 1; }
+          echo "✅ Todas las tablas con RLS, nada abierto sin sesión, archivos privados."
+
+      - name: 2) Sin iniciar sesión no se ve ningún dato
+        run: |
+          api="https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID"
+          jq -n '{query: "select coalesce(json_agg(c.relname order by c.relname), $$[]$$) as t from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = $$public$$ and c.relkind = $$r$$", read_only: true}' > body.json
+          tablas=$(curl -sS -f -X POST "$api/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+                     -H "Content-Type: application/json" --data @body.json | jq -r '.[0].t[]')
+          keys=$(curl -sS -f "$api/api-keys" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN")
+          anon=$(echo "$keys" | jq -r '[.[] | select(.name=="anon" or .type=="publishable") | .api_key][0]')
+          echo "::add-mask::$anon"
+          malas=0; n=0
+          for t in $tablas; do
+            n=$((n+1))
+            body=$(curl -sS "https://$SUPABASE_PROJECT_ID.supabase.co/rest/v1/$t?select=*&limit=1" -H "apikey: $anon" -H "Authorization: Bearer $anon")
+            if echo "$body" | jq -e 'type == "array" and length > 0' > /dev/null 2>&1; then
+              echo "::error::La tabla $t devuelve datos sin iniciar sesión."; malas=$((malas+1))
+            fi
+          done
+          [ "$malas" = 0 ] || exit 1
+          echo "✅ $n tablas probadas desde afuera: ninguna devuelve datos sin iniciar sesión."
+
+      - name: 3) La clave secreta no está en la app del celular
+        run: |
+          api="https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID"
+          keys=$(curl -sS -f "$api/api-keys?reveal=true" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN")
+          mkdir -p js && cd js
+          echo "$keys" | jq -r '.[] | select(.name=="service_role" or .type=="secret") | .api_key | select(. != null and . != "")' > secretas.txt
+          while read -r k; do echo "::add-mask::$k"; done < secretas.txt
+          [ -s secretas.txt ] || { echo "::error::No se pudo leer la clave secreta para comparar."; exit 1; }
+          for p in / /ingresar /acceso/alumno /acceso/entrenador; do
+            curl -sS -L "$APP_URL$p" >> paginas.html || true
+          done
+          grep -oE '/_next/static/[^"'"'"' ]+\.js' paginas.html | sort -u > rutas.txt
+          [ -s rutas.txt ] || { echo "::error::No se encontraron archivos de la app para revisar."; exit 1; }
+          while read -r u; do curl -sS "$APP_URL$u" >> app.js; echo >> app.js; done < rutas.txt
+          for f in sw.js manifest.webmanifest; do curl -sS "$APP_URL/$f" >> app.js 2>/dev/null || true; done
+          echo "Archivos revisados: $(wc -l < rutas.txt) ($(du -k app.js | cut -f1) KB)"
+          if grep -F -q -f secretas.txt app.js paginas.html; then
+            echo "::error::¡La clave secreta de Supabase aparece en la app que se descarga!"; exit 1
+          fi
+          if grep -q -E 'sb_secret_|SUPABASE_SERVICE_ROLE_KEY' app.js paginas.html; then
+            echo "::error::Hay rastros de una clave secreta en la app que se descarga."; exit 1
+          fi
+          echo "✅ La clave secreta no está en la app (solo vive en el servidor)."
+
+      - name: 4) Recomendaciones de seguridad de Supabase
+        run: |
+          r=$(curl -sS "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/advisors/security" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" || echo '{}')
+          if ! echo "$r" | jq -e '.lints' > /dev/null 2>&1; then echo "Supabase no devolvió recomendaciones (se saltea)."; exit 0; fi
+          echo "$r" | jq -r '.lints[] | "- [\(.level)] \(.title): \(.metadata.name // .metadata.table // "")"' | sort | uniq
+          errores=$(echo "$r" | jq '[.lints[] | select(.level=="ERROR")] | length')
+          [ "$errores" = 0 ] || { echo "::error::Supabase marca $errores problemas graves de seguridad (arriba)."; exit 1; }
+          echo "✅ Sin problemas graves según Supabase ($(echo "$r" | jq '.lints | length') recomendaciones menores)."
+
+      - name: 5) Todas las migraciones del repositorio están aplicadas, y ninguna más
+        run: |
+          jq -n '{query: "select coalesce(json_agg(version order by version), $$[]$$) as v from supabase_migrations.schema_migrations", read_only: true}' > body.json
+          remotas=$(curl -sS -f -X POST "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/database/query" \
+                      -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data @body.json | jq -r '.[0].v[]' | sort)
+          locales=$(ls supabase/migrations | sed -E 's/^([0-9]+)_.*/\1/' | sort)
+          solo_prod=$(comm -13 <(echo "$locales") <(echo "$remotas"))
+          pendientes=$(comm -23 <(echo "$locales") <(echo "$remotas"))
+          echo "Migraciones: $(echo "$locales" | wc -l) en el repositorio, $(echo "$remotas" | wc -l) aplicadas en producción."
+          if [ -n "$solo_prod" ]; then echo "::error::Producción tiene migraciones que no están en el repositorio: $solo_prod"; exit 1; fi
+          if [ -n "$pendientes" ]; then
+            if [ "${{ github.ref }}" = "refs/heads/main" ]; then echo "::error::Hay migraciones sin aplicar en producción: $pendientes"; exit 1; fi
+            echo "Pendientes de publicar (normal en una rama): $pendientes"
+          fi
+          echo "✅ La base de producción tiene exactamente las migraciones del repositorio."
+
+  estructura:
+    # Compara la estructura real de producción (tablas, reglas, funciones) con la que arman las
+    # migraciones desde cero. Si alguien cambió algo a mano en el panel de Supabase, aparece acá.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.4.0
+      - name: 6) La base se puede recrear desde cero con las migraciones
+        run: |
+          supabase link --project-ref "$SUPABASE_PROJECT_ID" > /dev/null
+          supabase db diff --linked --schema public -f cambios_a_mano > diff.log 2>&1 || { tail -n 30 diff.log; exit 1; }
+          f=$(ls supabase/migrations/*_cambios_a_mano.sql 2>/dev/null | head -1 || true)
+          # rls_auto_enable la crea Supabase (opción «activar RLS automáticamente» del panel): no es nuestra.
+          [ -n "$f" ] && perl -00 -i -ne 'print unless /rls_auto_enable|check_function_bodies/' "$f"
+          if [ -n "$f" ] && grep -vE '^\s*(--.*)?$' "$f" > /dev/null; then
+            echo "Diferencias entre producción y las migraciones:"; cat "$f"
+            if [ "${{ github.ref }}" = "refs/heads/main" ]; then
+              echo "::error::La base de producción tiene cambios que no están en las migraciones."; exit 1
+            fi
+            echo "(En una rama es normal si trae migraciones nuevas todavía no publicadas.)"
+          else
+            echo "✅ Producción coincide con las migraciones: la base se puede recrear desde cero."
+          fi

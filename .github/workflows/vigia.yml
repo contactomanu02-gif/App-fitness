@@ -1,0 +1,69 @@
+# Vigía: cada 15 minutos revisa que la app y la base de datos respondan.
+# Si algo no responde (dos intentos seguidos, separados 1 minuto), abre un aviso (issue)
+# «La app no responde» en GitHub: GitHub te manda un mail. Cuando vuelve, cierra el aviso
+# con otro mail. Gratis (repositorio público). Solo mira, no cambia nada.
+# GitHub a veces atrasa estas tareas unos minutos: es un vigía «de cada tanto», no al segundo.
+name: Vigía
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths: [".github/workflows/vigia.yml"]
+
+permissions:
+  issues: write
+  contents: read
+
+concurrency:
+  group: vigia
+  cancel-in-progress: true
+
+env:
+  SUPABASE_PROJECT_ID: jixprysxcuyzpvreohgi
+  APP_URL: ${{ vars.SITE_URL || 'https://app.fitness-approach-app.workers.dev' }}
+  GH_TOKEN: ${{ github.token }}
+  REPO: ${{ github.repository }}
+
+jobs:
+  vigia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Revisar la app y la base
+        id: revisar
+        run: |
+          revisar() {
+            fallas=""
+            for p in /ingresar /acceso/alumno; do
+              code=$(curl -s -o /dev/null -m 20 -w '%{http_code}' "$APP_URL$p")
+              [ "$code" = "200" ] || fallas="$fallas La app no abre $p (código $code)."
+            done
+            # La API de la base responde (sin clave contesta 401: está viva; 5xx o sin respuesta: caída).
+            code=$(curl -s -o /dev/null -m 20 -w '%{http_code}' "https://$SUPABASE_PROJECT_ID.supabase.co/rest/v1/")
+            case "$code" in 2*|401|403) ;; *) fallas="$fallas La base de datos no responde (código $code)." ;; esac
+            code=$(curl -s -o /dev/null -m 20 -w '%{http_code}' "https://$SUPABASE_PROJECT_ID.supabase.co/auth/v1/health")
+            case "$code" in 2*|401) ;; *) fallas="$fallas El inicio de sesión no responde (código $code)." ;; esac
+            echo "$fallas"
+          }
+          f=$(revisar)
+          if [ -n "$f" ]; then echo "Primer intento:$f"; sleep 60; f=$(revisar); fi
+          if [ -n "$f" ]; then echo "::error::$f"; echo "fallas=$f" >> "$GITHUB_OUTPUT"; else echo "✅ Todo responde."; fi
+
+      - name: Avisar o cerrar el aviso
+        run: |
+          abierto=$(gh issue list -R "$REPO" --state open --label caida --json number --jq '.[0].number // empty' 2>/dev/null || true)
+          ahora=$(TZ=America/Argentina/Buenos_Aires date '+%d/%m %H:%M')
+          if [ -n "${{ steps.revisar.outputs.fallas }}" ]; then
+            if [ -z "$abierto" ]; then
+              gh label create caida -R "$REPO" --color B60205 --description "La app no responde" 2>/dev/null || true
+              gh issue create -R "$REPO" --label caida --title "🚨 La app no responde" --body "$ahora (hora de Argentina): ${{ steps.revisar.outputs.fallas }}
+
+          Qué hacer: abrir la app en el celular. Si no anda, revisar https://status.supabase.com y https://www.cloudflarestatus.com (puede ser una caída de ellos). Este aviso se cierra solo cuando la app vuelve."
+            fi
+            exit 1
+          elif [ -n "$abierto" ]; then
+            gh issue close "$abierto" -R "$REPO" --comment "✅ $ahora: la app volvió a responder."
+          fi

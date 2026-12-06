@@ -180,6 +180,7 @@ test("asignar planificación y sesiones, calendario del entrenador y del alumno"
   await st.goto(invite);
   await st.getByLabel("Contraseña", { exact: true }).fill(PASSWORD);
   await st.getByLabel("Repetila").fill(PASSWORD);
+  await st.getByLabel("Acepto los términos y condiciones").check();
   await st.getByRole("button", { name: "Crear mi cuenta" }).click();
   await expect(st).toHaveURL(/\/app$/);
   await expect(st.getByText(/Hoy descansás|Entrenamiento de hoy/)).toBeVisible();
