@@ -21,6 +21,20 @@ export function tournamentWeeks(events: { start_date: string; end_date: string }
   return set;
 }
 
+/**
+ * Semanas de torneo (pedido de Manu 2026-12-06): registrar el entrenamiento es opcional.
+ * Lo que no se hizo o no se registró esa semana no cuenta como falta, no baja el cumplimiento y no se pinta en rojo.
+ * Lo que sí se hizo suma igual.
+ */
+export function isOptional(r: Row, torneos?: Set<string>) {
+  return !!torneos?.size && !isDone(r.status) && torneos.has(mondayOf(r.date));
+}
+
+/** Las sesiones que cuentan para el cumplimiento (saca las opcionales de semanas de torneo). */
+export function countable<T extends Row>(rows: T[], torneos?: Set<string>) {
+  return torneos?.size ? rows.filter((r) => !isOptional(r, torneos)) : rows;
+}
+
 // Sesiones agrupadas por lunes, calculado una sola vez por lista (el servidor tiene poco tiempo de CPU).
 const buckets = new WeakMap<Row[], Map<string, Row[]>>();
 function byWeek(rows: Row[]) {

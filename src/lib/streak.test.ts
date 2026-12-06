@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { achievements, fireLevel, fireSummary, newlyUnlocked, nextMilestone, tournamentWeeks, weekMessage, weekState, weekStreak } from "@/lib/streak";
+import { achievements, countable, isOptional, fireLevel, fireSummary, newlyUnlocked, nextMilestone, tournamentWeeks, weekMessage, weekState, weekStreak } from "@/lib/streak";
 
 const today = "2026-11-26"; // jueves
 const done = (date: string) => ({ date, status: "done" });
@@ -78,5 +78,16 @@ describe("semanas de torneo", () => {
     const ok = fireSummary(rows.map((r) => (r.date === "2026-11-24" ? { ...r, status: "done" } : r)), today, t);
     expect(ok.week).toMatchObject({ state: "open", torneo: true });
     expect(weekMessage(ok)).toContain("si hacés las 2 sesiones suma");
+  });
+});
+
+describe("sesiones opcionales en semanas de torneo", () => {
+  it("solo lo no hecho de una semana de torneo es opcional", () => {
+    const t = new Set(["2026-12-07"]);
+    expect(isOptional({ date: "2026-12-09", status: "planned" }, t)).toBe(true);
+    expect(isOptional({ date: "2026-12-09", status: "skipped" }, t)).toBe(true);
+    expect(isOptional({ date: "2026-12-09", status: "done" }, t)).toBe(false);
+    expect(isOptional({ date: "2026-12-02", status: "planned" }, t)).toBe(false);
+    expect(countable([{ date: "2026-12-09", status: "planned" }, { date: "2026-12-10", status: "partial" }], t)).toHaveLength(1);
   });
 });

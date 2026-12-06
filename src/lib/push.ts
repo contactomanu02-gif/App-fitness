@@ -1,7 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { generateVapidKeys, sendPush, type PushMessage, type VapidKeys } from "@/lib/webpush";
-import { argentinaHour, todayISO } from "@/lib/dates";
+import { addDays, argentinaHour, mondayOf, todayISO } from "@/lib/dates";
 import { siteUrl } from "@/lib/utils";
 
 type Admin = ReturnType<typeof createAdminClient>;
@@ -82,13 +82,13 @@ export function pendingMessage(firstName: string, sessions: { id: string; name: 
   };
 }
 
-type Pending = Map<string, { firstName: string; sessions: { id: string; name: string }[] }>;
+type Pending = Map<string, { athleteId: string; firstName: string; sessions: { id: string; name: string }[] }>;
 
 /** Alumnos con cuenta y sesión de hoy sin marcar, agrupados por usuario. */
 async function pendingToday(admin: Admin, today: string, orgIds?: string[]): Promise<Pending> {
   let q = admin
     .from("scheduled_workouts")
-    .select("id, status, workouts(name), programs(status), athletes!inner(first_name, user_id, status)")
+    .select("id, status, workouts(name), programs(status), athletes!inner(id, first_name, user_id, status)")
     .eq("date", today)
     .eq("status", "planned")
     .not("athletes.user_id", "is", null);
@@ -96,11 +96,11 @@ async function pendingToday(admin: Admin, today: string, orgIds?: string[]): Pro
   const { data } = await q;
   const byUser: Pending = new Map();
   for (const s of data ?? []) {
-    const a = s.athletes as unknown as { first_name: string; user_id: string; status?: string };
+    const a = s.athletes as unknown as { id: string; first_name: string; user_id: string; status?: string };
     const program = s.programs as unknown as { status: string } | null;
     if (program && program.status !== "active") continue;
     if (a.status && a.status !== "active") continue;
-    const entry = byUser.get(a.user_id) ?? { firstName: a.first_name, sessions: [] };
+    const entry = byUser.get(a.user_id) ?? { athleteId: a.id, firstName: a.first_name, sessions: [] };
     entry.sessions.push({ id: s.id, name: (s.workouts as unknown as { name: string } | null)?.name ?? "tu sesión" });
     byUser.set(a.user_id, entry);
   }
@@ -132,6 +132,19 @@ export async function sendPendingReminders(now = new Date()) {
   const orgIds = (orgs ?? []).map((o) => o.id);
   if (!orgIds.length) return { orgs: 0, athletes: 0, sent: 0 };
   const byUser = await pendingToday(admin, today, orgIds);
+  // Semana de torneo: registrar es opcional, así que no se le recuerda «no la marcaste».
+  if (byUser.size) {
+    const monday = mondayOf(today);
+    const { data: comps } = await admin
+      .from("calendar_events")
+      .select("athlete_id")
+      .eq("kind", "torneo")
+      .in("athlete_id", [...byUser.values()].map((e) => e.athleteId))
+      .gte("end_date", monday)
+      .lte("start_date", addDays(monday, 6));
+    const inTorneo = new Set((comps ?? []).map((c) => c.athlete_id));
+    for (const [userId, e] of byUser) if (inTorneo.has(e.athleteId)) byUser.delete(userId);
+  }
   let sent = 0;
   for (const [userId, e] of byUser) sent += await pushToUsers([userId], pendingMessage(e.firstName, e.sessions), admin);
   return { orgs: orgIds.length, athletes: byUser.size, sent };

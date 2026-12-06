@@ -26,6 +26,8 @@ export type CalSession = {
   items: number;
   /** Calendario general del entrenador: de quién es. */
   athlete?: string;
+  /** Semana de torneo y no hecha: registrarla es opcional (no se pinta en rojo). */
+  optional?: boolean;
 };
 export type CalEvent = {
   id: string;
@@ -50,9 +52,10 @@ const EVENT_TONE: Record<string, string> = {
 };
 
 /** Compu: color suave de fondo del día según lo que tiene (la competencia manda). */
-function dayTone(sessions: CalSession[], events: CalEvent[]) {
+function dayTone(sessions: CalSession[], events: CalEvent[], past: boolean) {
   if (events.some((e) => e.kind === "torneo")) return "md:bg-amber-400/25 md:dark:bg-amber-400/20";
   if (sessions.length && sessions.every((s) => s.status === "done")) return "md:bg-emerald-500/20";
+  if (sessions.length && past && !sessions.some(isDone) && sessions.every((s) => s.optional)) return "md:bg-muted/60";
   if (sessions.length) return "md:bg-red-600/12 md:dark:bg-red-500/20";
   if (events.some((e) => e.kind === "viaje")) return "md:bg-sky-500/15";
   if (events.length) return "md:bg-violet-500/12";
@@ -66,8 +69,11 @@ function dayPaint(sessions: CalSession[], events: CalEvent[], past: boolean) {
   const comp = events.some((e) => e.kind === "torneo");
   const done = sessions.length > 0 && sessions.every(isDone);
   const missed = past && sessions.length > 0 && !done;
+  // Semana de torneo: lo que no se registró queda gris (es opcional), nunca en rojo.
+  const optional = missed && sessions.every((s) => isDone(s) || s.optional);
   if (comp) return { cls: "bg-amber-400 text-black", Icon: Trophy, extra: sessions.length ? (done ? Check : Dumbbell) : null };
   if (done) return { cls: "bg-emerald-600 text-white", Icon: Check, extra: null };
+  if (optional) return { cls: "bg-muted text-muted-fg", Icon: Dumbbell, extra: null };
   if (missed) return { cls: "border-2 border-dashed border-accent text-accent", Icon: X, extra: null };
   if (sessions.length) return { cls: "bg-ink text-ink-fg", Icon: Dumbbell, extra: null };
   const ev = events[0];
@@ -281,7 +287,7 @@ export function MonthCalendar({
                     <span className="block truncate font-medium">{s.athlete ?? s.name}{s.athlete ? <span className="sr-only"> · </span> : null}</span>
                     <span className="block truncate text-xs text-muted-fg">{s.athlete ? `${s.name} · ` : ""}{s.items} {s.items === 1 ? "ejercicio" : "ejercicios"}</span>
                   </span>
-                  <StatusMark status={s.status} />
+                  <StatusMark status={s.status} optional={s.optional} />
                 </Link>
               ))}
             </Card>
@@ -300,7 +306,11 @@ export function MonthCalendar({
                     {s.program ? ` · ${s.program}` : ""}
                   </p>
                 </div>
-                {s.status !== "planned" ? <Badge tone={s.status === "skipped" ? "warn" : "accent"}>{labelOf(SCHEDULE_STATUS, s.status)}</Badge> : null}
+                {s.optional && (s.status === "skipped" || s.date < today) ? (
+                  <Badge>Torneo · opcional</Badge>
+                ) : s.status !== "planned" ? (
+                  <Badge tone={s.status === "skipped" ? "warn" : "accent"}>{labelOf(SCHEDULE_STATUS, s.status)}</Badge>
+                ) : null}
               </Card>
             </Link>
           ))}
@@ -377,7 +387,7 @@ function DayCell({
       ref={setNodeRef}
       className={cn(
         "relative min-h-13 border-r border-border p-0.5 last:border-r-0 md:min-h-28 md:p-1.5",
-        dayTone(sessions, events),
+        dayTone(sessions, events, past),
         team && comp && "max-md:bg-amber-400/80",
         !inMonth && "opacity-45",
         selected && "ring-2 ring-accent ring-inset",
@@ -429,7 +439,7 @@ function DayCell({
           </div>
         ))}
         {sessions.slice(0, sessions.length > 4 ? 3 : 4).map((s) => (
-          <SessionChip key={s.id} s={s} draggable={draggable} href={sessionHref(s)} />
+          <SessionChip key={s.id} s={s} draggable={draggable} href={sessionHref(s)} past={past} />
         ))}
         {sessions.length > 4 ? <p className="pointer-events-none px-1 text-[11px] font-medium text-muted-fg">+{sessions.length - 3} más</p> : null}
       </div>
@@ -468,8 +478,9 @@ function initials(name: string) {
 }
 
 /** Tilde verde (hecha), medio (en parte), cruz (no la hizo) o puntito gris (pendiente). */
-function StatusMark({ status }: { status: string }) {
+function StatusMark({ status, optional }: { status: string; optional?: boolean }) {
   const label = labelOf(SCHEDULE_STATUS, status);
+  if (optional && status === "skipped") return <Trophy size={16} className="shrink-0 text-amber-500" aria-label={`${label} (torneo, opcional)`} />;
   if (status === "done") return <Check size={18} strokeWidth={3} className="shrink-0 text-emerald-600" aria-label={label} />;
   if (status === "partial") return <span className="shrink-0 text-sm font-bold text-emerald-600" aria-label={label}>½</span>;
   if (status === "skipped") return <X size={18} strokeWidth={3} className="shrink-0 text-accent" aria-label={label} />;
@@ -481,7 +492,7 @@ function useDroppableSafe(id: string, enabled: boolean) {
   return enabled ? d : { setNodeRef: () => {}, isOver: false };
 }
 
-function SessionChip({ s, draggable, href }: { s: CalSession; draggable: boolean; href: string }) {
+function SessionChip({ s, draggable, href, past }: { s: CalSession; draggable: boolean; href: string; past: boolean }) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: s.id, disabled: !draggable });
   return (
     <Link
@@ -491,7 +502,7 @@ function SessionChip({ s, draggable, href }: { s: CalSession; draggable: boolean
       style={transform ? { transform: `translate(${transform.x}px, ${transform.y}px)` } : undefined}
       className={cn(
         "block truncate rounded-md px-1.5 py-0.5 text-[11px] font-medium",
-        s.status === "done" ? "bg-emerald-600 text-white" : "bg-accent text-accent-fg",
+        s.status === "done" ? "bg-emerald-600 text-white" : s.optional && (s.status === "skipped" || past) ? "bg-muted text-muted-fg" : "bg-accent text-accent-fg",
         draggable && "cursor-grab touch-none",
         isDragging && "relative z-50 shadow-lg",
       )}

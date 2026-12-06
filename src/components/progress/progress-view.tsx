@@ -16,7 +16,7 @@ import {
   monthStart,
   sessionStats,
 } from "@/lib/progress";
-import { achievements, fireSummary, tournamentWeeks, type Badge } from "@/lib/streak";
+import { achievements, countable, fireSummary, tournamentWeeks, type Badge } from "@/lib/streak";
 import { Flame as FireFlame } from "./fire";
 import { cn } from "@/lib/utils";
 
@@ -40,7 +40,7 @@ export async function loadProgress(supabase: DB, athlete: { id: string; org_id: 
       .order("date"),
     supabase.from("lift_records").select("month, lift, weight_kg, reps").eq("athlete_id", athlete.id).order("month"),
     supabase.from("challenges").select("id, month, points, steps").eq("org_id", athlete.org_id).gte("month", firstMonth).lte("month", thisMonth),
-    // Torneos: esas semanas no cortan la racha.
+    // Torneos: esas semanas no cortan la racha y registrar es opcional.
     supabase
       .from("calendar_events")
       .select("start_date, end_date")
@@ -55,6 +55,8 @@ export async function loadProgress(supabase: DB, athlete: { id: string; org_id: 
     : { data: [] as { challenge_id: string }[] };
 
   const rows = sessions ?? [];
+  // Semanas de torneo: registrar es opcional; lo no hecho no cuenta como falta.
+  const counted = countable(rows, torneos);
   const liftRows = (lifts ?? []).map((l) => ({ ...l, weight_kg: Number(l.weight_kg) }));
   const doneBy = new Map<string, number>();
   for (const l of logs ?? []) doneBy.set(l.challenge_id, (doneBy.get(l.challenge_id) ?? 0) + 1);
@@ -62,7 +64,7 @@ export async function loadProgress(supabase: DB, athlete: { id: string; org_id: 
 
   const scoreFor = (month: string) => {
     const end = month === thisMonth ? today : addDays(`${shiftMonth(month.slice(0, 7), 1)}-01`, -1);
-    const s = sessionStats(rows.filter((r) => r.date >= month && r.date <= end), today);
+    const s = sessionStats(counted.filter((r) => r.date >= month && r.date <= end), today);
     const share = challengeShare(chs.filter((c) => c.month === month), doneBy);
     const loaded = liftRows.some((l) => l.month === month);
     return { ...monthScore({ sessionPct: s.pct, challengeFraction: share.fraction, liftsLoaded: loaded, liftsImproved: improvedThisMonth(liftRows, month) }), stats: s, share, loaded };
@@ -70,7 +72,7 @@ export async function loadProgress(supabase: DB, athlete: { id: string; org_id: 
 
   const current = scoreFor(thisMonth);
   const history = Array.from({ length: 6 }, (_, i) => `${shiftMonth(thisMonth.slice(0, 7), i - 5)}-01`).map((m) => ({ month: m, ...scoreFor(m) }));
-  const all = sessionStats(rows, today);
+  const all = sessionStats(counted, today);
   const trends = liftTrends(liftRows);
   const finishedAll = challengeShare(chs, doneBy).finished;
   const badgesFor = (list: typeof rows, f: ReturnType<typeof fireSummary>) => {
@@ -93,7 +95,7 @@ export async function loadProgress(supabase: DB, athlete: { id: string; org_id: 
     const f = fireSummary(prev, today, torneos);
     before = { fire: f, badges: badgesFor(prev, f) };
   }
-  return { today, thisMonth, current, history, all, streak: fire.streak, bestStreak: fire.best, fire, before, weeks: weeklyCompliance(rows, today, 8), trends, badges, liftRows };
+  return { today, thisMonth, current, history, all, streak: fire.streak, bestStreak: fire.best, fire, before, weeks: weeklyCompliance(rows, today, 8, torneos), trends, badges, liftRows };
 }
 
 export type Progress = Awaited<ReturnType<typeof loadProgress>>;
@@ -294,7 +296,7 @@ export function ProgressView({ p, liftsSlot, coach }: { p: Progress; liftsSlot?:
           <div>
             <p className="mb-1 text-sm font-medium">Cumplimiento por semana · últimas 8</p>
             <BarChart
-              data={p.weeks.map((w) => ({ label: `${Number(w.start.slice(8))}/${Number(w.start.slice(5, 7))}`, value: w.pct, detail: w.due ? `${w.pct}% · ${w.done} de ${w.due}` : "Sin sesiones" }))}
+              data={p.weeks.map((w) => ({ label: `${Number(w.start.slice(8))}/${Number(w.start.slice(5, 7))}`, value: w.pct, detail: w.due ? `${w.pct}% · ${w.done} de ${w.due}${w.torneo ? " · torneo" : ""}` : w.torneo ? "Semana de torneo (opcional)" : "Sin sesiones" }))}
               unit="%"
               label="Cumplimiento semanal"
               valueLabel="Cumplimiento"

@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Bandage, Check, ChevronLeft, Gauge } from "lucide-react";
+import { Bandage, Check, ChevronLeft, Gauge, Trophy } from "lucide-react";
 import { Ring } from "@/components/ui/ring";
 import { requireStaff } from "@/lib/session";
 import { Badge, Card, CardHeader } from "@/components/ui/card";
 import { BarChart, LineChart } from "@/components/charts/simple-charts";
 import { addDays, mondayOf, shortDate, todayISO } from "@/lib/dates";
 import { adherence, weeklyCompliance } from "@/lib/adherence";
+import { isOptional, tournamentWeeks } from "@/lib/streak";
 import { SCHEDULE_STATUS } from "@/lib/calendar";
 import { labelOf } from "@/lib/athletes";
 import { cn, fullName } from "@/lib/utils";
@@ -27,7 +28,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const firstMonday = addDays(mondayOf(today), -7 * 11);
   const from = firstMonday;
 
-  const [{ data: athlete }, { data: rows }, { data: logs }, { data: maxLogs }, { data: tests }, load] = await Promise.all([
+  const [{ data: athlete }, { data: rows }, { data: logs }, { data: maxLogs }, { data: tests }, load, { data: comps }] = await Promise.all([
     supabase.from("athletes").select("id, first_name, last_name").eq("id", id).eq("org_id", org.id).maybeSingle(),
     supabase
       .from("scheduled_workouts")
@@ -50,11 +51,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       .limit(400),
     supabase.from("max_test_results").select("exercise_id, weight_kg, reps, est_max_kg, max_tests(tested_on), exercises(name)").eq("athlete_id", id),
     loadWeeklyLoad(supabase, id, today),
+    // Semanas de torneo: registrar es opcional (lo no hecho no es falta ni se pinta en rojo).
+    supabase.from("calendar_events").select("start_date, end_date").eq("athlete_id", id).eq("kind", "torneo").gte("end_date", from).lte("start_date", today),
   ]);
   if (!athlete) notFound();
   const list = rows ?? [];
-  const weeks = weeklyCompliance(list, today, 8);
-  const last14 = adherence(list, addDays(today, -13), today, today);
+  const torneos = tournamentWeeks(comps ?? []);
+  const optional = (r: { date: string; status: string }) => isOptional(r, torneos);
+  const weeks = weeklyCompliance(list, today, 8, torneos);
+  const last14 = adherence(list, addDays(today, -13), today, today, torneos);
   const closed = list.filter((r) => r.status === "done" || r.status === "partial");
   const rpeSeries = closed.filter((r) => r.session_rpe !== null).slice(-16);
 
@@ -132,6 +137,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 {l}
               </li>
             ))}
+            {torneos.size ? (
+              <li className="flex items-center gap-1">
+                <Trophy size={11} className="text-amber-500" aria-hidden />
+                torneo (opcional)
+              </li>
+            ) : null}
           </ul>
         </div>
         <div className="mt-3 grid grid-cols-[14px_repeat(12,minmax(0,1fr))] gap-[3px]">
@@ -141,15 +152,28 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               {Array.from({ length: 12 }, (_, w) => {
                 const date = addDays(firstMonday, w * 7 + row);
                 const day = byDay.get(date) ?? [];
-                const st = day.length ? (day.every((r) => r.status === "done") ? "done" : day.some((r) => r.status === "done" || r.status === "partial") ? "partial" : day.some((r) => r.status === "skipped") || date < today ? "miss" : "next") : date > today ? "future" : "none";
-                const tone = { done: "bg-emerald-600", partial: "bg-amber-400", miss: "bg-accent", next: "border border-dashed border-muted-fg", future: "bg-muted/50", none: "bg-muted" }[st];
+                const st = day.length
+                  ? day.every((r) => r.status === "done")
+                    ? "done"
+                    : day.some((r) => r.status === "done" || r.status === "partial")
+                      ? "partial"
+                      : day.some((r) => r.status === "skipped") || date < today
+                        ? day.every(optional)
+                          ? "torneo"
+                          : "miss"
+                        : "next"
+                  : date > today
+                    ? "future"
+                    : "none";
+                const tone = { done: "bg-emerald-600", partial: "bg-amber-400", miss: "bg-accent", torneo: "bg-muted", next: "border border-dashed border-muted-fg", future: "bg-muted/50", none: "bg-muted" }[st];
                 const pain = day.some((r) => r.pain);
                 return (
                   <span
                     key={w}
                     className={cn("relative h-5 rounded-[2px] sm:h-6", tone, date === today && "outline-2 outline-offset-1 outline-fg")}
-                    title={`${shortDate(date)}${day.length ? `: ${day.map((r) => `${r.workouts?.name ?? "Sesión"} (${r.status === "planned" ? (date < today ? "sin registrar" : "pendiente") : labelOf(SCHEDULE_STATUS, r.status).toLowerCase()})`).join(", ")}` : ""}${pain ? " · con dolor" : ""}`}
+                    title={`${shortDate(date)}${day.length ? `: ${day.map((r) => `${r.workouts?.name ?? "Sesión"} (${r.status === "planned" ? (date < today ? (optional(r) ? "torneo, opcional" : "sin registrar") : "pendiente") : labelOf(SCHEDULE_STATUS, r.status).toLowerCase()})`).join(", ")}` : ""}${pain ? " · con dolor" : ""}`}
                   >
+                    {st === "torneo" ? <Trophy size={11} className="absolute inset-0 m-auto text-amber-500" aria-hidden /> : null}
                     {pain ? <span className="absolute top-0.5 right-0.5 h-1.5 w-1.5 rounded-full bg-white" aria-hidden /> : null}
                   </span>
                 );
@@ -170,8 +194,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 <Link href={`/panel/rutinas/sesion/${r.workout_id}`} className="block px-5 py-3 hover:bg-muted/60">
                   <div className="flex items-center justify-between gap-3">
                     <p className="truncate font-medium">{r.workouts?.name}</p>
-                    <Badge tone={r.status === "planned" ? "warn" : r.status === "skipped" ? "warn" : "accent"}>
-                      {r.status === "planned" ? "Sin registrar" : labelOf(SCHEDULE_STATUS, r.status)}
+                    <Badge tone={optional(r) ? "neutral" : r.status === "planned" ? "warn" : r.status === "skipped" ? "warn" : "accent"}>
+                      {r.status === "planned" ? (optional(r) ? "Torneo · opcional" : "Sin registrar") : labelOf(SCHEDULE_STATUS, r.status)}
                     </Badge>
                   </div>
                   <p className="text-sm text-muted-fg">
@@ -248,7 +272,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               label="Cumplimiento semanal"
               valueLabel="Cumplimiento"
               unit="%"
-              data={weeks.map((w) => ({ label: shortDate(w.start).split(" ")[1], value: w.pct, detail: w.pct === null ? "Sin sesiones" : `${w.pct}% (${w.done} de ${w.due})` }))}
+              data={weeks.map((w) => ({ label: shortDate(w.start).split(" ")[1], value: w.pct, detail: w.pct === null ? (w.torneo ? "Semana de torneo (opcional)" : "Sin sesiones") : `${w.pct}% (${w.done} de ${w.due})${w.torneo ? " · torneo" : ""}` }))}
             />
           </div>
         </Card>

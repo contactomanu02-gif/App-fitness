@@ -121,6 +121,7 @@
 .rp-d-skipped { background: var(--rp-red); color: #fff; }
 .rp-d-missed { background: #fdeceb; color: var(--rp-red); box-shadow: inset 0 0 0 1.5px var(--rp-red); }
 .rp-d-pending { background: var(--rp-ink); color: #fff; }
+.rp-d-torneo { background: #e7e4dd; color: #8a867d; }
 .rp-cal-d.rp-d-comp { box-shadow: inset 0 0 0 2.5px #f59e0b; }
 .rp-cal-legend { display: flex; flex-wrap: wrap; gap: 3px 10px; margin-top: 7px; font-size: 10px; color: var(--rp-muted); }
 .rp-cal-legend li { display: inline-flex; align-items: center; gap: 4px; }
@@ -163,7 +164,7 @@
 .rp-st-done { background: #d1fae5; color: #065f46; }
 .rp-st-partial { background: #fdf3e2; color: #9a5b00; }
 .rp-st-skipped, .rp-st-missed { background: #fdeceb; color: #b3141b; }
-.rp-st-pending { background: var(--rp-soft); color: var(--rp-muted); }
+.rp-st-pending, .rp-st-torneo { background: var(--rp-soft); color: var(--rp-muted); }
 
 /* mensaje del entrenador */
 .rp-note-input {

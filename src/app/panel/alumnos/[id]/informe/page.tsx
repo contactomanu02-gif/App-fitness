@@ -4,7 +4,8 @@ import { ChevronLeft } from "lucide-react";
 import { requireStaff } from "@/lib/session";
 import { loadTests } from "@/lib/assessment-data";
 import { ensureMonthChallenges, monthChallenges } from "@/lib/progress-data";
-import { isValidMonth, monthLabel, shiftMonth, todayISO } from "@/lib/dates";
+import { addDays, isValidMonth, monthLabel, shiftMonth, todayISO } from "@/lib/dates";
+import { isOptional, tournamentWeeks } from "@/lib/streak";
 import { buildReport, defaultReportMonth, monthEnd, type ReportSession } from "@/lib/report";
 import { fullName } from "@/lib/utils";
 import { ReportSheet, type ReportAssessment } from "@/components/report/report-sheet";
@@ -43,7 +44,7 @@ export default async function Page({ params, searchParams }: Props) {
   if (!a) notFound();
 
   await ensureMonthChallenges(org.id, first);
-  const [{ data: sessions }, { data: prevSessions }, { data: lifts }, challenges, { data: evs }, tests, { data: events }, { data: injuries }] = await Promise.all([
+  const [{ data: sessions }, { data: prevSessions }, { data: lifts }, challenges, { data: evs }, tests, { data: events }, { data: injuries }, { data: torneoEvs }] = await Promise.all([
     supabase.from("scheduled_workouts").select(SESSION_COLS).eq("athlete_id", id).gte("date", first).lte("date", last).order("date"),
     supabase.from("scheduled_workouts").select(SESSION_COLS).eq("athlete_id", id).gte("date", `${prev}-01`).lte("date", monthEnd(prev)),
     supabase.from("lift_records").select("month, lift, weight_kg, reps").eq("athlete_id", id).lte("month", first).order("month"),
@@ -66,9 +67,12 @@ export default async function Page({ params, searchParams }: Props) {
       .order("start_date")
       .limit(4),
     supabase.from("injuries").select("body_area, status, limitations").eq("athlete_id", id).neq("status", "resuelta"),
+    // Semanas de torneo de este mes y el anterior: ahí registrar es opcional.
+    supabase.from("calendar_events").select("start_date, end_date").eq("athlete_id", id).eq("kind", "torneo").gte("end_date", addDays(`${prev}-01`, -7)).lte("start_date", last),
   ]);
+  const torneos = tournamentWeeks(torneoEvs ?? []);
 
-  const toRow = (r: NonNullable<typeof sessions>[number]): ReportSession => ({ ...r, name: r.workouts?.name ?? "Sesión" });
+  const toRow = (r: NonNullable<typeof sessions>[number]): ReportSession => ({ ...r, name: r.workouts?.name ?? "Sesión", optional: isOptional(r, torneos) });
   const report = buildReport({
     month,
     today,

@@ -18,6 +18,8 @@ export type ReportSession = {
   pain: boolean;
   pain_area: string | null;
   pain_level: number | null;
+  /** Semana de torneo y no hecha: registrarla era opcional (no cuenta como falta). */
+  optional?: boolean;
 };
 export type ReportLift = { month: string; lift: string; weight_kg: number; reps: number };
 export type ReportChallenge = { id: string; title: string; points: number; steps: ChallengeStep[]; done: number };
@@ -39,7 +41,7 @@ export function monthWeeks(sessions: ReportSession[], m: string, today: string) 
     const from = start < first ? first : start;
     const to = addDays(start, 6) > last ? last : addDays(start, 6);
     const cut = to < today ? to : today;
-    const due = sessions.filter((s) => s.date >= from && s.date <= cut && (s.status !== "planned" || s.date < today));
+    const due = sessions.filter((s) => !s.optional && s.date >= from && s.date <= cut && (s.status !== "planned" || s.date < today));
     const done = due.reduce((a, s) => a + (s.status === "done" ? 1 : s.status === "partial" ? 0.5 : 0), 0);
     weeks.push({
       start: from,
@@ -61,9 +63,16 @@ export const STATUS_LABEL: Record<string, string> = {
 };
 
 /** Estado como se lee en el informe: una sesión de hoy o futura sin registrar es «Pendiente». */
-export function sessionLabel(s: Pick<ReportSession, "status" | "date">, today: string) {
+export function sessionLabel(s: Pick<ReportSession, "status" | "date" | "optional">, today: string) {
+  if (statusKey(s, today) === "torneo") return "Torneo · opcional";
   if (s.status === "planned") return s.date < today ? "Sin registrar" : "Pendiente";
   return STATUS_LABEL[s.status] ?? s.status;
+}
+
+/** Clave de color de una sesión: done, partial, skipped, missed (sin registrar), pending (por venir) o torneo (opcional, no hecha). */
+export function statusKey(s: Pick<ReportSession, "status" | "date" | "optional">, today: string) {
+  if (s.optional && (s.status === "skipped" || (s.status === "planned" && s.date < today))) return "torneo";
+  return s.status === "planned" ? (s.date < today ? "missed" : "pending") : s.status;
 }
 
 /** Pesos del mes contra el control anterior, con la serie de los últimos 6 meses para el gráfico. */
@@ -93,8 +102,9 @@ export function buildReport(input: {
   challenges: ReportChallenge[];
 }) {
   const { month: m, today } = input;
-  const stats = sessionStats(input.sessions, today);
-  const prevStats = sessionStats(input.prevSessions, today);
+  // Semanas de torneo: lo no hecho es opcional y no cuenta (ni como falta ni en el porcentaje).
+  const stats = sessionStats(input.sessions.filter((s) => !s.optional), today);
+  const prevStats = sessionStats(input.prevSessions.filter((s) => !s.optional), today);
   const doneBy = new Map(input.challenges.map((c) => [c.id, c.done]));
   const share = challengeShare(input.challenges, doneBy);
   const loaded = input.lifts.some((l) => l.month === `${m}-01`);
