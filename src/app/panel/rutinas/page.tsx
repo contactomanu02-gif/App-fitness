@@ -12,6 +12,37 @@ import { maxDaysPerWeek } from "@/lib/programs";
 
 export const metadata = { title: "Rutinas" };
 
+/** % promedio de cada semana de la planificación, en orden (bloque por bloque). */
+function weekShape(blocks: { id: string; sort_order: number; created_at: string }[], workouts: { block_id: string | null; week_index: number | null; intensity_pct: number | null }[]) {
+  const order = [...blocks].sort((a, b) => a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at));
+  const out: number[] = [];
+  for (const b of order) {
+    const mine = workouts.filter((w) => w.block_id === b.id && w.week_index !== null);
+    const weeks = [...new Set(mine.map((w) => w.week_index!))].sort((x, y) => x - y);
+    for (const wk of weeks) {
+      const pcts = mine.filter((w) => w.week_index === wk && w.intensity_pct).map((w) => w.intensity_pct!);
+      out.push(pcts.length ? Math.round(pcts.reduce((a, c) => a + c, 0) / pcts.length) : 0);
+    }
+  }
+  return out;
+}
+
+function ShapeBars({ pcts }: { pcts: number[] }) {
+  if (!pcts.length || pcts.every((x) => !x)) return null;
+  const shown = pcts.slice(0, 16);
+  return (
+    <span className="flex h-10 w-16 shrink-0 items-end gap-[2px]" role="img" aria-label={`Intensidad por semana: ${shown.map((x) => (x ? `${x}%` : "sin %")).join(", ")}`}>
+      {shown.map((x, i) => (
+        <span
+          key={i}
+          className={cn("max-w-2 min-w-[3px] flex-1 -skew-x-[10deg] rounded-[1px]", x && x < 65 ? "bg-muted-fg/40" : "bg-accent")}
+          style={{ height: `${x ? Math.max(18, Math.min(100, ((x - 40) / 55) * 100)) : 12}%` }}
+        />
+      ))}
+    </span>
+  );
+}
+
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   const sessions = sp.tab === "sesiones";
@@ -21,7 +52,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const [{ data: programs }, { data: workouts }] = await Promise.all([
     supabase
       .from("programs")
-      .select("id, name, goal, tags, updated_at, program_blocks(weeks), workouts(id, est_duration_min, block_id, week_index, day_index)")
+      .select("id, name, goal, tags, updated_at, program_blocks(id, weeks, sort_order, created_at), workouts(id, est_duration_min, block_id, week_index, day_index, intensity_pct)")
       .eq("org_id", org.id)
       .is("athlete_id", null)
       .neq("status", "archived")
@@ -50,27 +81,24 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
   return (
     <div>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-[40px]">Rutinas</h1>
-          <p className="text-sm text-muted-fg">Plantillas para armar una vez y asignar muchas veces.</p>
-        </div>
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end">
-          <Link href="/panel/claude" className={buttonVariants({ variant: "outline" })}>
-            <Sparkles size={16} /> <span>Armar con Claude</span>
+      <div className="flex items-end justify-between gap-3">
+        <h1 className="text-[40px]">Rutinas</h1>
+        <div className="flex shrink-0 gap-2">
+          <Link href="/panel/claude" aria-label="Armar con Claude" title="Armar con Claude" className={buttonVariants({ variant: "outline", size: "icon" })}>
+            <Sparkles size={17} />
           </Link>
-          <Link href="/panel/rutinas/pegar" className={buttonVariants({ variant: "outline" })}>
-            <ClipboardPaste size={16} /> <span>Pegar rutina</span>
+          <Link href="/panel/rutinas/pegar" aria-label="Pegar rutina" title="Pegar rutina" className={buttonVariants({ variant: "outline", size: "icon" })}>
+            <ClipboardPaste size={17} />
           </Link>
           {!sessions ? (
-            <Link href="/panel/rutinas/nueva" className={buttonVariants({ className: "col-span-2 sm:col-auto" })}>
-              <Plus size={18} /> <span>Nueva planificación</span>
+            <Link href="/panel/rutinas/nueva" aria-label="Nueva planificación" className={buttonVariants()}>
+              <Plus size={18} /> <span aria-hidden>Nueva</span>
             </Link>
           ) : null}
         </div>
       </div>
 
-      <div className="mt-5 inline-flex rounded-2xl bg-muted p-1" role="tablist">
+      <div className="mt-4 inline-flex rounded-2xl bg-muted p-1" role="tablist">
         <Link href="/panel/rutinas" role="tab" aria-selected={!sessions} className={tabClass(!sessions)}>
           <CalendarRange size={16} /> Planificaciones <span className="text-muted-fg">{allPrograms.length}</span>
         </Link>
@@ -101,17 +129,20 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
               return (
                 <li key={p.id}>
                   <Link href={`/panel/rutinas/${p.id}`} className="block h-full">
-                    <Card className="h-full p-4 transition-colors hover:bg-muted/40">
-                      <p className="font-semibold">{p.name}</p>
-                      {p.goal ? <p className="mt-0.5 line-clamp-2 text-sm text-muted-fg">{p.goal}</p> : null}
-                      <div className="mt-3 flex flex-wrap gap-1.5">
-                        <Badge>{p.program_blocks.length === 1 ? "1 bloque" : `${p.program_blocks.length} bloques`}</Badge>
-                        <Badge>{weeks === 1 ? "1 semana" : `${weeks} semanas`}</Badge>
-                        {p.days ? <Badge>{daysLabel(p.days)}</Badge> : null}
-                        <Badge tone="accent">{p.workouts.length === 1 ? "1 sesión" : `${p.workouts.length} sesiones`}</Badge>
-                        {p.tags.map((t) => (
-                          <Badge key={t}>{tagLabel(t)}</Badge>
-                        ))}
+                    <Card className="flex h-full items-center gap-3 p-3.5 transition-colors hover:bg-muted/40">
+                      <ShapeBars pcts={weekShape(p.program_blocks, p.workouts)} />
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold leading-tight">{p.name}</p>
+                        <div className="mt-1.5 flex flex-wrap gap-1">
+                          <Badge>{weeks === 1 ? "1 semana" : `${weeks} semanas`}</Badge>
+                          {p.days ? <Badge title={daysLabel(p.days)}>{p.days === 1 ? "1 día" : `${p.days} días`}<span className="sr-only"> por semana</span></Badge> : null}
+                          <Badge tone="accent">{p.workouts.length === 1 ? "1 sesión" : `${p.workouts.length} sesiones`}</Badge>
+                          {p.tags.slice(0, 2).map((t) => (
+                            <Badge key={t}>{tagLabel(t)}</Badge>
+                          ))}
+                          {p.tags.length > 2 ? <Badge>+{p.tags.length - 2}</Badge> : null}
+                        </div>
+                        {p.goal ? <p className="sr-only">{p.goal}</p> : null}
                       </div>
                     </Card>
                   </Link>
