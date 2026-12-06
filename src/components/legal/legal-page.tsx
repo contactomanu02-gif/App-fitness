@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
+import { ChevronDown, ChevronLeft } from "lucide-react";
 import { BRAND_NAME, Logo } from "@/components/brand/logo";
 
 // Contacto para consultas de privacidad. Si cambia, se cambia solo acá.
@@ -21,11 +21,24 @@ export function LegalPage({ title, children }: { title: string; children: React.
         </Link>
         <h1 className="mt-3 font-display text-3xl uppercase">{title}</h1>
         <p className="mt-1 text-sm text-muted-fg">Última actualización: {LEGAL_UPDATED}</p>
-        <div className="legal mt-6 space-y-4 text-[15px] leading-relaxed [&_h2]:mt-8 [&_h2]:font-display [&_h2]:text-xl [&_h2]:uppercase [&_li]:ml-5 [&_li]:list-disc [&_ul]:space-y-1.5">
+        <div className="mt-6 space-y-3 text-[15px] leading-relaxed [&_li]:ml-5 [&_li]:list-disc [&_ul]:space-y-1.5">
           {children}
         </div>
       </main>
     </div>
+  );
+}
+
+/** Sección plegada: se abre al tocar el título (así la página no es un texto larguísimo). */
+export function LegalSection({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <details className="group rounded-2xl border border-border bg-card">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5 font-display text-lg uppercase [&::-webkit-details-marker]:hidden">
+        {title}
+        <ChevronDown size={20} className="shrink-0 text-muted-fg transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="space-y-3 border-t border-border px-4 pt-3 pb-4">{children}</div>
+    </details>
   );
 }
 
