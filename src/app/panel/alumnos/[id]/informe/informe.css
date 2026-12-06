@@ -25,15 +25,15 @@
 .rp-sheet * { box-sizing: border-box; }
 .rp-sheet b { font-weight: 700; }
 
-/* ---------------- cabecera negra */
+/* ---------------- cabecera negra: anillo del puntaje + alumno */
 .rp-head {
   position: relative;
   overflow: hidden;
   display: grid;
-  grid-template-columns: 1fr auto;
-  grid-template-areas: "brand athlete" "kicker athlete" "month athlete";
-  column-gap: 16px;
-  padding: 9mm 11mm 8mm;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  column-gap: 7mm;
+  padding: 8mm 11mm 9mm;
   background:
     radial-gradient(22rem 14rem at 105% -10%, rgb(255 59 63 / 0.42), transparent 60%),
     radial-gradient(18rem 12rem at -10% 130%, rgb(216 18 27 / 0.2), transparent 65%),
@@ -41,46 +41,42 @@
   color: #fff;
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 26px), calc(100% - 26px) 100%, 0 100%);
 }
-.rp-head-brand { grid-area: brand; display: flex; align-items: center; gap: 10px; position: relative; z-index: 1; }
-.rp-logo { border-radius: 9999px; width: 46px; height: 46px; }
-.rp-brand-name { font-stretch: 62%; font-style: italic; font-weight: 800; font-size: 17px; letter-spacing: 0.04em; text-transform: uppercase; line-height: 1; }
-.rp-brand-sub { font-size: 10.5px; color: rgb(255 255 255 / 0.6); margin-top: 2px; }
+.rp-head > * { position: relative; z-index: 1; }
+.rp-head-score { display: grid; justify-items: center; gap: 5px; }
+.rp-ring { position: relative; display: inline-grid; place-items: center; flex-shrink: 0; }
+.rp-ring > svg { position: absolute; inset: 0; }
+.rp-ring-in { position: relative; display: grid; place-items: center; text-align: center; }
+.rp-score-num { font-stretch: 62%; font-style: italic; font-weight: 900; font-size: 44px; line-height: 1; }
+.rp-score-label { font-size: 9px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: rgb(255 255 255 / 0.65); }
+.rp-head-text { min-width: 0; }
 .rp-head-kicker {
-  grid-area: kicker;
   display: inline-flex; align-items: center; gap: 8px;
-  margin-top: 16px;
   font-size: 10.5px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: #ff3b3f;
-  position: relative; z-index: 1;
 }
 .rp-head-kicker::before { content: ""; width: 16px; height: 3px; background: #ff3b3f; transform: skewX(-30deg); }
-.rp-head-month {
-  grid-area: month;
-  font-stretch: 62%; font-style: italic; font-weight: 900; text-transform: uppercase;
-  font-size: 46px; line-height: 0.92; letter-spacing: 0.005em;
-  position: relative; z-index: 1;
-}
-.rp-head-athlete { grid-area: athlete; align-self: end; text-align: right; position: relative; z-index: 1; max-width: 70mm; }
-.rp-athlete-name { font-stretch: 62%; font-style: italic; font-weight: 800; text-transform: uppercase; font-size: 26px; line-height: 1; }
-.rp-athlete-meta { margin-top: 4px; font-size: 11px; color: rgb(255 255 255 / 0.7); }
+.rp-athlete-name { margin-top: 4px; font-stretch: 62%; font-style: italic; font-weight: 900; text-transform: uppercase; font-size: 36px; line-height: 0.95; }
+.rp-athlete-meta { margin-top: 4px; font-size: 11.5px; color: rgb(255 255 255 / 0.7); }
+.rp-level { display: inline-block; margin-top: 7px; padding: 2px 8px; background: #d8121b; font-size: 10px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; transform: skewX(-8deg); }
+.rp-parts-inline { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 7px; font-size: 10.5px; color: rgb(255 255 255 / 0.65); }
+.rp-parts-inline b { color: #fff; }
+.rp-head-brand { align-self: start; display: flex; align-items: center; gap: 8px; }
+.rp-logo { border-radius: 9999px; width: 40px; height: 40px; }
+.rp-brand-name { font-stretch: 62%; font-style: italic; font-weight: 800; font-size: 14px; letter-spacing: 0.04em; text-transform: uppercase; line-height: 1; }
+.rp-brand-sub { font-size: 9.5px; color: rgb(255 255 255 / 0.6); margin-top: 2px; }
 .rp-head-slash {
-  position: absolute; top: 0; right: 0; width: 150px; height: 150px; pointer-events: none;
+  position: absolute !important; top: 0; right: 0; width: 150px; height: 150px; pointer-events: none; z-index: 0 !important;
   background: linear-gradient(58deg, transparent 0 calc(100% - 66px), rgb(255 59 63 / 0.9) calc(100% - 66px) calc(100% - 62px), transparent calc(100% - 62px) calc(100% - 50px), rgb(255 255 255 / 0.3) calc(100% - 50px) calc(100% - 48px), transparent calc(100% - 48px));
-}
-.rp-head-watermark {
-  position: absolute; right: 70mm; bottom: -18px; pointer-events: none; user-select: none;
-  font-stretch: 62%; font-style: italic; font-weight: 900; font-size: 150px; line-height: 0.8;
-  color: transparent; -webkit-text-stroke: 1.5px rgb(255 255 255 / 0.08);
 }
 
 .rp-inprogress { margin: 4mm 11mm 0; font-size: 11px; color: var(--rp-muted); }
 
 /* ---------------- tarjetas de números */
-.rp-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 5mm 11mm 0; }
+.rp-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 5mm 11mm 0; }
 .rp-kpi { position: relative; background: var(--rp-soft); padding: 10px 12px 11px; border-top: 3px solid var(--rp-ink); }
 .rp-kpi-dark { background: var(--rp-ink); color: #fff; border-top-color: var(--rp-red); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%); }
 .rp-kpi-label { font-size: 9.5px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--rp-muted); }
 .rp-kpi-dark .rp-kpi-label { color: #ff3b3f; }
-.rp-kpi-value { margin-top: 3px; font-stretch: 62%; font-style: italic; font-weight: 900; font-size: 38px; line-height: 0.95; font-variant-numeric: tabular-nums; }
+.rp-kpi-value { margin-top: 3px; font-stretch: 62%; font-style: italic; font-weight: 900; font-size: 32px; line-height: 0.95; font-variant-numeric: tabular-nums; }
 .rp-kpi-unit { font-size: 15px; font-weight: 700; font-style: normal; font-stretch: 78%; color: var(--rp-muted); margin-left: 2px; }
 .rp-kpi-dark .rp-kpi-unit { color: rgb(255 255 255 / 0.6); }
 .rp-kpi-sub { margin-top: 4px; font-size: 10.5px; color: var(--rp-muted); }
@@ -106,33 +102,7 @@
 .rp-right, .rp-table .rp-right { text-align: right; }
 .rp-nowrap { white-space: nowrap; }
 
-/* semanas */
-.rp-weeks { display: flex; gap: 6px; align-items: flex-end; }
-.rp-week { flex: 1; min-width: 0; text-align: center; }
-.rp-week-bar { position: relative; height: 70px; background: var(--rp-soft); display: flex; align-items: flex-end; }
-.rp-week-fill { width: 100%; background: var(--rp-red); }
-.rp-week-none { background: transparent; }
-.rp-week-pct { position: absolute; inset: auto 0 calc(100% + 1px); font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.rp-week-bar .rp-week-pct { inset: 4px 0 auto; color: var(--rp-ink); }
-.rp-week-bar .rp-week-pct-in { color: #fff; }
-.rp-week-label { margin-top: 4px; font-size: 10px; font-weight: 700; }
-.rp-week-sub { font-size: 9px; color: var(--rp-muted); }
-.rp-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 10.5px; color: var(--rp-muted); }
-.rp-legend b { color: var(--rp-ink); }
-
-/* barras de puntaje y desafíos */
-.rp-parts, .rp-challenges { display: grid; gap: 8px; }
-.rp-part-row { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; }
-.rp-track { margin-top: 3px; height: 7px; background: var(--rp-soft); overflow: hidden; }
-.rp-fill { height: 100%; background: var(--rp-red); transform-origin: left; clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
-.rp-fill-ok { background: var(--rp-ok); }
-.rp-ch-title { display: inline-flex; gap: 5px; align-items: center; font-weight: 600; }
-.rp-check { color: var(--rp-ok); font-weight: 900; }
-
 /* pesos */
-.rp-lifts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.rp-lift { border: 1px solid var(--rp-line); border-left: 3px solid var(--rp-red); padding: 9px 10px 8px; }
-.rp-lift-name { font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--rp-muted); }
 .rp-lift-value { font-stretch: 62%; font-style: italic; font-weight: 900; font-size: 30px; line-height: 1; margin-top: 2px; font-variant-numeric: tabular-nums; }
 .rp-lift-sub { margin-top: 3px; font-size: 10.5px; color: var(--rp-muted); }
 .rp-lift-sub b { color: var(--rp-ink); }
@@ -141,6 +111,42 @@
 .rp-down { color: var(--rp-red); font-weight: 700; }
 .rp-spark { display: block; width: 100%; height: auto; margin-top: 4px; }
 .rp-spark-empty { margin-top: 6px; height: 40px; display: grid; place-items: center; background: var(--rp-soft); font-size: 10px; color: var(--rp-muted); }
+
+/* el mes en cuadritos */
+.rp-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.rp-cal-h { text-align: center; font-size: 9.5px; font-weight: 700; color: var(--rp-muted); }
+.rp-cal-d { height: 24px; display: grid; place-items: center; background: var(--rp-soft); font-size: 9.5px; font-weight: 700; color: #a9a59c; border-radius: 3px; font-variant-numeric: tabular-nums; }
+.rp-d-done { background: #10b981; color: #fff; }
+.rp-d-partial { background: #f59e0b; color: #fff; }
+.rp-d-skipped { background: var(--rp-red); color: #fff; }
+.rp-d-missed { background: #fdeceb; color: var(--rp-red); box-shadow: inset 0 0 0 1.5px var(--rp-red); }
+.rp-d-pending { background: var(--rp-ink); color: #fff; }
+.rp-cal-d.rp-d-comp { box-shadow: inset 0 0 0 2.5px #f59e0b; }
+.rp-cal-legend { display: flex; flex-wrap: wrap; gap: 3px 10px; margin-top: 7px; font-size: 10px; color: var(--rp-muted); }
+.rp-cal-legend li { display: inline-flex; align-items: center; gap: 4px; }
+.rp-cal-dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+:where(.rp-cal-dot) { background: var(--rp-soft); }
+.rp-cal-dot.rp-d-comp { background: #fff; box-shadow: inset 0 0 0 2.5px #f59e0b; }
+.rp-h2-big { font-stretch: 62%; font-style: italic; font-weight: 900; font-size: 18px; color: var(--rp-ink); }
+
+/* desafíos en anillos */
+.rp-ch-rings { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 10px 6px; }
+.rp-ch-rings li { display: grid; justify-items: center; gap: 4px; text-align: center; }
+.rp-ch-n { font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.rp-ch-name { font-size: 10px; font-weight: 600; line-height: 1.15; }
+
+/* fuerza en renglones */
+.rp-lift-rows { display: grid; }
+.rp-lift-row { display: grid; grid-template-columns: 30mm 1fr 44mm; align-items: center; gap: 10px; padding: 5px 0; border-top: 1px solid var(--rp-line); }
+.rp-lift-row:first-child { border-top: none; }
+.rp-lift-row-name { font-weight: 700; font-size: 12.5px; }
+.rp-lift-row .rp-spark { width: auto; height: 46px; margin: 0 auto; }
+.rp-lift-row .rp-spark-empty { height: 32px; margin: 0; }
+.rp-lift-row .rp-lift-value { font-size: 26px; }
+
+/* detalle opcional */
+.rp-details-sum { cursor: pointer; font-size: 11px; font-weight: 700; color: var(--rp-muted); }
+.rp-details[open] .rp-details-sum { margin-bottom: 6px; }
 
 /* listas y tablas */
 .rp-list { display: grid; gap: 5px; font-size: 11.5px; }
@@ -177,15 +183,21 @@
 /* ---------------- celular: la hoja se acomoda en una columna */
 @media screen and (max-width: 640px) {
   .rp-sheet { font-size: 13px; margin: 0 -16px; width: auto; max-width: none; }
-  .rp-head { grid-template-columns: 1fr; grid-template-areas: "brand" "kicker" "month" "athlete"; padding: 18px 16px 22px; }
-  .rp-head-athlete { text-align: left; margin-top: 12px; }
-  .rp-head-month { font-size: 40px; }
-  .rp-head-watermark { right: 8px; }
-  .rp-kpis { grid-template-columns: 1fr 1fr; padding: 16px 16px 0; }
+  .rp-head { grid-template-columns: auto 1fr; column-gap: 14px; padding: 18px 16px 24px; }
+  .rp-head-brand { display: none; }
+  .rp-athlete-name { font-size: 28px; }
+  .rp-kpis { gap: 6px; padding: 16px 16px 0; }
+  .rp-kpi { padding: 8px 8px 9px; }
+  .rp-kpi-value { font-size: 26px; }
+  .rp-kpi-sub { display: none; }
+  .rp-lift-row { grid-template-columns: 1fr auto; }
+  .rp-lift-row .rp-spark, .rp-lift-row .rp-spark-empty { grid-column: 1 / -1; grid-row: 2; width: 100%; height: 56px; }
+  .rp-head-kicker { letter-spacing: 0.12em; font-size: 9.5px; }
+  .rp-head-slash { opacity: 0.5; }
+  .rp-cal-d { height: 30px; font-size: 11px; }
   .rp-section { padding: 18px 16px 0; }
   .rp-grid2 { grid-template-columns: 1fr; }
   .rp-grid2 > .rp-section + .rp-section, .rp-grid2 > .rp-section:first-child { padding-left: 16px; padding-right: 16px; }
-  .rp-lifts { grid-template-columns: 1fr; }
   .rp-inprogress, .rp-foot { margin-left: 16px; margin-right: 16px; }
 }
 
@@ -200,5 +212,7 @@
   .rp-note-input { display: none; }
   .rp-note-text, .rp-note-sign { display: block; }
   .rp-empty-print { display: none; }
+  .rp-details:not([open]) { display: none; }
+  .rp-details-sum { display: none; }
   .rise > * > * { animation: none !important; }
 }
