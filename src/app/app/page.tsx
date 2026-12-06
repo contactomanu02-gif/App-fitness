@@ -4,6 +4,7 @@ import { requireAthlete } from "@/lib/session";
 import { Card } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { Ring } from "@/components/ui/ring";
+import { ScrollTop } from "@/components/scroll-top";
 import { DAYS, labelOf } from "@/lib/athletes";
 import { addDays, longDate, mondayOf, todayISO } from "@/lib/dates";
 import { SCHEDULE_STATUS } from "@/lib/calendar";
@@ -336,6 +337,7 @@ async function SessionDone({ status, scheduledId, name, progress }: { status: st
   const title = status === "skipped" ? `${copy.title}, ${name}` : `${copy.title}, ${name}!`;
   return (
     <Card role="status" className="notch-lg hero-brand relative overflow-hidden border-transparent p-5 text-white">
+      <ScrollTop />
       <span aria-hidden className="watermark -right-3 -bottom-4 text-[130px]">{copy.mark}</span>
       <div className="relative flex items-start justify-between gap-3">
         <p className="flex items-center gap-2 font-condensed text-[14px] font-bold tracking-[0.1em] text-white uppercase">
