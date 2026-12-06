@@ -7,7 +7,6 @@ import { requireStaff } from "@/lib/session";
 import { photoUrls } from "@/lib/athlete-photo";
 import { PhotoPicker } from "@/components/athletes/photo-picker";
 import { Badge, Card, CardHeader } from "@/components/ui/card";
-import { buttonVariants } from "@/components/ui/button";
 import { ConfirmAction } from "@/components/confirm-action";
 import { InvitePanel } from "@/components/athletes/invite-panel";
 import { ResetLinkPanel } from "@/components/athletes/reset-link-panel";
