@@ -32,6 +32,8 @@ test("abrir listas largas no precarga una pantalla por renglón; tocar un enlace
   await page.waitForURL(/\/panel/);
 
   for (const path of ["/panel", "/panel/alumnos"]) {
+    // el mouse queda donde estaba el botón «Ingresar»: se corre a una esquina para no «apoyarlo» sobre un renglón
+    await page.mouse.move(0, 0);
     const reqs = await countRsc(page, async () => {
       await page.goto(path);
       await page.waitForLoadState("networkidle");
