@@ -78,7 +78,7 @@ test("recordatorio de la tarde: solo al alumno que todavía no hizo la sesión d
   await expect.poll(() => sofiaPhone.received.length).toBe(1);
   expect(sofiaPhone.received[0]).toMatchObject({
     title: "No me digas que no fuiste a entrenar! 😡",
-    body: "Sofía, todavía te queda Tren inferior. Si ya entrenaste, marcala en la app.",
+    body: "Sofía, ¿no entrenaste hoy? Si ya hiciste Tren inferior, recordá cargar cómo te fue: son 3 toques.",
     tag: "sesion-pendiente",
   });
   expect(sofiaPhone.received[0].url).toMatch(/^\/app\/sesion\//);

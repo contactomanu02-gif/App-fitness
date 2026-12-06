@@ -4,6 +4,7 @@ import { requireAthlete } from "@/lib/session";
 import { Card } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { Ring } from "@/components/ui/ring";
+import { ScrollTop } from "@/components/scroll-top";
 import { DAYS, labelOf } from "@/lib/athletes";
 import { addDays, longDate, mondayOf, todayISO } from "@/lib/dates";
 import { SCHEDULE_STATUS } from "@/lib/calendar";
@@ -323,9 +324,9 @@ function SessionStats({ w }: { w: { est_duration_min: number | null; intensity_p
 }
 
 const DONE_COPY: Record<string, { kicker: string; title: string; text: string; mark: string }> = {
-  done: { kicker: "Entrenamiento completo", title: "¡Bien ahí", text: "Un entrenamiento más en la cuenta. Así se llega en forma a la competencia.", mark: "Hecho" },
-  partial: { kicker: "Entrenamiento registrado", title: "¡Algo es algo", text: "Hiciste una parte y eso también suma. La próxima vamos por todo.", mark: "Suma" },
-  skipped: { kicker: "Quedó avisado", title: "Gracias por avisar", text: "Hay días que no se puede. Tu entrenador lo tiene en cuenta para la próxima.", mark: "Ok" },
+  done: { kicker: "¡Listo! Quedó guardado", title: "¡Bien ahí", text: "Un entrenamiento más en la cuenta. Así se llega en forma a la competencia.", mark: "Hecho" },
+  partial: { kicker: "¡Listo! Quedó guardado", title: "¡Algo es algo", text: "Hiciste una parte y eso también suma. La próxima vamos por todo.", mark: "Suma" },
+  skipped: { kicker: "¡Listo! Quedó avisado", title: "Gracias por avisar", text: "Hay días que no se puede. Tu entrenador lo tiene en cuenta para la próxima.", mark: "Ok" },
 };
 
 /** Mensaje al volver al inicio después de marcar el entrenamiento. */
@@ -336,9 +337,15 @@ async function SessionDone({ status, scheduledId, name, progress }: { status: st
   const title = status === "skipped" ? `${copy.title}, ${name}` : `${copy.title}, ${name}!`;
   return (
     <Card role="status" className="notch-lg hero-brand relative overflow-hidden border-transparent p-5 text-white">
+      <ScrollTop />
       <span aria-hidden className="watermark -right-3 -bottom-4 text-[130px]">{copy.mark}</span>
       <div className="relative flex items-start justify-between gap-3">
-        <p className="kicker text-[#ff3b3f]">{copy.kicker}</p>
+        <p className="flex items-center gap-2 font-condensed text-[14px] font-bold tracking-[0.1em] text-white uppercase">
+          <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${status === "skipped" ? "bg-white/15" : "bg-emerald-500"}`}>
+            <Check size={18} strokeWidth={3.5} aria-hidden />
+          </span>
+          {copy.kicker}
+        </p>
         <Link href="/app" aria-label="Cerrar mensaje" className="-mt-1 -mr-1 grid h-8 w-8 place-items-center rounded-md text-white/60 hover:bg-white/10 hover:text-white">
           <X size={18} />
         </Link>
@@ -348,8 +355,16 @@ async function SessionDone({ status, scheduledId, name, progress }: { status: st
       {sw ? (
         <div className="relative mt-4 flex flex-wrap gap-2">
           {sw.workouts?.name ? <span className="rounded-[3px] bg-white/10 px-2 py-1 font-condensed text-[12px] font-bold tracking-wider uppercase">{sw.workouts.name}</span> : null}
-          {sw.duration_min ? <span className="rounded-[3px] bg-white/10 px-2 py-1 font-condensed text-[12px] font-bold tracking-wider uppercase">{sw.duration_min} min</span> : null}
-          {sw.session_rpe ? <span className="rounded-[3px] bg-[#ff3b3f] px-2 py-1 font-condensed text-[12px] font-bold tracking-wider uppercase">Esfuerzo {sw.session_rpe}/10</span> : null}
+          {sw.duration_min ? (
+            <span className="inline-flex items-center gap-1 rounded-[3px] bg-white/10 px-2 py-1 font-condensed text-[12px] font-bold tracking-wider uppercase">
+              <Clock size={13} aria-hidden /> {sw.duration_min} min
+            </span>
+          ) : null}
+          {sw.session_rpe ? (
+            <span className="inline-flex items-center gap-1 rounded-[3px] bg-[#ff3b3f] px-2 py-1 font-condensed text-[12px] font-bold tracking-wider uppercase">
+              <Gauge size={13} aria-hidden /> Esfuerzo {sw.session_rpe}/10
+            </span>
+          ) : null}
         </div>
       ) : null}
       <FireNews progress={progress} />

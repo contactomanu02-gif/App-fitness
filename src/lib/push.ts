@@ -68,10 +68,12 @@ export function dailyMessage(firstName: string, sessions: { id: string; name: st
 /** Texto del recordatorio de la tarde, cuando la sesión de hoy todavía no está marcada (texto elegido por Manu). */
 export function pendingMessage(firstName: string, sessions: { id: string; name: string }[]): PushMessage {
   const [first] = sessions;
+  // Pedido de Manu (06/12): que pregunte si entrenó y recuerde cargar cómo le fue.
+  const ask = firstName ? `${firstName}, ¿no entrenaste hoy?` : "¿No entrenaste hoy?";
   const body =
     sessions.length === 1
-      ? `${firstName ? `${firstName}, t` : "T"}odavía te queda ${first.name}. Si ya entrenaste, marcala en la app.`
-      : `${firstName ? `${firstName}, t` : "T"}odavía te quedan ${sessions.length} sesiones: ${sessions.map((s) => s.name).join(", ")}.`;
+      ? `${ask} Si ya hiciste ${first.name}, recordá cargar cómo te fue: son 3 toques.`
+      : `${ask} Te quedan ${sessions.length} sesiones: ${sessions.map((s) => s.name).join(", ")}. Si ya las hiciste, recordá cargar cómo te fue.`;
   return {
     title: "No me digas que no fuiste a entrenar! 😡",
     body,

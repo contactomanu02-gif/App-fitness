@@ -1,5 +1,7 @@
 import { Fragment, type ReactNode } from "react";
-import { Clock } from "lucide-react";
+import { Clock, PlayCircle } from "lucide-react";
+import { parseVideoUrl } from "@/lib/shared/exercises";
+import { ExerciseThumb } from "@/components/session/exercise-thumb";
 import { CategoryBadge } from "@/components/category-badge";
 import { Badge, Card } from "@/components/ui/card";
 import { VideoEmbed } from "@/components/exercises/video-embed";
@@ -87,35 +89,46 @@ export function SessionBlocks<T extends ViewItem>({
               const ex = it.exercises;
               const url = photoOf(it);
               const tip = tipFor(it);
+              const vid = parseVideoUrl(ex?.video_url);
+              const thumb = url ?? (vid?.provider === "youtube" ? `https://i.ytimg.com/vi/${vid.id}/mqdefault.jpg` : null);
+              const hasHow = Boolean(ex && (ex.video_url || ex.instructions || ex.coaching_cues || url));
               return (
                 <Card key={it.id} className="overflow-hidden" data-testid="ejercicio">
-                  <div className="flex gap-3 p-4">
-                    <span className={`grid h-9 min-w-10 shrink-0 -skew-x-[8deg] place-items-center rounded-md px-1.5 font-display text-lg font-extrabold ${toneOf(n).soft} ${toneOf(n).text}`}>
-                      {labels[i] || i + 1}
-                    </span>
+                  <div className="flex gap-3 p-3">
+                    {thumb ? (
+                      <ExerciseThumb src={thumb} targetId={`como-${it.id}`} label={ex?.name ?? ""} badge={labels[i] || String(i + 1)} badgeClass={`${toneOf(n).solid}`} />
+                    ) : (
+                      <span className={`grid h-9 min-w-10 shrink-0 -skew-x-[8deg] place-items-center rounded-md px-1.5 font-display text-lg font-extrabold ${toneOf(n).soft} ${toneOf(n).text}`}>
+                        {labels[i] || i + 1}
+                      </span>
+                    )}
                     <div className="min-w-0 flex-1">
-                      <p className="text-[17px] leading-snug font-semibold">{ex?.name}</p>
-                      <p className="mt-1 font-display text-[22px] leading-none font-bold text-accent">
+                      <p className="text-[16px] leading-snug font-semibold">
+                        {ex?.name}
+                      </p>
+                      <p className="mt-0.5 font-display text-[22px] leading-none font-bold text-accent">
                         {prescription({ ...it, rpe: it.rpe === null ? null : Number(it.rpe) }) || "Según indicación"}
                       </p>
                       {it.tempo ? <p className="text-xs text-muted-fg">Tempo {it.tempo}</p> : null}
                       {tip ? <LoadHint tip={tip} fixedLoad={Boolean(it.load)} preview={preview} /> : null}
-                      {it.notes ? <p className="mt-2 text-sm whitespace-pre-line">{it.notes}</p> : null}
+                      {it.notes ? <p className="mt-1.5 text-sm whitespace-pre-line">{it.notes}</p> : null}
                       {below?.(it)}
                     </div>
                     {aside?.(it)}
-                    {url ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={url} alt={`Foto de ${ex?.name}`} className="h-16 w-16 shrink-0 rounded-xl object-cover" />
-                    ) : null}
                   </div>
-                  {ex && (ex.video_url || ex.instructions || ex.coaching_cues) ? (
-                    <details className="border-t border-border px-4 py-3">
-                      <summary className="w-fit cursor-pointer font-condensed text-[13px] font-bold tracking-[0.08em] text-accent uppercase">Cómo se hace</summary>
+                  {hasHow ? (
+                    <details id={`como-${it.id}`} className="border-t border-border px-3 py-2">
+                      <summary className="flex w-fit cursor-pointer items-center gap-1.5 font-condensed text-[13px] font-bold tracking-[0.08em] text-accent uppercase">
+                        <PlayCircle size={15} aria-hidden /> Cómo se hace
+                      </summary>
                       <div className="mt-3 space-y-3 text-sm">
-                        <VideoEmbed url={ex.video_url} title={ex.name} />
-                        {ex.instructions ? <p className="whitespace-pre-line">{ex.instructions}</p> : null}
-                        {ex.coaching_cues ? <p className="whitespace-pre-line text-muted-fg">{ex.coaching_cues}</p> : null}
+                        {url ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={url} alt={`Foto de ${ex?.name}`} className="max-h-64 w-full rounded-lg object-cover" />
+                        ) : null}
+                        <VideoEmbed url={ex!.video_url} title={ex!.name} />
+                        {ex!.instructions ? <p className="whitespace-pre-line">{ex!.instructions}</p> : null}
+                        {ex!.coaching_cues ? <p className="whitespace-pre-line text-muted-fg">{ex!.coaching_cues}</p> : null}
                       </div>
                     </details>
                   ) : null}

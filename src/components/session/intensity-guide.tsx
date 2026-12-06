@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Gauge, Lightbulb } from "lucide-react";
+import { CircleHelp, Gauge, Lightbulb } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { fmtKg, liftLabel } from "@/lib/progress";
 import { shortDate } from "@/lib/dates";
@@ -32,23 +32,26 @@ export function IntensityCard({ pct, maxes, hasOwn = false, preview = false }: {
           </p>
         </div>
       </div>
-      <div className="space-y-2 px-4 py-3 text-sm">
-        <p>{z.feel}</p>
-        <p className="flex gap-2 font-medium">
-          <Gauge size={18} className="mt-0.5 shrink-0 text-accent" />
-          <span>
-            El peso justo es el que te deja <b>pocas repeticiones de sobra</b> al terminar cada serie. En cada ejercicio te decimos cuántas{hasMaxes ? " y con cuántos kilos arrancar" : ""}.
-          </span>
-        </p>
+      <div className="px-4 pt-3 pb-2">
+        <ZoneBar pct={pct} />
         {!hasMaxes && !preview ? (
-          <Link href="/app/progreso#pesos" className={cn("block rounded-xl border border-dashed border-accent/50 px-3 py-2 text-accent", preview && "pointer-events-none")} tabIndex={preview ? -1 : undefined}>
-            Cargá tus pesos del mes (o anotá tus kilos al terminar la sesión) y te calculamos los kilos de cada ejercicio →
+          <Link href="/app/progreso#pesos" className="mt-3 flex items-center gap-2 rounded-lg border border-dashed border-accent/50 px-3 py-2 text-[13px] font-semibold text-accent">
+            <Gauge size={16} className="shrink-0" aria-hidden /> Cargá tus pesos del mes y te calculamos los kilos →
           </Link>
         ) : null}
       </div>
-      <details className="border-t border-border px-4 py-3">
-        <summary className="w-fit cursor-pointer font-condensed text-[13px] font-bold tracking-[0.08em] text-accent uppercase">¿Cómo funciona el %?</summary>
+      <details className="border-t border-border px-4 py-2.5">
+        <summary className="flex w-fit cursor-pointer items-center gap-1.5 font-condensed text-[13px] font-bold tracking-[0.08em] text-accent uppercase">
+          <CircleHelp size={16} aria-hidden /> ¿Cómo funciona el %?
+        </summary>
         <div className="mt-3 space-y-4 text-sm">
+          <p>{z.feel}</p>
+          <p className="flex gap-2 font-medium">
+            <Gauge size={18} className="mt-0.5 shrink-0 text-accent" />
+            <span>
+              El peso justo es el que te deja <b>pocas repeticiones de sobra</b> al terminar cada serie. En cada ejercicio te decimos cuántas{hasMaxes ? " y con cuántos kilos arrancar" : ""}.
+            </span>
+          </p>
           <p>
             El % dice <b>qué tan pesado</b> tiene que ser, comparado con tu máximo: lo más que podrías levantar <b>una sola vez</b>. Al 100 % sale 1 repetición; al 70 %, unas 12.
           </p>
@@ -93,31 +96,82 @@ export function IntensityCard({ pct, maxes, hasOwn = false, preview = false }: {
   );
 }
 
-/** Línea debajo de un ejercicio con peso: kilos sugeridos y repeticiones que tienen que sobrar. */
-export function LoadHint({ tip, fixedLoad, preview = false }: { tip: LoadTip; fixedLoad: boolean; preview?: boolean }) {
+/** Barra de las 4 zonas de intensidad con una flecha en el % de hoy. */
+function ZoneBar({ pct }: { pct: number }) {
+  const z = zoneOf(pct);
+  // Escala visible de 50 % a 100 %.
+  const pos = (v: number) => Math.min(100, Math.max(0, ((v - 50) / 50) * 100));
+  const edges = [...ZONES.map((zz) => pos(Math.max(50, zz.from))), 100];
   return (
-    <div className="mt-2 flex items-start gap-2 rounded-lg bg-muted px-2.5 py-2 text-[13px]" data-testid="peso-sugerido">
-      <Gauge size={16} className="mt-0.5 shrink-0 text-accent" />
-      <p className="min-w-0">
-        {tip.kg && !fixedLoad ? (
-          <>
-            <b className="font-display text-[17px] leading-none">
-              {tip.kg.from === tip.kg.to ? `${fmtKg(tip.kg.to)} kg` : `${fmtKg(tip.kg.from)} a ${fmtKg(tip.kg.to)} kg`}
-            </b>
-            {tip.kg.perHand ? " en cada mano" : ""} para arrancar · {leftText(tip.left)}
-          </>
+    <div aria-hidden>
+      <div className="relative pt-4">
+        <span className="absolute top-0 -translate-x-1/2 font-display text-[13px] leading-none font-extrabold italic" style={{ left: `${pos(pct)}%` }}>
+          ▼
+        </span>
+        <div className="flex h-2.5 gap-[3px]">
+          {ZONES.map((zz, i) => (
+            <span
+              key={zz.key}
+              className={cn("h-full -skew-x-[20deg] rounded-[2px]", ZONE_TONE[zz.key].solid, zz.key === z.key ? "" : "opacity-35")}
+              style={{ width: `${edges[i + 1] - edges[i]}%` }}
+            />
+          ))}
+        </div>
+      </div>
+      <div className="mt-1 flex text-[10px] font-bold tracking-wide text-muted-fg uppercase">
+        {ZONES.map((zz, i) => (
+          <span key={zz.key} className={cn("truncate", zz.key === z.key && ZONE_TONE[zz.key].text)} style={{ width: `${edges[i + 1] - edges[i]}%` }}>
+            {zz.name}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Repeticiones que tienen que sobrar, corto: «2–3», «1», «+6». */
+function leftShort(left: number) {
+  if (left <= 1) return "1";
+  if (left >= 8) return "+6";
+  return `${left - 1}–${left}`;
+}
+
+/**
+ * Debajo de un ejercicio con peso: los kilos sugeridos grandes y cuántas repeticiones tienen que sobrar.
+ * La explicación completa queda para lectores de pantalla y al mantener apretado (title).
+ */
+export function LoadHint({ tip, fixedLoad, preview = false }: { tip: LoadTip; fixedLoad: boolean; preview?: boolean }) {
+  const showKg = Boolean(tip.kg && !fixedLoad);
+  const full = [
+    showKg
+      ? `${tip.kg!.from === tip.kg!.to ? `${fmtKg(tip.kg!.to)} kg` : `${fmtKg(tip.kg!.from)} a ${fmtKg(tip.kg!.to)} kg`}${tip.kg!.perHand ? " en cada mano" : ""} para arrancar · ${leftText(tip.left)}`
+      : `Elegí un peso con el que, al terminar la serie, ${leftText(tip.left)}`,
+    tip.last && showKg ? ` Calculado con tus ${fmtKg(tip.last.kg)} kg del ${shortDate(tip.last.date).split(" ")[1]}.` : "",
+    tip.adjusted ? " (un poco menos que el % de hoy, porque son muchas repeticiones)" : "",
+  ].join("");
+  return (
+    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]" data-testid="peso-sugerido" title={full}>
+      <span className="sr-only">{full}</span>
+      <span aria-hidden className="inline-flex items-center gap-1.5">
+        <Gauge size={16} className="shrink-0 text-accent" />
+        {showKg ? (
+          <b className="font-display text-[19px] leading-none font-extrabold italic tabular-nums">
+            {tip.kg!.from === tip.kg!.to ? fmtKg(tip.kg!.to) : `${fmtKg(tip.kg!.from)}–${fmtKg(tip.kg!.to)}`}
+            <span className="ml-0.5 text-[12px] not-italic">kg{tip.kg!.perHand ? " c/mano" : ""}</span>
+          </b>
         ) : (
-          <>Elegí un peso con el que, al terminar la serie, {leftText(tip.left)}</>
+          <span className="font-semibold">Elegí el peso</span>
         )}
-        {tip.last && tip.kg && !fixedLoad ? <span className="block text-xs text-muted-fg">Calculado con tus {fmtKg(tip.last.kg)} kg del {shortDate(tip.last.date).split(" ")[1]}</span> : null}
-        {tip.adjusted ? <span className="text-muted-fg"> (un poco menos que el % de hoy, porque son muchas repeticiones)</span> : null}
-        {tip.needsLift && !fixedLoad ? (
-          <>
-            {" · "}
-            <Link href="/app/progreso#pesos" className={cn("text-accent underline", preview && "pointer-events-none")} tabIndex={preview ? -1 : undefined}>Cargá tu {liftLabel(tip.needsLift).toLowerCase()} del mes</Link> para ver los kilos
-          </>
-        ) : null}
-      </p>
+      </span>
+      <span aria-hidden className="inline-flex items-center gap-1 rounded-[3px] bg-muted px-1.5 py-0.5 font-semibold text-muted-fg">
+        sobran <b className="text-fg tabular-nums">{leftShort(tip.left)}</b>
+      </span>
+      {tip.needsLift && !fixedLoad ? (
+        <Link href="/app/progreso#pesos" className={cn("font-semibold text-accent underline", preview && "pointer-events-none")} tabIndex={preview ? -1 : undefined}>
+          <span aria-hidden>Cargá tu {liftLabel(tip.needsLift).toLowerCase()}</span>
+          <span className="sr-only">Cargá tu {liftLabel(tip.needsLift).toLowerCase()} del mes para ver los kilos</span>
+        </Link>
+      ) : null}
     </div>
   );
 }
