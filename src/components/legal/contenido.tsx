@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { LEGAL_CONTACT, LegalSection } from "@/components/legal/legal-page";
 
 // Textos legales. Se usan en /terminos y /privacidad (secciones plegables) y, en letra chica

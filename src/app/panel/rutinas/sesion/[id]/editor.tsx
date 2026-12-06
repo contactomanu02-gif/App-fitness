@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { CategoryDot } from "@/components/category-badge";
-import Link from "next/link";
+import Link from "@/components/link";
 import {
   DndContext,
   KeyboardSensor,

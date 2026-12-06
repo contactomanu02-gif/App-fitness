@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { createClient } from "@/lib/supabase/server";
 import { ThemeToggle } from "@/components/theme";
 import { buttonVariants } from "@/components/ui/button";

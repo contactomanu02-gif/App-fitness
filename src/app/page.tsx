@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { redirect } from "next/navigation";
 import { ArrowRight, ClipboardList, Dumbbell } from "lucide-react";
 import { getSession, homeFor } from "@/lib/session";

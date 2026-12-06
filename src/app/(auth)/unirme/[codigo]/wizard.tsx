@@ -8,7 +8,7 @@ import { Field, FormError, Input, Select, Textarea } from "@/components/ui/form"
 import { Button } from "@/components/ui/button";
 import { DAYS, LEVELS, type SportField } from "@/lib/shared/athletes";
 import { cn } from "@/lib/utils";
-import Link from "next/link";
+import Link from "@/components/link";
 import { LegalConsent } from "@/components/legal/legal-page";
 import { PrivacyBody, TermsBody } from "@/components/legal/contenido";
 import { checkAccount, registerAthlete } from "./actions";

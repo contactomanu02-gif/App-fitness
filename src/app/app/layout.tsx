@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { requireAthlete } from "@/lib/session";
 import { BottomNav, SideNav, type NavItem } from "@/components/shell/nav";
 import { ThemeToggle } from "@/components/theme";

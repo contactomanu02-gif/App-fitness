@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { CircleHelp, Gauge, Lightbulb } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { fmtKg, liftLabel } from "@/lib/progress";

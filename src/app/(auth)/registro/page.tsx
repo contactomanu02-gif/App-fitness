@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { SignUpForm } from "./sign-up-form";
 
 export const metadata = { title: "Crear cuenta de entrenador" };

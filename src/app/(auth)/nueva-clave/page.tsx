@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { SubmitButton } from "@/components/submit-button";
 import { FormError } from "@/components/ui/form";
 import { openRecoveryLink } from "../actions";

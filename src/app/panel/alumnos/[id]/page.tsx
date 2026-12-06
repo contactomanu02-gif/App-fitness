@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { CalendarDays, ChevronLeft, ClipboardCheck, Dumbbell, FileDown, Flag, LineChart as LineChartIcon, MessageCircle, Pencil, ScanLine, Sparkles, Trophy } from "lucide-react";
 import { addDays, mondayOf, shortDate, todayISO } from "@/lib/dates";

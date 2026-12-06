@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { Check, ChevronRight, Clock, Dumbbell, Gauge, Lightbulb, Play, Plus, TriangleAlert, Trophy, X } from "lucide-react";
 import { requireAthlete } from "@/lib/session";
 import { Card } from "@/components/ui/card";

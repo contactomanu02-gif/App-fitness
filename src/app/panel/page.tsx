@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { Stars } from "@/components/stars";
 import { Bandage, ChevronDown, ChevronRight, ClipboardList, Trophy, Users } from "lucide-react";
 import { Ring } from "@/components/ui/ring";

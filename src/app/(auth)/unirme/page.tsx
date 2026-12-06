@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { redirect } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { Field, FormError, Input } from "@/components/ui/form";
