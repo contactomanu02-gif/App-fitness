@@ -58,7 +58,7 @@ test("inicio con dos zonas y registro del alumno con el enlace del entrenador", 
   await page.getByText("Sí", { exact: true }).click();
   await page.getByLabel("Zona").fill("Lumbar");
   await page.getByLabel("Cuánto molesta").selectOption("moderada");
-  await page.getByLabel(/Confirmo que los datos/).check();
+  await page.getByLabel("Acepto los términos y condiciones").check();
   await page.getByRole("button", { name: "Terminar registro" }).click();
   await page.waitForURL(/\/app\?bienvenida=1/);
   await expect(page.getByText("¡Listo, ya estás registrado!")).toBeVisible();

@@ -2,7 +2,8 @@
 import { useActionState } from "react";
 import { acceptWithSession, createAccountFromInvite } from "./actions";
 import { Field, FormError, Input } from "@/components/ui/form";
-import Link from "next/link";
+import { LegalConsent } from "@/components/legal/legal-page";
+import { PrivacyBody, TermsBody } from "@/components/legal/contenido";
 import { SubmitButton } from "@/components/submit-button";
 
 export function CreateAccountForm({ token, email }: { token: string; email: string }) {
@@ -19,8 +20,8 @@ export function CreateAccountForm({ token, email }: { token: string; email: stri
       <Field label="Repetila" htmlFor="confirm">
         <Input id="confirm" name="confirm" type="password" autoComplete="new-password" minLength={8} required />
       </Field>
+      <Consent />
       <SubmitButton className="w-full" size="lg" pendingText="Creando tu cuenta…">Crear mi cuenta</SubmitButton>
-      <LegalConsent />
     </form>
   );
 }
@@ -30,17 +31,12 @@ export function AcceptButton({ token }: { token: string }) {
   return (
     <form action={action} className="mt-6 space-y-3">
       <FormError message={state?.error} />
+      <Consent />
       <SubmitButton className="w-full" size="lg" pendingText="Aceptando…">Aceptar invitación</SubmitButton>
-      <LegalConsent />
     </form>
   );
 }
 
-function LegalConsent() {
-  return (
-    <p className="text-center text-xs text-muted-fg">
-      Al continuar aceptás los <Link href="/terminos" target="_blank" className="underline">términos de uso</Link> y la{" "}
-      <Link href="/privacidad" target="_blank" className="underline">política de privacidad</Link>.
-    </p>
-  );
+function Consent() {
+  return <LegalConsent terms={<TermsBody compact />} privacy={<PrivacyBody compact />} />;
 }

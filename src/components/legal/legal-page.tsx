@@ -30,7 +30,14 @@ export function LegalPage({ title, children }: { title: string; children: React.
 }
 
 /** Sección plegada: se abre al tocar el título (así la página no es un texto larguísimo). */
-export function LegalSection({ title, children }: { title: string; children: React.ReactNode }) {
+export function LegalSection({ title, children, compact = false }: { title: string; children: React.ReactNode; compact?: boolean }) {
+  if (compact)
+    return (
+      <section className="space-y-1.5">
+        <h3 className="font-semibold uppercase">{title}</h3>
+        {children}
+      </section>
+    );
   return (
     <details className="group rounded-2xl border border-border bg-card">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5 font-display text-lg uppercase [&::-webkit-details-marker]:hidden">
@@ -39,6 +46,32 @@ export function LegalSection({ title, children }: { title: string; children: Rea
       </summary>
       <div className="space-y-3 border-t border-border px-4 pt-3 pb-4">{children}</div>
     </details>
+  );
+}
+
+/**
+ * Casilla chiquita para alumnos nuevos: «Acepto los términos y condiciones», y debajo
+ * «Leer términos y condiciones» que despliega el texto en letra chica (sin salir de la página).
+ */
+export function LegalConsent({ terms, privacy }: { terms: React.ReactNode; privacy: React.ReactNode }) {
+  return (
+    <div className="text-xs text-muted-fg">
+      <label className="flex items-center gap-2">
+        <input type="checkbox" name="consent" value="1" required className="h-4 w-4 shrink-0 accent-[var(--accent)]" />
+        <span>Acepto los términos y condiciones</span>
+      </label>
+      <details className="group mt-1 ml-6">
+        <summary className="inline cursor-pointer list-none underline underline-offset-2 [&::-webkit-details-marker]:hidden">
+          Leer términos y condiciones
+        </summary>
+        <div className="mt-2 max-h-56 space-y-2 overflow-y-auto rounded-xl border border-border p-3 text-[11px] leading-snug [&_li]:ml-4 [&_li]:list-disc">
+          <p className="font-semibold uppercase">Términos de uso</p>
+          {terms}
+          <p className="pt-2 font-semibold uppercase">Política de privacidad</p>
+          {privacy}
+        </div>
+      </details>
+    </div>
   );
 }
 
