@@ -1,7 +1,7 @@
 // Service worker: permite instalar la app, guarda en el celular los archivos que no cambian
 // (código, estilos y fuentes) para abrirla más rápido, y muestra una página simple sin conexión.
 // Cambiar VERSION borra en todos los celulares lo guardado por versiones anteriores.
-const VERSION = "v9";
+const VERSION = "v10";
 const OFFLINE = "/offline.html";
 const PRECACHE = [OFFLINE, "/icons/icon-192.png"];
 
@@ -50,28 +50,34 @@ async function trim(c) {
 // Solo para pedidos GET (leer, nunca guardar) y nunca en /auth ni /api (enlaces de un solo uso, avisos).
 const WAITS = [700, 1600];
 const canRetry = (url) => !/^\/(auth|api)(\/|$)/.test(url.pathname);
+// Mientras Cloudflare está cortando, cada pedido (aunque lo corte) gasta parte del margen y demora
+// que se recupere: en ese rato se pide UNA sola vez, sin reintentos seguidos. Vuelve a lo normal
+// con la primera respuesta buena (o al minuto).
+let busyUntil = 0;
 async function retry(req) {
   const ok = req.method === "GET" && canRetry(new URL(req.url));
   let res = await fetch(req);
-  for (const ms of WAITS) {
+  for (const ms of Date.now() < busyUntil ? [] : WAITS) {
     if (res.status < 500 || !ok) break;
     await new Promise((r) => setTimeout(r, ms));
     const again = await fetch(req); // sin conexión: falla y se muestra «Sin conexión», como siempre
     res.body?.cancel().catch(() => {});
     res = again;
   }
+  if (ok) busyUntil = res.status >= 500 ? Date.now() + 60_000 : 0;
   return res;
 }
 // Si después de los reintentos Cloudflare sigue cortando (el margen tarda hasta un minuto en
 // volver), en vez de su error en inglés se muestra una pantalla propia que se vuelve a cargar sola.
-// Tiene un límite: si a los ~45 s sigue igual, deja de insistir y queda el botón «Reintentar».
+// Espera cada vez más (6 a 30 s, ~80 s en total) para no gastar el margen; el botón «Reintentar ahora»
+// está siempre. Si sigue igual, deja de insistir y lo dice.
 const BUSY_HTML = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><title>Un momento…</title>
 <style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#f5f6f5;color:#0c110e;text-align:center;padding:24px;box-sizing:border-box}@media(prefers-color-scheme:dark){body{background:#090b0a;color:#ecf1ee}}
 .s{width:34px;height:34px;margin:0 auto 18px;border-radius:50%;border:3px solid rgba(127,127,127,.25);border-top-color:#e10600;animation:r .8s linear infinite}@keyframes r{to{transform:rotate(360deg)}}
 button{margin-top:14px;padding:10px 18px;border-radius:12px;border:0;background:#111;color:#fff;font-size:15px}</style></head>
-<body><div><div class="s" id="s"></div><h1 style="font-size:20px;margin:0 0 6px">Un momento…</h1><p id="t" style="opacity:.7;margin:0">La app está cargando. Se abre sola en unos segundos.</p><button id="b" onclick="sessionStorage.removeItem('fa-ocupado');location.reload()" hidden>Reintentar</button></div>
+<body><div><div class="s" id="s"></div><h1 style="font-size:20px;margin:0 0 6px">Un momento…</h1><p id="t" style="opacity:.7;margin:0">Hay mucha demanda en este momento. La app se abre sola apenas pueda.</p><button id="b" onclick="sessionStorage.removeItem('fa-ocupado');location.reload()">Reintentar ahora</button></div>
 <script>(function(){var k='fa-ocupado',n=0;try{var v=JSON.parse(sessionStorage.getItem(k)||'null');n=v&&v.u===location.href&&Date.now()-v.at<120000?v.n:0}catch(e){}
-var waits=[2000,3000,5000,8000,12000,15000];if(n>=waits.length){document.getElementById('s').hidden=true;document.getElementById('t').textContent='Está tardando más de lo normal. Probá de nuevo en un rato.';document.getElementById('b').hidden=false;try{sessionStorage.removeItem(k)}catch(e){}return}
+var waits=[6000,10000,15000,20000,30000];if(n>=waits.length){document.getElementById('s').hidden=true;document.getElementById('t').textContent='Está tardando más de lo normal. Probá de nuevo en un minuto.';try{sessionStorage.removeItem(k)}catch(e){}return}
 setTimeout(function(){try{sessionStorage.setItem(k,JSON.stringify({u:location.href,n:n+1,at:Date.now()}))}catch(e){}location.reload()},waits[n])})()</script></body></html>`;
 const busyPage = () => new Response(BUSY_HTML, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 
