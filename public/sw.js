@@ -1,7 +1,7 @@
 // Service worker: permite instalar la app, guarda en el celular los archivos que no cambian
 // (código, estilos y fuentes) para abrirla más rápido, y muestra una página simple sin conexión.
 // Cambiar VERSION borra en todos los celulares lo guardado por versiones anteriores.
-const VERSION = "v8";
+const VERSION = "v9";
 const OFFLINE = "/offline.html";
 const PRECACHE = [OFFLINE, "/icons/icon-192.png"];
 
@@ -51,7 +51,7 @@ async function trim(c) {
 const WAITS = [700, 1600];
 const canRetry = (url) => !/^\/(auth|api)(\/|$)/.test(url.pathname);
 async function retry(req) {
-  const ok = canRetry(new URL(req.url));
+  const ok = req.method === "GET" && canRetry(new URL(req.url));
   let res = await fetch(req);
   for (const ms of WAITS) {
     if (res.status < 500 || !ok) break;
@@ -62,6 +62,19 @@ async function retry(req) {
   }
   return res;
 }
+// Si después de los reintentos Cloudflare sigue cortando (el margen tarda hasta un minuto en
+// volver), en vez de su error en inglés se muestra una pantalla propia que se vuelve a cargar sola.
+// Tiene un límite: si a los ~45 s sigue igual, deja de insistir y queda el botón «Reintentar».
+const BUSY_HTML = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><title>Un momento…</title>
+<style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#f5f6f5;color:#0c110e;text-align:center;padding:24px;box-sizing:border-box}@media(prefers-color-scheme:dark){body{background:#090b0a;color:#ecf1ee}}
+.s{width:34px;height:34px;margin:0 auto 18px;border-radius:50%;border:3px solid rgba(127,127,127,.25);border-top-color:#e10600;animation:r .8s linear infinite}@keyframes r{to{transform:rotate(360deg)}}
+button{margin-top:14px;padding:10px 18px;border-radius:12px;border:0;background:#111;color:#fff;font-size:15px}</style></head>
+<body><div><div class="s" id="s"></div><h1 style="font-size:20px;margin:0 0 6px">Un momento…</h1><p id="t" style="opacity:.7;margin:0">La app está cargando. Se abre sola en unos segundos.</p><button id="b" onclick="sessionStorage.removeItem('fa-ocupado');location.reload()" hidden>Reintentar</button></div>
+<script>(function(){var k='fa-ocupado',n=0;try{var v=JSON.parse(sessionStorage.getItem(k)||'null');n=v&&v.u===location.href&&Date.now()-v.at<120000?v.n:0}catch(e){}
+var waits=[2000,3000,5000,8000,12000,15000];if(n>=waits.length){document.getElementById('s').hidden=true;document.getElementById('t').textContent='Está tardando más de lo normal. Probá de nuevo en un rato.';document.getElementById('b').hidden=false;try{sessionStorage.removeItem(k)}catch(e){}return}
+setTimeout(function(){try{sessionStorage.setItem(k,JSON.stringify({u:location.href,n:n+1,at:Date.now()}))}catch(e){}location.reload()},waits[n])})()</script></body></html>`;
+const busyPage = () => new Response(BUSY_HTML, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+
 // Archivos con nombre único por versión: si ya están guardados, se usan sin ir a internet.
 const isStatic = (url) => url.origin === self.location.origin && url.pathname.startsWith("/_next/static/");
 self.addEventListener("fetch", (e) => {
@@ -70,7 +83,9 @@ self.addEventListener("fetch", (e) => {
     // Pantallas: siempre de internet (las redirecciones del servidor las sigue el navegador).
     // Sin conexión: la página «Sin conexión» guardada, rearmada como respuesta nueva.
     e.respondWith(
-      retry(req).then(clean).catch(() =>
+      retry(req)
+        .then((res) => (res.status >= 500 && req.method === "GET" && canRetry(new URL(req.url)) ? (res.body?.cancel().catch(() => {}), busyPage()) : clean(res)))
+        .catch(() =>
         caches
           .match(OFFLINE)
           .then((r) => (r ? r.text().then((t) => new Response(t, { headers: { "Content-Type": "text/html; charset=utf-8" } })) : Response.error())),
