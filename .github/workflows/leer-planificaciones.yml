@@ -28,30 +28,24 @@ jobs:
         run: |
           read -r -d '' SQL <<'SQL' || true
           select json_build_object(
-            'planificaciones', (select coalesce(json_agg(p order by p.created_at), '[]') from (
-              select pr.id, pr.name, pr.goal, pr.description, pr.status, pr.athlete_id is not null as es_de_alumno, pr.created_at,
-                (select coalesce(json_agg(b order by b.sort_order), '[]') from (
-                  select bl.id, bl.name, bl.goal, bl.weeks, bl.sort_order,
-                    (select coalesce(json_agg(w order by w.week_index, w.day_index, w.sort_order), '[]') from (
-                      select wo.id, wo.name, wo.goal, wo.week_index, wo.day_index, wo.sort_order, wo.est_duration_min, wo.intensity_pct, wo.notes,
-                        (select count(*) from public.workout_items wi where wi.workout_id = wo.id) as ejercicios,
-                        (select s.status from public.scheduled_workouts s where s.workout_id = wo.id) as estado,
-                        (select coalesce(json_agg(json_build_object('g', wi.group_label, 'e', ex.name, 's', wi.sets, 'r', wi.reps, 'n', wi.notes) order by wi.sort_order), '[]')
-                          from public.workout_items wi join public.exercises ex on ex.id = wi.exercise_id where wi.workout_id = wo.id) as items
-                      from public.workouts wo where wo.block_id = bl.id) w) as sesiones
-                  from public.program_blocks bl where bl.program_id = pr.id) b) as bloques
-              from public.programs pr) p),
-            'sesiones_sueltas', (select coalesce(json_agg(json_build_object('id', id, 'name', name, 'goal', goal, 'notes', notes)), '[]')
-              from public.workouts where program_id is null and athlete_id is null),
-            'todas', (select coalesce(json_agg(json_build_object('id', wo.id, 'name', wo.name, 'program', pr.name, 'program_id', wo.program_id, 'athlete', wo.athlete_id is not null or pr.athlete_id is not null,
-                'week', wo.week_index, 'day', wo.day_index, 'min', wo.est_duration_min, 'pct', wo.intensity_pct,
-                'hist', public.workout_has_history(wo.id),
-                'fechas', (select json_agg(json_build_object('d', s.date, 'st', s.status)) from public.scheduled_workouts s where s.workout_id = wo.id),
-                'items', (select coalesce(json_agg(json_build_object('g', wi.group_label, 'e', ex.name, 'c', ex.category, 'm', ex.muscle_groups, 'q', ex.equipment, 's', wi.sets, 'r', wi.reps, 'n', wi.notes) order by wi.sort_order), '[]')
-                          from public.workout_items wi join public.exercises ex on ex.id = wi.exercise_id where wi.workout_id = wo.id))), '[]')
-              from public.workouts wo left join public.programs pr on pr.id = wo.program_id),
-            'catalogo', (select coalesce(json_agg(json_build_object('name', e.name, 'c', e.category, 'm', e.muscle_groups, 'q', e.equipment)), '[]') from public.exercises e where not e.archived),
-            'ejercicios', (select coalesce(json_agg(json_build_object('id', e.id, 'name', e.name, 'category', e.category, 'propio', e.org_id is not null) order by e.name), '[]')
+            'alumnas', (select coalesce(json_agg(json_build_object('a', to_jsonb(a) - 'email' - 'phone', 'deporte', (select name from public.sports s where s.id = a.sport_id),
+              'owner', (select m.user_id from public.memberships m where m.org_id = a.org_id and m.role = 'owner' limit 1),
+              'perfil', (select json_agg(values) from public.athlete_sport_profiles sp where sp.athlete_id = a.id),
+              'lesiones', (select json_agg(to_jsonb(i)) from public.injuries i where i.athlete_id = a.id),
+              'maximos', (select json_agg(to_jsonb(l)) from public.lift_records l where l.athlete_id = a.id),
+              'evaluaciones', (select json_agg(json_build_object('fecha', s.date, 'notas', s.notes, 'res', (select json_agg(json_build_object('t', t.name, 'cat', t.category, 'u', t.unit, 'lado', r.side, 'v', r.value, 'ok', r.passed, 'n', r.note, 'meta', t.target)) from public.assessment_results r join public.assessment_tests t on t.id = r.test_id where r.assessment_id = s.id))) from public.assessments s where s.athlete_id = a.id),
+              'tpi', (select json_agg(json_build_object('fecha', s.date, 'notas', s.notes, 'res', (select json_agg(json_build_object('k', r.test_key, 'r', r.rating, 'lado', r.side, 'n', r.note)) from public.tpi_results r where r.screen_id = s.id))) from public.tpi_screens s where s.athlete_id = a.id),
+              'test_max', (select json_agg(json_build_object('fecha', mt.tested_on, 'e', ex.name, 'kg', r.weight_kg, 'r', r.reps, 'max', r.est_max_kg)) from public.max_test_results r join public.max_tests mt on mt.id = r.test_id join public.exercises ex on ex.id = r.exercise_id where r.athlete_id = a.id),
+              'nota_privada', (select n.notes from public.athlete_private_notes n where n.athlete_id = a.id),
+              'eventos', (select json_agg(to_jsonb(c)) from public.calendar_events c where c.athlete_id = a.id),
+              'programas', (select json_agg(json_build_object('id', pr.id, 'name', pr.name, 'status', pr.status, 'start', pr.start_date)) from public.programs pr where pr.athlete_id = a.id),
+              'agenda', (select json_agg(json_build_object('sw', to_jsonb(sw), 'wo', to_jsonb(wo) - 'notes',
+                  'items', case when sw.date between '2026-12-01' and '2027-01-31' then (select json_agg(json_build_object('g', wi.group_label, 'e', ex.name, 's', wi.sets, 'r', wi.reps, 'l', wi.load, 'n', wi.notes) order by wi.sort_order)
+                    from public.workout_items wi join public.exercises ex on ex.id = wi.exercise_id where wi.workout_id = wo.id) end) order by sw.date)
+                from public.scheduled_workouts sw join public.workouts wo on wo.id = sw.workout_id where sw.athlete_id = a.id and sw.date > current_date - 40)
+              )), '[]') from public.athletes a where a.first_name ilike '%augus%' or a.last_name ilike '%oliva%'),
+            'logs', (select coalesce(json_agg(json_build_object('e', ex.name, 'kg', l.load_kg, 'r', l.reps, 'd', l.logged_at)), '[]') from public.set_logs l join public.exercises ex on ex.id = l.exercise_id join public.athletes a on a.id = l.athlete_id where a.first_name ilike '%augus%' or a.last_name ilike '%oliva%'),
+            'ejercicios', (select coalesce(json_agg(json_build_object('id', e.id, 'name', e.name, 'category', e.category, 'mg', e.muscle_groups, 'eq', e.equipment, 'v', e.video_url, 'propio', e.org_id is not null) order by e.name), '[]')
               from public.exercises e where not e.archived)
           ) as datos
           SQL
