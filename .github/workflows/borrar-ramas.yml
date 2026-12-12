@@ -1,0 +1,32 @@
+# Borra las ramas viejas de .github/ramas-a-borrar.txt (trabajo ya sumado a main).
+# Solo borra una rama si sigue exactamente en el commit anotado; si cambió, la deja.
+# Se puede recuperar cualquiera desde su PR con «Restore branch».
+name: Borrar ramas viejas
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  borrar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Borrar ramas de la lista
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          borradas=0; dejadas=0
+          while read -r rama sha; do
+            case "$rama" in ''|'#'*) continue;; esac
+            case "$rama" in claude/*) ;; *) echo "No es claude/*, la dejo: $rama"; dejadas=$((dejadas+1)); continue;; esac
+            actual=$(gh api "repos/$REPO/git/ref/heads/$rama" --jq .object.sha 2>/dev/null || true)
+            if [ -z "$actual" ]; then echo "Ya no existe: $rama"; continue; fi
+            if [ "$actual" != "$sha" ]; then echo "::warning::Cambió desde la revisión, la dejo: $rama"; dejadas=$((dejadas+1)); continue; fi
+            if gh api -X DELETE "repos/$REPO/git/refs/heads/$rama"; then echo "Borrada: $rama"; borradas=$((borradas+1)); else echo "::warning::No se pudo borrar: $rama"; fi
+          done < .github/ramas-a-borrar.txt
+          echo "Listo: $borradas borradas, $dejadas dejadas."
