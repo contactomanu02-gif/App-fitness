@@ -2,7 +2,6 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "@/components/link";
 import { CalendarClock, Check, ChevronDown, Trophy } from "lucide-react";
-import { Ring } from "@/components/ui/ring";
 import { challengeProgress, type ChallengeStep } from "@/lib/shared/challenges";
 import { cn } from "@/lib/utils";
 import { logChallenge, undoChallenge } from "@/app/app/actions";
@@ -28,13 +27,13 @@ export function ChallengesFold({ items, monthLabel, daysLeft }: { items: Item[];
 
   return (
     <details ref={ref} id="desafios" className="group scroll-mt-20" data-testid="desafios">
-      <summary className="notch-lg hero-brand relative block cursor-pointer list-none overflow-hidden rounded-2xl p-4 text-white group-open:rounded-b-none [&::-webkit-details-marker]:hidden">
+      <summary className="relative block cursor-pointer list-none pt-1 [&::-webkit-details-marker]:hidden">
         <div className="relative flex items-center justify-between gap-3">
-          <p className="kicker text-[#ff3b3f]">
+          <p className="kicker text-accent">
             Desafíos del mes<span className="sr-only"> de {monthLabel}</span>
           </p>
           <span className="flex shrink-0 items-center gap-2">
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-white/60 tabular-nums" title={daysLeft === 1 ? "Último día" : `Quedan ${daysLeft} días`}>
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-muted-fg tabular-nums" title={daysLeft === 1 ? "Último día" : `Quedan ${daysLeft} días`}>
               <CalendarClock size={13} aria-hidden /> {daysLeft === 1 ? "Último día" : `${daysLeft} d`}
             </span>
             <span className="font-display text-xl leading-none font-extrabold italic tabular-nums" aria-label={`${won} de ${total} desafíos cumplidos`}>
@@ -42,28 +41,31 @@ export function ChallengesFold({ items, monthLabel, daysLeft }: { items: Item[];
             </span>
           </span>
         </div>
-        <div className="relative mt-3 flex flex-wrap justify-around gap-2" aria-hidden>
+        <div className="relative mt-3 grid grid-cols-4 gap-2.5" aria-hidden>
           {items.map((c, i) => (
-            <Ring
+            <span
               key={c.id}
-              value={progress[i].finished ? 100 : progress[i].pct}
-              size={56}
-              stroke={5}
-              tone={progress[i].finished ? "stroke-success" : "stroke-[#ff3b3f]"}
-              track="stroke-white/15"
-              className={cn("sticker", progress[i].finished ? "text-success" : "text-white")}
+              className={cn(
+                "grid h-[72px] place-items-center text-white [clip-path:polygon(10px_0,100%_0,calc(100%-10px)_100%,0_100%)]",
+                progress[i].finished ? "bg-success" : "bg-[#0b0b0b] dark:bg-[#202020]",
+              )}
             >
-              {progress[i].finished ? <Trophy size={22} /> : <ChallengeIcon icon={c.icon} size={22} />}
-            </Ring>
+              <span className="flex flex-col items-center gap-1">
+                {progress[i].finished ? <Trophy size={24} /> : <ChallengeIcon icon={c.icon} size={24} />}
+                <span className="h-1 w-9 bg-white/20">
+                  <span className="block h-full bg-[#ff3b3f]" style={{ width: `${progress[i].finished ? 100 : progress[i].pct}%` }} />
+                </span>
+              </span>
+            </span>
           ))}
         </div>
-        <span className="relative mt-3 flex h-10 items-center justify-center gap-1.5 rounded-lg bg-[#ff3b3f] font-condensed text-[14px] font-bold tracking-[0.08em] text-white uppercase group-open:bg-white/10">
+        <span className="btn-slant relative mt-3 h-11 bg-accent text-[14px] text-white group-open:bg-[#0b0b0b] dark:group-open:bg-white/15">
           <span className="group-open:hidden">Ver los desafíos</span>
           <span className="hidden group-open:inline">Ocultar</span>
           <ChevronDown size={18} strokeWidth={3} className="transition-transform group-open:rotate-180" aria-hidden />
         </span>
       </summary>
-      <div className="rounded-b-2xl border border-t-0 border-border bg-card px-4 pb-1 shadow-card">
+      <div className="mt-3 border-y-2 border-[#0b0b0b] bg-card px-4 pb-1 dark:border-white/20">
         <ul>
           {items.map((c, i) => (
             <ChallengeRow key={c.id} {...c} index={i} />

@@ -245,6 +245,36 @@ input, select, textarea, button { font: inherit; }
 .notch { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%); }
 .notch-lg { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%); }
 
+/* ---------- Camino A: franjas a lo ancho cortadas en diagonal (en lugar de tarjetas) ---------- */
+.band {
+  position: relative;
+  margin-inline: -1rem;
+  padding: 30px 1rem 34px;
+  color: #fff;
+  overflow: hidden;
+}
+.band-red { background: #d8121b; clip-path: polygon(0 16px, 100% 0, 100% calc(100% - 16px), 0 100%); }
+.band-ink { background: #0b0b0b; clip-path: polygon(0 0, 100% 16px, 100% 100%, 0 calc(100% - 16px)); }
+.dark .band-ink { background: #202020; }
+.band .kicker::before { background: currentColor; }
+/* Botón en paralelogramo (dentro de las franjas) */
+.btn-slant {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 52px;
+  font-stretch: 78%;
+  font-weight: 800;
+  font-size: 17px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+}
+/* Días de la semana en paralelogramo */
+.slant { transform: skewX(-14deg); }
+.chip-slant { clip-path: polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%); }
+
 /* Barra de carga al cambiar de sección */
 @keyframes nav-progress {
   from { transform: translateX(-100%); }
