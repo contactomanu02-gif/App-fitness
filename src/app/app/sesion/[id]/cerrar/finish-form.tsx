@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Card } from "@/components/ui/card";
 import { Field, FormError, Input, Textarea } from "@/components/ui/form";
 import { Check, Minus, Plus, X } from "lucide-react";
@@ -25,14 +26,49 @@ const pill = "cursor-pointer rounded-xl border border-border bg-card text-center
 export function FinishForm({ scheduledId, duration, initialStatus }: { scheduledId: string; duration: number | null; initialStatus: string | null }) {
   const { state, onSubmit, pending } = useFormAction((s: FinishState, f: FormData) => finishSession(scheduledId, s, f));
   const [status, setStatus] = useState<string | null>(initialStatus);
+  const formRef = useRef<HTMLFormElement>(null);
+  // El botón «Terminé» queda fijo abajo mientras entrena; se esconde al llegar al cierre.
+  const [atForm, setAtForm] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+    const el = formRef.current?.closest("section") ?? formRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setAtForm(e.isIntersecting), { rootMargin: "0px 0px -80px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  // Si algo no se pudo guardar (por ejemplo unos kilos mal escritos), llevarlo hasta el mensaje.
+  useEffect(() => {
+    if (state?.error) formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [state]);
   const [pain, setPain] = useState(false);
   const [rpe, setRpe] = useState<number | null>(null);
   const [minutes, setMinutes] = useState<number>(duration ?? 60);
   const skipped = status === "skipped";
 
   return (
-    <form id={FINISH_FORM_ID} onSubmit={onSubmit} className="space-y-4">
+    <form id={FINISH_FORM_ID} ref={formRef} onSubmit={onSubmit} className="scroll-mt-24 space-y-4">
       <FormError message={state?.error} />
+      {/* Va al body: dentro de la página animada (transform) un «fixed» no queda fijo a la pantalla. */}
+      {mounted && !atForm && !status
+        ? createPortal(
+            <div
+              data-testid="termine"
+              className="fixed inset-x-0 bottom-[calc(62px+env(safe-area-inset-bottom))] z-20 bg-gradient-to-t from-bg from-70% to-transparent px-4 pt-4 pb-3 md:bottom-0 md:left-[220px] print:hidden"
+            >
+              <div className="mx-auto max-w-xl">
+                <SubmitButton form={FINISH_FORM_ID} name="status" value="done" variant="brand" size="lg" className="h-[56px] w-full text-[18px]" forcePending={pending}>
+                  <Check size={20} strokeWidth={3} aria-hidden /> Terminé
+                </SubmitButton>
+                <a href="#cerrar" className="mt-1.5 block text-center text-[13px] font-medium text-muted-fg">
+                  ¿Hiciste una parte o no pudiste? <span className="underline">Tocá acá</span>
+                </a>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
       <fieldset>
         <legend className="sr-only">Estado</legend>
         <div className="grid grid-cols-3 gap-2">

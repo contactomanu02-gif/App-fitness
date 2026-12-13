@@ -12,7 +12,9 @@ import { monthStart } from "@/lib/progress";
 import { ensureMonthChallenges, monthChallenges } from "@/lib/progress-data";
 import { loadProgress } from "@/components/progress/progress-view";
 import { Flame as FireFlame, heatOf } from "@/components/progress/fire";
-import { newlyUnlocked } from "@/lib/streak";
+import { newlyUnlocked, tournamentWeeks } from "@/lib/streak";
+import { WeekGap, type GapDay, type GapWeek } from "@/components/session/week-gap";
+import { SessionExtras } from "@/components/session/session-extras";
 import type { Progress } from "@/components/progress/progress-view";
 import { ChallengesFold } from "@/components/progress/challenges-fold";
 import { Stars } from "@/components/stars";
@@ -33,7 +35,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
   const sunday = addDays(monday, 6);
   const thisMonth = monthStart(today);
   await ensureMonthChallenges(athlete.org_id, thisMonth);
-  const [progress, challenges, { data: injuries }, { data: upcoming }, { data: weekEvents }, { data: nextComp }, { data: kits }] = await Promise.all([
+  const lookBack = addDays(today, -UNMARKED_DAYS);
+  const [progress, challenges, { data: injuries }, { data: upcoming }, { data: weekEvents }, { data: nextComp }, { data: kits }, { data: lastWeek }, { data: recentComps }] = await Promise.all([
     loadProgress(supabase, athlete, { justClosed: listo && closedId ? closedId : undefined }),
     monthChallenges(supabase, athlete.org_id, athlete.id, thisMonth),
     supabase.from("injuries").select("id, body_area, status").eq("athlete_id", athlete.id).neq("status", "resuelta"),
@@ -64,7 +67,25 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
       .from("competition_kits")
       .select("pre_days, pre_workout_id, day_workout_id, post_workout_id, tips, workout_ids, calendar_events(title, start_date, end_date, location)")
       .eq("athlete_id", athlete.id),
+    // Lo que quedó sin marcar en los últimos días (al día siguiente ya no aparece como «Hoy»):
+    // la semana pasada se trae acá; esta semana ya viene en «upcoming».
+    supabase
+      .from("scheduled_workouts")
+      .select("id, date, status, workouts(name, est_duration_min)")
+      .eq("athlete_id", athlete.id)
+      .gte("date", mondayOf(lookBack))
+      .lt("date", monday)
+      .order("date"),
+    supabase.from("calendar_events").select("start_date, end_date").eq("athlete_id", athlete.id).eq("kind", "torneo").gte("end_date", mondayOf(lookBack)).lte("start_date", today),
   ]);
+  // En semanas de torneo registrar es opcional: no se le pide.
+  const torneos = tournamentWeeks(recentComps ?? []);
+  const recent = [...(lastWeek ?? []), ...(upcoming ?? [])];
+  const unmarked = recent
+    .filter((u) => u.status === "planned" && u.date >= lookBack && u.date < today && !torneos.has(mondayOf(u.date)))
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .map((u) => ({ id: u.id, date: u.date, name: u.workouts?.name ?? "Entrenamiento", minutes: u.workouts?.est_duration_min ?? null, when: gapWhen(u.date, today) }));
+  const gapWeek = unmarked.length ? weekOf(recent, unmarked[0].date, today) : null;
   const kit = (kits ?? [])
     .filter((k) => k.calendar_events && kitVisible(k.calendar_events, k.pre_days, today))
     .sort((a, b) => a.calendar_events!.start_date.localeCompare(b.calendar_events!.start_date))[0];
@@ -108,6 +129,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
         ) : null}
       </div>
       {listo && closedId ? <SessionDone status={listo} scheduledId={closedId} name={athlete.first_name} progress={progress} /> : null}
+      {/* Siempre montada: así, al marcar, festeja aunque ya no quede nada sin marcar. */}
+      <WeekGap rows={unmarked} week={gapWeek} />
       {bienvenida ? (
         <Card className="border-accent/40 bg-accent-soft p-4 text-sm">
           <p className="font-semibold">¡Listo, ya estás registrado!</p>
@@ -329,50 +352,87 @@ const DONE_COPY: Record<string, { kicker: string; title: string; text: string; m
   skipped: { kicker: "¡Listo! Quedó avisado", title: "Gracias por avisar", text: "Hay días que no se puede. Tu entrenador lo tiene en cuenta para la próxima.", mark: "Ok" },
 };
 
+const UNMARKED_DAYS = 7;
+
+/** La semana de la sesión sin marcar: cada día con su estado, y cuántas lleva hechas. */
+function weekOf(rows: { id: string; date: string; status: string }[], date: string, today: string): GapWeek {
+  const monday = mondayOf(date);
+  const days = DAYS.map((d, i) => {
+    const day = addDays(monday, i);
+    const ss = rows.filter((r) => r.date === day);
+    const state: GapDay["state"] = !ss.length
+      ? "none"
+      : ss.some((r) => r.status === "done" || r.status === "partial")
+        ? "done"
+        : ss.every((r) => r.status === "skipped")
+          ? "skipped"
+          : day < today
+            ? "missing"
+            : "planned";
+    return { label: d.label.slice(0, 2).toUpperCase(), date: day, state, ids: ss.map((r) => r.id) };
+  });
+  const inWeek = rows.filter((r) => mondayOf(r.date) === monday);
+  return { days, done: inWeek.filter((r) => r.status === "done" || r.status === "partial").length, total: inWeek.length };
+}
+
+/** «Ayer · sáb 12» o «miércoles 9». */
+function gapWhen(d: string, today: string) {
+  if (d === addDays(today, -1)) {
+    const short = new Intl.DateTimeFormat("es-AR", { weekday: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`)).replace(/[.,]/g, "");
+    return `Ayer · ${short}`;
+  }
+  return longDate(d).split(" de ")[0].replace(",", "");
+}
+
 /** Mensaje al volver al inicio después de marcar el entrenamiento. */
 async function SessionDone({ status, scheduledId, name, progress }: { status: string; scheduledId: string; name: string; progress: Progress }) {
   const copy = DONE_COPY[status] ?? DONE_COPY.done;
   const { supabase } = await requireAthlete();
-  const { data: sw } = await supabase.from("scheduled_workouts").select("session_rpe, duration_min, workouts(name)").eq("id", scheduledId).maybeSingle();
+  const { data: sw } = await supabase.from("scheduled_workouts").select("status, session_rpe, duration_min, comment, pain, workouts(name)").eq("id", scheduledId).maybeSingle();
   const title = status === "skipped" ? `${copy.title}, ${name}` : `${copy.title}, ${name}!`;
   return (
-    <Card role="status" className="notch-lg hero-brand relative overflow-hidden border-transparent p-5 text-white">
-      <ScrollTop />
-      <span aria-hidden className="watermark -right-3 -bottom-4 text-[130px]">{copy.mark}</span>
-      <div className="relative flex items-start justify-between gap-3">
-        <p className="flex items-center gap-2 font-condensed text-[14px] font-bold tracking-[0.1em] text-white uppercase">
-          <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${status === "skipped" ? "bg-white/15" : "bg-emerald-500"}`}>
-            <Check size={18} strokeWidth={3.5} aria-hidden />
-          </span>
-          {copy.kicker}
-        </p>
-        <Link href="/app" aria-label="Cerrar mensaje" className="-mt-1 -mr-1 grid h-8 w-8 place-items-center rounded-md text-white/60 hover:bg-white/10 hover:text-white">
-          <X size={18} />
-        </Link>
-      </div>
-      <p className="relative mt-2 font-display text-[36px] leading-[0.95] font-extrabold uppercase">{title}</p>
-      <p className="relative mt-2 text-sm text-white/80">{copy.text}</p>
-      {sw ? (
-        <div className="relative mt-4 flex flex-wrap gap-2">
-          {sw.workouts?.name ? <span className="rounded-[3px] bg-white/10 px-2 py-1 font-condensed text-[12px] font-bold tracking-wider uppercase">{sw.workouts.name}</span> : null}
-          {sw.duration_min ? (
-            <span className="inline-flex items-center gap-1 rounded-[3px] bg-white/10 px-2 py-1 font-condensed text-[12px] font-bold tracking-wider uppercase">
-              <Clock size={13} aria-hidden /> {sw.duration_min} min
+    <>
+      <Card role="status" className="notch-lg hero-brand relative overflow-hidden border-transparent p-5 text-white">
+        <ScrollTop />
+        <span aria-hidden className="watermark -right-3 -bottom-4 text-[130px]">{copy.mark}</span>
+        <div className="relative flex items-start justify-between gap-3">
+          <p className="flex items-center gap-2 font-condensed text-[14px] font-bold tracking-[0.1em] text-white uppercase">
+            <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${status === "skipped" ? "bg-white/15" : "bg-emerald-500"}`}>
+              <Check size={18} strokeWidth={3.5} aria-hidden />
             </span>
-          ) : null}
-          {sw.session_rpe ? (
-            <span className="inline-flex items-center gap-1 rounded-[3px] bg-[#ff3b3f] px-2 py-1 font-condensed text-[12px] font-bold tracking-wider uppercase">
-              <Gauge size={13} aria-hidden /> Esfuerzo {sw.session_rpe}/10
-            </span>
-          ) : null}
+            {copy.kicker}
+          </p>
+          <Link href="/app" aria-label="Cerrar mensaje" className="-mt-1 -mr-1 grid h-8 w-8 place-items-center rounded-md text-white/60 hover:bg-white/10 hover:text-white">
+            <X size={18} />
+          </Link>
         </div>
+        <p className="relative mt-2 font-display text-[36px] leading-[0.95] font-extrabold uppercase">{title}</p>
+        <p className="relative mt-2 text-sm text-white/80">{copy.text}</p>
+        {sw ? (
+          <div className="relative mt-4 flex flex-wrap gap-2">
+            {sw.workouts?.name ? <span className="rounded-[3px] bg-white/10 px-2 py-1 font-condensed text-[12px] font-bold tracking-wider uppercase">{sw.workouts.name}</span> : null}
+            {sw.duration_min ? (
+              <span className="inline-flex items-center gap-1 rounded-[3px] bg-white/10 px-2 py-1 font-condensed text-[12px] font-bold tracking-wider uppercase">
+                <Clock size={13} aria-hidden /> {sw.duration_min} min
+              </span>
+            ) : null}
+            {sw.session_rpe ? (
+              <span className="inline-flex items-center gap-1 rounded-[3px] bg-[#ff3b3f] px-2 py-1 font-condensed text-[12px] font-bold tracking-wider uppercase">
+                <Gauge size={13} aria-hidden /> Esfuerzo {sw.session_rpe}/10
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+        <FireNews progress={progress} />
+        <p className="relative mt-4 text-xs text-white/60">¡Listo! Tu entrenador ya puede ver cómo te fue.</p>
+        <Link href={`/app/sesion/${scheduledId}`} className="relative mt-2 inline-block font-condensed text-[13px] font-bold tracking-[0.08em] text-[#ff3b3f] uppercase">
+          Ver el resumen →
+        </Link>
+      </Card>
+      {sw && (sw.status === "done" || sw.status === "partial") ? (
+        <SessionExtras scheduledId={scheduledId} rpe={sw.session_rpe} minutes={sw.duration_min} comment={sw.comment} pain={sw.pain} />
       ) : null}
-      <FireNews progress={progress} />
-      <p className="relative mt-4 text-xs text-white/60">¡Listo! Tu entrenador ya puede ver cómo te fue.</p>
-      <Link href={`/app/sesion/${scheduledId}`} className="relative mt-2 inline-block font-condensed text-[13px] font-bold tracking-[0.08em] text-[#ff3b3f] uppercase">
-        Ver el resumen →
-      </Link>
-    </Card>
+    </>
   );
 }
 
