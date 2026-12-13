@@ -131,7 +131,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
       </div>
       {listo && closedId ? <SessionDone status={listo} scheduledId={closedId} name={athlete.first_name} progress={progress} /> : null}
       {/* Siempre montada: así, al marcar, festeja aunque ya no quede nada sin marcar. */}
-      <WeekGap rows={unmarked} week={gapWeek} ink={todays.length > 0} />
+      <WeekGap rows={unmarked} week={gapWeek} />
       {bienvenida ? (
         <Card className="border-accent/40 bg-accent-soft p-4 text-sm">
           <p className="font-semibold">¡Listo, ya estás registrado!</p>
