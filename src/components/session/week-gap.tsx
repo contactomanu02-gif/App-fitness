@@ -17,13 +17,14 @@ function WeekRing({ done, total, plus }: { done: number; total: number; plus: nu
   return (
     <div
       aria-label={`${done} de ${total} entrenamientos de la semana`}
-      className="grid h-[70px] w-[70px] shrink-0 place-items-center rounded-full transition-[background] duration-700"
+      className="mt-3 grid h-[70px] w-[70px] shrink-0 place-items-center rounded-full transition-[background] duration-700"
       style={{ background: `conic-gradient(#16a34a 0 ${pct(done)}%, rgb(22 163 74 / 0.28) ${pct(done)}% ${pct(done + plus)}%, var(--color-muted) ${pct(done + plus)}%)` }}
     >
-      <div className="grid h-[54px] w-[54px] place-items-center rounded-full bg-card">
-        <b className="font-display text-[20px] leading-none font-black italic">
+      <div className="flex h-[54px] w-[54px] flex-col items-center justify-center rounded-full bg-card">
+        <b className="font-display text-[21px] leading-none font-black italic">
           {done}/{total}
         </b>
+        <span className="mt-0.5 font-condensed text-[8.5px] font-bold tracking-[0.14em] text-muted-fg uppercase">Semana</span>
       </div>
     </div>
   );
@@ -54,14 +55,19 @@ function Slider({ label, onDone, busy }: { label: string; onDone: () => void; bu
   };
   const progress = Math.min(1, x / max());
   return (
-    <div ref={track} className="relative mt-4 h-[60px] touch-none rounded-full bg-muted select-none">
-      <div aria-hidden className="absolute inset-y-0 left-0 rounded-full bg-emerald-600/25" style={{ width: x + 58 }} />
+    <div ref={track} className="notch relative mt-4 h-[60px] touch-none overflow-hidden rounded-[4px] bg-[#0b0b0b] select-none dark:bg-white/10">
+      <div aria-hidden className="absolute inset-y-0 left-0 bg-emerald-600/45" style={{ width: x + 58 }} />
       <p
         aria-hidden
-        className="pointer-events-none absolute inset-0 flex items-center justify-center pl-12 font-condensed text-[14px] font-bold tracking-[0.12em] text-muted-fg uppercase"
+        className="pointer-events-none absolute inset-0 flex items-center justify-center pl-12 font-condensed text-[14px] font-bold tracking-[0.14em] text-white/85 uppercase"
         style={{ opacity: 1 - progress }}
       >
-        {busy ? "Guardando…" : "Deslizá si la hiciste"} <span className="ml-2 tracking-[-0.1em] text-accent">›››</span>
+        {busy ? "Guardando…" : "Deslizá si la hiciste"}
+        <span className="gap-chev ml-2 flex text-[20px] leading-none font-black text-[#ff3b3f]">
+          <span>›</span>
+          <span>›</span>
+          <span>›</span>
+        </span>
       </p>
       <button
         type="button"
@@ -78,8 +84,8 @@ function Slider({ label, onDone, busy }: { label: string; onDone: () => void; bu
         }}
         disabled={busy}
         className={cn(
-          "absolute top-[5px] left-[5px] grid h-[50px] w-[50px] cursor-grab place-items-center rounded-full bg-emerald-600 text-white shadow-[0_0_0_6px_rgb(22_163_74/0.22)] active:cursor-grabbing",
-          start.current === null && "transition-transform duration-300",
+          "absolute top-[5px] left-[5px] grid h-[50px] w-[50px] cursor-grab place-items-center rounded-full bg-emerald-500 text-white active:cursor-grabbing",
+          start.current === null && "gap-pulse transition-transform duration-300",
         )}
         style={{ transform: `translateX(${x}px)` }}
       >
@@ -125,11 +131,29 @@ export function WeekGap({ rows, week }: { rows: Row[]; week: GapWeek | null }) {
         done ? "border-t-emerald-600" : "border-t-accent",
       )}
     >
-      {done ? <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(80%_60%_at_30%_40%,rgb(22_163_74/0.14),transparent_70%)]" /> : null}
+      {/* Marca: rayas rojas en la esquina y la pregunta calada de fondo */}
+      <span aria-hidden className={cn("pointer-events-none absolute -top-2 -right-10 h-2.5 w-32 rotate-[35deg]", done ? "bg-emerald-600" : "bg-accent")} />
+      <span aria-hidden className={cn("pointer-events-none absolute top-3 -right-12 h-1 w-32 rotate-[35deg]", done ? "bg-emerald-600" : "bg-accent")} />
+      <span
+        aria-hidden
+        className="watermark right-[-4px] -bottom-3 text-[96px]"
+        style={{ WebkitTextStroke: "1.5px color-mix(in srgb, var(--color-fg) 9%, transparent)" }}
+      >
+        {done ? "Sumada" : "¿Y ayer?"}
+      </span>
+      {done ? (
+        <>
+          <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(80%_60%_at_30%_40%,rgb(22_163_74/0.16),transparent_70%)]" />
+          <div aria-hidden className="gap-sweep pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-emerald-400/30 to-transparent" />
+          <span aria-hidden className="gap-pop absolute top-4 right-[76px] z-10 rounded-[3px] bg-emerald-600 px-1.5 py-0.5 font-display text-[18px] leading-none font-black text-white italic">
+            +1
+          </span>
+        </>
+      ) : null}
       <div className="relative flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className={cn("kicker", done ? "text-emerald-600" : "text-accent")}>{done ? "¡Listo! Quedó guardado" : "Tu semana tiene un hueco"}</p>
-          <h2 className="mt-1.5 font-display text-[40px] leading-[0.92] font-black uppercase italic">{done ? "¡Sumada!" : "¿La hiciste?"}</h2>
+          <h2 className="mt-1.5 font-display text-[42px] leading-[0.9] font-black uppercase italic">{done ? "¡Sumada!" : "¿La hiciste?"}</h2>
           <p className="mt-1.5 font-condensed text-[16px] font-bold tracking-[0.04em] uppercase">
             <span className="text-accent">{target.name}</span> <span className="text-muted-fg">· {done ? "Tu semana subió" : target.when}</span>
           </p>
@@ -137,20 +161,27 @@ export function WeekGap({ rows, week }: { rows: Row[]; week: GapWeek | null }) {
         <WeekRing done={doneCount} total={w.total} plus={done ? 0 : 1} />
       </div>
 
-      <ol className="relative mt-4 flex justify-between border-t border-border pt-3.5">
+      <ol className="relative mt-4 grid grid-cols-7 gap-1 border-t border-border pt-3">
         {days.map((d) => {
           const isTarget = d.ids.includes(target.id);
           return (
-            <li key={d.date} className={cn("flex flex-col items-center gap-1.5 font-condensed text-[11px] font-bold tracking-[0.08em]", isTarget ? (done ? "text-emerald-600" : "text-accent") : "text-muted-fg")}>
+            <li
+              key={d.date}
+              className={cn(
+                "flex flex-col items-center gap-1 rounded-[4px] py-1.5 font-condensed text-[11px] font-bold tracking-[0.08em]",
+                isTarget ? (done ? "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400" : "bg-accent-soft text-accent") : "text-muted-fg",
+              )}
+            >
               {d.label}
+              <span className={cn("font-display text-[15px] leading-none font-black italic", isTarget ? "" : "text-fg/70")}>{Number(d.date.slice(8))}</span>
               <span
                 className={cn(
-                  "grid h-8 w-8 place-items-center rounded-full text-[17px] font-black",
+                  "mt-0.5 grid h-8 w-8 place-items-center rounded-full text-[17px] font-black",
                   d.state === "done" && "bg-emerald-600 text-white",
-                  d.state === "done" && isTarget && "shadow-[0_0_0_6px_rgb(22_163_74/0.22)]",
+                  d.state === "done" && isTarget && "gap-pop shadow-[0_0_0_5px_rgb(22_163_74/0.25)]",
                   (d.state === "missing" || d.state === "skipped") && !isTarget && "bg-muted text-muted-fg",
                   d.state === "planned" && "border-2 border-border",
-                  d.state === "missing" && isTarget && "border-[3px] border-dashed border-accent text-accent shadow-[0_0_0_6px_rgb(216_18_27/0.12)]",
+                  d.state === "missing" && isTarget && "border-[3px] border-dashed border-accent bg-card text-accent",
                 )}
               >
                 {d.state === "done" ? (
@@ -169,7 +200,7 @@ export function WeekGap({ rows, week }: { rows: Row[]; week: GapWeek | null }) {
       <FormError message={error} />
       {done ? (
         <>
-          <p className="relative mt-4 flex h-[60px] items-center justify-center gap-2 rounded-full bg-emerald-600 font-condensed text-[14px] font-bold tracking-[0.1em] text-white uppercase">
+          <p className="notch relative mt-4 flex h-[60px] items-center justify-center gap-2 rounded-[4px] bg-emerald-600 font-condensed text-[14px] font-bold tracking-[0.1em] text-white uppercase">
             <Check size={22} strokeWidth={3} aria-hidden /> {done.status === "done" ? "Hecha" : "Una parte"} · Tu entrenador ya lo ve
           </p>
           {extras ? (
