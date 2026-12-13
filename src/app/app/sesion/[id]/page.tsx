@@ -1,6 +1,6 @@
 import Link from "@/components/link";
 import { notFound } from "next/navigation";
-import { ArrowDown, ChevronLeft, CircleCheckBig } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import { FinishForm } from "./cerrar/finish-form";
 import { requireAthlete } from "@/lib/session";
 import { Badge, Card } from "@/components/ui/card";
@@ -26,10 +26,10 @@ export default async function Page({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ cerrada?: string }>;
+  searchParams: Promise<{ cerrada?: string; estado?: string }>;
 }) {
   const { id } = await params;
-  const { cerrada } = await searchParams;
+  const { cerrada, estado } = await searchParams;
   const { supabase, athlete } = await requireAthlete();
   const [data, { data: lifts }, { data: logged }, { data: tests }] = await Promise.all([
     loadAthleteSession(supabase, id, athlete.id, athlete.org_id),
@@ -96,15 +96,7 @@ export default async function Page({
       {cerrada ? (
         <FormNotice message="¡Listo! Tu entrenador ya puede ver cómo te fue." />
       ) : null}
-      {open ? (
-        <a
-          href="#cerrar"
-          className="flex w-fit items-center gap-1.5 rounded-[4px] bg-[#0b0b0b] px-3 py-2 font-condensed text-[13px] font-bold tracking-[0.06em] text-white uppercase dark:bg-white/10"
-        >
-          <CircleCheckBig size={15} className="text-[#ff3b3f]" aria-hidden /> Al terminar, marcalo abajo
-          <ArrowDown size={15} className="text-[#ff3b3f]" aria-hidden />
-        </a>
-      ) : (
+      {open ? null : (
         <Card className="p-4">
           <ClearKgDrafts scheduledId={s.id} />
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -169,7 +161,7 @@ export default async function Page({
             </h2>
           </div>
           <div>
-            <FinishForm scheduledId={s.id} duration={w.est_duration_min} initialStatus={null} />
+            <FinishForm scheduledId={s.id} duration={w.est_duration_min} initialStatus={estado === "skipped" || estado === "partial" ? estado : null} />
           </div>
         </section>
       ) : null}

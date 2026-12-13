@@ -7,8 +7,9 @@ describe("seguimiento", () => {
     expect(defaultsFrom("30 s", "Banda roja")).toEqual({ reps: null, load: null });
     expect(defaultsFrom("10 por lado", "12,5 kg")).toEqual({ reps: 10, load: 12.5 });
   });
-  it("exige esfuerzo si la hizo, motivo si no, y zona si hubo dolor", () => {
-    expect(finishSchema.safeParse({ status: "done", rpe: "", pain: "no" }).error!.issues[0].message).toBe("Elegí qué tan difícil fue (1 a 10)");
+  it("esfuerzo opcional; exige motivo si no la hizo, y zona si hubo dolor", () => {
+    // Pedido de Manu (12/12): cerrar en un toque, el esfuerzo se puede sumar después.
+    expect(finishSchema.parse({ status: "done", rpe: "", pain: "no" })).toMatchObject({ status: "done", rpe: null, duration: null });
     expect(finishSchema.safeParse({ status: "skipped", comment: " ", pain: "no" }).error!.issues[0].message).toBe("Contale a tu entrenador por qué no la hiciste");
     expect(finishSchema.safeParse({ status: "done", rpe: "7", pain: "si", pain_level: "4" }).error!.issues[0].message).toBe("Indicá dónde te dolió");
     const ok = finishSchema.parse({ status: "partial", rpe: "7", duration: "45", comment: "Sin barra", pain: "no" });

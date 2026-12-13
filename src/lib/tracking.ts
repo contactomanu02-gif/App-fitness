@@ -16,7 +16,6 @@ export const finishSchema = z
     pain_level: optInt(1, 10, "La intensidad del dolor va de 1 a 10"),
   })
   .superRefine((f, ctx) => {
-    if (f.status !== "skipped" && f.rpe === null) ctx.addIssue({ code: "custom", message: "Elegí qué tan difícil fue (1 a 10)", path: ["rpe"] });
     if (f.status === "skipped" && !f.comment) ctx.addIssue({ code: "custom", message: "Contale a tu entrenador por qué no la hiciste", path: ["comment"] });
     if (f.pain && !f.pain_area) ctx.addIssue({ code: "custom", message: "Indicá dónde te dolió", path: ["pain_area"] });
     if (f.pain && f.pain_level === null) ctx.addIssue({ code: "custom", message: "Indicá qué tan fuerte fue el dolor", path: ["pain_level"] });

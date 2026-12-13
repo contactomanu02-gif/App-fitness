@@ -58,8 +58,6 @@ test("entrenar: marcar al final si entrenó, esfuerzo y dolor; el entrenador ve 
   await expect(ap.getByRole("heading", { name: "¿Hiciste el entrenamiento?" })).toBeVisible();
   await expect(ap.getByRole("button", { name: /Marcar serie/ })).toHaveCount(0);
   await ap.getByText("Hice una parte").click();
-  await ap.getByRole("button", { name: "Guardar" }).click();
-  await expect(ap.getByText("Elegí qué tan difícil fue (1 a 10)")).toBeVisible();
   await ap.getByText("9", { exact: true }).first().click();
   await ap.getByText("Sí", { exact: true }).click();
   await ap.getByLabel("¿Dónde?").fill("Lumbar");

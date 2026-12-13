@@ -12,7 +12,9 @@ import { monthStart } from "@/lib/progress";
 import { ensureMonthChallenges, monthChallenges } from "@/lib/progress-data";
 import { loadProgress } from "@/components/progress/progress-view";
 import { Flame as FireFlame, heatOf } from "@/components/progress/fire";
-import { newlyUnlocked } from "@/lib/streak";
+import { newlyUnlocked, tournamentWeeks } from "@/lib/streak";
+import { QuickClose } from "@/components/session/quick-close";
+import { SessionExtras } from "@/components/session/session-extras";
 import type { Progress } from "@/components/progress/progress-view";
 import { ChallengesFold } from "@/components/progress/challenges-fold";
 import { Stars } from "@/components/stars";
@@ -33,7 +35,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
   const sunday = addDays(monday, 6);
   const thisMonth = monthStart(today);
   await ensureMonthChallenges(athlete.org_id, thisMonth);
-  const [progress, challenges, { data: injuries }, { data: upcoming }, { data: weekEvents }, { data: nextComp }, { data: kits }] = await Promise.all([
+  const lookBack = addDays(today, -UNMARKED_DAYS);
+  const [progress, challenges, { data: injuries }, { data: upcoming }, { data: weekEvents }, { data: nextComp }, { data: kits }, { data: unmarkedRows }, { data: recentComps }] = await Promise.all([
     loadProgress(supabase, athlete, { justClosed: listo && closedId ? closedId : undefined }),
     monthChallenges(supabase, athlete.org_id, athlete.id, thisMonth),
     supabase.from("injuries").select("id, body_area, status").eq("athlete_id", athlete.id).neq("status", "resuelta"),
@@ -64,7 +67,21 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
       .from("competition_kits")
       .select("pre_days, pre_workout_id, day_workout_id, post_workout_id, tips, workout_ids, calendar_events(title, start_date, end_date, location)")
       .eq("athlete_id", athlete.id),
+    // Lo que quedó sin marcar en los últimos días: al día siguiente ya no aparece como «Hoy».
+    supabase
+      .from("scheduled_workouts")
+      .select("id, date, workouts(name)")
+      .eq("athlete_id", athlete.id)
+      .eq("status", "planned")
+      .gte("date", lookBack)
+      .lt("date", today)
+      .order("date", { ascending: false })
+      .limit(10),
+    supabase.from("calendar_events").select("start_date, end_date").eq("athlete_id", athlete.id).eq("kind", "torneo").gte("end_date", mondayOf(lookBack)).lte("start_date", today),
   ]);
+  // En semanas de torneo registrar es opcional: no se le pide.
+  const torneos = tournamentWeeks(recentComps ?? []);
+  const unmarked = (unmarkedRows ?? []).filter((u) => !torneos.has(mondayOf(u.date)));
   const kit = (kits ?? [])
     .filter((k) => k.calendar_events && kitVisible(k.calendar_events, k.pre_days, today))
     .sort((a, b) => a.calendar_events!.start_date.localeCompare(b.calendar_events!.start_date))[0];
@@ -108,6 +125,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
         ) : null}
       </div>
       {listo && closedId ? <SessionDone status={listo} scheduledId={closedId} name={athlete.first_name} progress={progress} /> : null}
+      {unmarked.length ? <Unmarked rows={unmarked} today={today} /> : null}
       {bienvenida ? (
         <Card className="border-accent/40 bg-accent-soft p-4 text-sm">
           <p className="font-semibold">¡Listo, ya estás registrado!</p>
@@ -329,50 +347,88 @@ const DONE_COPY: Record<string, { kicker: string; title: string; text: string; m
   skipped: { kicker: "¡Listo! Quedó avisado", title: "Gracias por avisar", text: "Hay días que no se puede. Tu entrenador lo tiene en cuenta para la próxima.", mark: "Ok" },
 };
 
+const UNMARKED_DAYS = 7;
+
+/** Sesiones de los últimos días que quedaron sin marcar: la más reciente se marca acá mismo. */
+function Unmarked({ rows, today }: { rows: { id: string; date: string; workouts: { name: string } | null }[]; today: string }) {
+  const [first, ...rest] = rows;
+  const day = (d: string) => longDate(d).split(" de ")[0].replace(",", "");
+  const when = (d: string) => (d === addDays(today, -1) ? `Ayer · ${day(d)}` : day(d));
+  return (
+    <Card className="border-l-4 border-l-accent p-4" data-testid="sin-marcar">
+      <p className="kicker text-accent">Te quedó sin marcar</p>
+      <p className="mt-1.5 text-[13px] text-muted-fg first-letter:uppercase">{when(first.date)}</p>
+      <p className="font-display text-[26px] leading-none font-extrabold uppercase italic">{first.workouts?.name ?? "Entrenamiento"}</p>
+      <QuickClose scheduledId={first.id} name={first.workouts?.name ?? "el entrenamiento"} />
+      {rest.length ? (
+        <ul className="mt-3 divide-y divide-border border-t border-border">
+          {rest.map((r) => (
+            <li key={r.id}>
+              <Link href={`/app/sesion/${r.id}#cerrar`} className="flex items-center justify-between gap-2 py-2.5 text-sm">
+                <span className="min-w-0 truncate">
+                  <b className="capitalize">{when(r.date)}</b> · {r.workouts?.name}
+                </span>
+                <span className="flex shrink-0 items-center font-condensed text-[13px] font-bold tracking-wide text-accent uppercase">
+                  Marcar <ChevronRight size={15} aria-hidden />
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </Card>
+  );
+}
+
 /** Mensaje al volver al inicio después de marcar el entrenamiento. */
 async function SessionDone({ status, scheduledId, name, progress }: { status: string; scheduledId: string; name: string; progress: Progress }) {
   const copy = DONE_COPY[status] ?? DONE_COPY.done;
   const { supabase } = await requireAthlete();
-  const { data: sw } = await supabase.from("scheduled_workouts").select("session_rpe, duration_min, workouts(name)").eq("id", scheduledId).maybeSingle();
+  const { data: sw } = await supabase.from("scheduled_workouts").select("status, session_rpe, duration_min, comment, pain, workouts(name)").eq("id", scheduledId).maybeSingle();
   const title = status === "skipped" ? `${copy.title}, ${name}` : `${copy.title}, ${name}!`;
   return (
-    <Card role="status" className="notch-lg hero-brand relative overflow-hidden border-transparent p-5 text-white">
-      <ScrollTop />
-      <span aria-hidden className="watermark -right-3 -bottom-4 text-[130px]">{copy.mark}</span>
-      <div className="relative flex items-start justify-between gap-3">
-        <p className="flex items-center gap-2 font-condensed text-[14px] font-bold tracking-[0.1em] text-white uppercase">
-          <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${status === "skipped" ? "bg-white/15" : "bg-emerald-500"}`}>
-            <Check size={18} strokeWidth={3.5} aria-hidden />
-          </span>
-          {copy.kicker}
-        </p>
-        <Link href="/app" aria-label="Cerrar mensaje" className="-mt-1 -mr-1 grid h-8 w-8 place-items-center rounded-md text-white/60 hover:bg-white/10 hover:text-white">
-          <X size={18} />
-        </Link>
-      </div>
-      <p className="relative mt-2 font-display text-[36px] leading-[0.95] font-extrabold uppercase">{title}</p>
-      <p className="relative mt-2 text-sm text-white/80">{copy.text}</p>
-      {sw ? (
-        <div className="relative mt-4 flex flex-wrap gap-2">
-          {sw.workouts?.name ? <span className="rounded-[3px] bg-white/10 px-2 py-1 font-condensed text-[12px] font-bold tracking-wider uppercase">{sw.workouts.name}</span> : null}
-          {sw.duration_min ? (
-            <span className="inline-flex items-center gap-1 rounded-[3px] bg-white/10 px-2 py-1 font-condensed text-[12px] font-bold tracking-wider uppercase">
-              <Clock size={13} aria-hidden /> {sw.duration_min} min
+    <>
+      <Card role="status" className="notch-lg hero-brand relative overflow-hidden border-transparent p-5 text-white">
+        <ScrollTop />
+        <span aria-hidden className="watermark -right-3 -bottom-4 text-[130px]">{copy.mark}</span>
+        <div className="relative flex items-start justify-between gap-3">
+          <p className="flex items-center gap-2 font-condensed text-[14px] font-bold tracking-[0.1em] text-white uppercase">
+            <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${status === "skipped" ? "bg-white/15" : "bg-emerald-500"}`}>
+              <Check size={18} strokeWidth={3.5} aria-hidden />
             </span>
-          ) : null}
-          {sw.session_rpe ? (
-            <span className="inline-flex items-center gap-1 rounded-[3px] bg-[#ff3b3f] px-2 py-1 font-condensed text-[12px] font-bold tracking-wider uppercase">
-              <Gauge size={13} aria-hidden /> Esfuerzo {sw.session_rpe}/10
-            </span>
-          ) : null}
+            {copy.kicker}
+          </p>
+          <Link href="/app" aria-label="Cerrar mensaje" className="-mt-1 -mr-1 grid h-8 w-8 place-items-center rounded-md text-white/60 hover:bg-white/10 hover:text-white">
+            <X size={18} />
+          </Link>
         </div>
+        <p className="relative mt-2 font-display text-[36px] leading-[0.95] font-extrabold uppercase">{title}</p>
+        <p className="relative mt-2 text-sm text-white/80">{copy.text}</p>
+        {sw ? (
+          <div className="relative mt-4 flex flex-wrap gap-2">
+            {sw.workouts?.name ? <span className="rounded-[3px] bg-white/10 px-2 py-1 font-condensed text-[12px] font-bold tracking-wider uppercase">{sw.workouts.name}</span> : null}
+            {sw.duration_min ? (
+              <span className="inline-flex items-center gap-1 rounded-[3px] bg-white/10 px-2 py-1 font-condensed text-[12px] font-bold tracking-wider uppercase">
+                <Clock size={13} aria-hidden /> {sw.duration_min} min
+              </span>
+            ) : null}
+            {sw.session_rpe ? (
+              <span className="inline-flex items-center gap-1 rounded-[3px] bg-[#ff3b3f] px-2 py-1 font-condensed text-[12px] font-bold tracking-wider uppercase">
+                <Gauge size={13} aria-hidden /> Esfuerzo {sw.session_rpe}/10
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+        <FireNews progress={progress} />
+        <p className="relative mt-4 text-xs text-white/60">¡Listo! Tu entrenador ya puede ver cómo te fue.</p>
+        <Link href={`/app/sesion/${scheduledId}`} className="relative mt-2 inline-block font-condensed text-[13px] font-bold tracking-[0.08em] text-[#ff3b3f] uppercase">
+          Ver el resumen →
+        </Link>
+      </Card>
+      {sw && (sw.status === "done" || sw.status === "partial") ? (
+        <SessionExtras scheduledId={scheduledId} rpe={sw.session_rpe} minutes={sw.duration_min} comment={sw.comment} pain={sw.pain} />
       ) : null}
-      <FireNews progress={progress} />
-      <p className="relative mt-4 text-xs text-white/60">¡Listo! Tu entrenador ya puede ver cómo te fue.</p>
-      <Link href={`/app/sesion/${scheduledId}`} className="relative mt-2 inline-block font-condensed text-[13px] font-bold tracking-[0.08em] text-[#ff3b3f] uppercase">
-        Ver el resumen →
-      </Link>
-    </Card>
+    </>
   );
 }
 
