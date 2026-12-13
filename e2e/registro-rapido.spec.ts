@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { admin, anon, newCoach } from "../tests/db/helpers";
-import { addDays, todayISO } from "../src/lib/dates";
+import { addDays, mondayOf, todayISO } from "../src/lib/dates";
 
 // Pedido de Manu (12/12): muchos alumnos entrenan y no registran. Registrar tiene que ser un toque:
 // botón «Terminé» fijo en la sesión y «Te quedó sin marcar» en el inicio (no en semanas de torneo).
@@ -55,6 +55,8 @@ test("registrar en un toque: «Terminé» en la sesión y «Te quedó sin marcar
   await expect(card).toContainText("Tu semana tiene un hueco");
   await expect(card).toContainText("Fuerza B");
   await expect(card.getByText("Sin marcar")).toBeVisible();
+  // La tarjeta ya muestra la semana: el cuadrito «Tu semana» no se repite (si es la semana actual)
+  if (mondayOf(addDays(today, -1)) === mondayOf(today)) await expect(page.getByTestId("progreso-semana")).toHaveCount(0);
   await expect(card.getByRole("link", { name: /también quedó sin marcar/ })).toBeVisible();
   // Un toque no alcanza: hay que deslizar
   const knob = card.getByRole("button", { name: "Deslizá si hiciste Fuerza B completo" });
