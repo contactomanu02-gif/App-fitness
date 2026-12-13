@@ -55,15 +55,15 @@ function Slider({ label, onDone, busy }: { label: string; onDone: () => void; bu
   };
   const progress = Math.min(1, x / max());
   return (
-    <div ref={track} className="notch relative mt-4 h-[60px] touch-none overflow-hidden rounded-[4px] bg-[#0b0b0b] select-none dark:bg-white/10">
-      <div aria-hidden className="absolute inset-y-0 left-0 bg-emerald-600/45" style={{ width: x + 58 }} />
+    <div ref={track} className="relative mt-4 h-[60px] touch-none overflow-hidden rounded-full bg-emerald-700 select-none">
+      <div aria-hidden className="absolute inset-y-0 left-0 rounded-full bg-emerald-500/60" style={{ width: x + 58 }} />
       <p
         aria-hidden
-        className="pointer-events-none absolute inset-0 flex items-center justify-center pl-12 font-condensed text-[14px] font-bold tracking-[0.14em] text-white/85 uppercase"
+        className="pointer-events-none absolute inset-0 flex items-center justify-center pl-12 font-condensed text-[14px] font-bold tracking-[0.14em] text-white uppercase"
         style={{ opacity: 1 - progress }}
       >
         {busy ? "Guardando…" : "Deslizá si la hiciste"}
-        <span className="gap-chev ml-2 flex text-[20px] leading-none font-black text-[#ff3b3f]">
+        <span className="gap-chev ml-2 flex text-[20px] leading-none font-black text-[#ffc928]">
           <span>›</span>
           <span>›</span>
           <span>›</span>
@@ -84,7 +84,7 @@ function Slider({ label, onDone, busy }: { label: string; onDone: () => void; bu
         }}
         disabled={busy}
         className={cn(
-          "absolute top-[5px] left-[5px] grid h-[50px] w-[50px] cursor-grab place-items-center rounded-full bg-emerald-500 text-white active:cursor-grabbing",
+          "absolute top-[5px] left-[5px] grid h-[50px] w-[50px] cursor-grab place-items-center rounded-full border-2 border-white bg-emerald-500 text-white active:cursor-grabbing",
           start.current === null && "gap-pulse transition-transform duration-300",
         )}
         style={{ transform: `translateX(${x}px)` }}
