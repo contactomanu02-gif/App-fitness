@@ -121,6 +121,36 @@ export async function finishSession(scheduledId: string, _: FinishState, form: F
   redirect(`/app?listo=${f.status}&s=${scheduledId}`);
 }
 
+export type QuickState = { error?: string; ok?: boolean } | undefined;
+
+/**
+ * Marcar desde el inicio una sesión que quedó sin registrar («Te quedó sin marcar»): completa o
+ * una parte, con los minutos previstos. No redirige: la tarjeta festeja en el lugar.
+ */
+export async function quickFinish(scheduledId: string, status: "done" | "partial"): Promise<QuickState> {
+  const { supabase, athlete } = await requireAthlete();
+  if (status !== "done" && status !== "partial") return { error: "Estado inválido" };
+  const { data: sw } = await supabase.from("scheduled_workouts").select("status, workouts(name, est_duration_min)").eq("id", scheduledId).eq("athlete_id", athlete.id).maybeSingle();
+  if (!sw) return { error: "No encontramos esa sesión." };
+  const { error } = await supabase.rpc("finish_session", {
+    p_scheduled: scheduledId,
+    p_status: status,
+    p_duration: (sw.workouts?.est_duration_min ?? null) as number,
+    p_rpe: null as unknown as number,
+    p_comment: "",
+    p_pain: false,
+    p_pain_area: null as unknown as string,
+    p_pain_level: null as unknown as number,
+  });
+  if (error) return { error: "No pudimos guardar. Probá de nuevo." };
+  await pushToStaff(
+    athlete.org_id,
+    finishMessage({ athleteName: fullName(athlete), athleteId: athlete.id, workout: sw.workouts?.name ?? "la sesión", status, rpe: null, pain: false, painArea: null, comment: "" }),
+  );
+  revalidatePath("/app", "layout");
+  return { ok: true };
+}
+
 export type DetailsState = { error?: string; ok?: number } | undefined;
 
 /**

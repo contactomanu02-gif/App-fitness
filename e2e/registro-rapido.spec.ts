@@ -50,15 +50,27 @@ test("registrar en un toque: «Terminé» en la sesión y «Te quedó sin marcar
   }
 
   await login(page, email);
-  // Lo de ayer aparece arriba, con los 3 botones; lo anterior, en una lista
+  // Lo de ayer aparece arriba: «¿La hiciste?» con su semana y el deslizador; lo anterior, abajo
   const card = page.getByTestId("sin-marcar");
-  await expect(card).toContainText("Te quedó sin marcar");
+  await expect(card).toContainText("Tu semana tiene un hueco");
   await expect(card).toContainText("Fuerza B");
-  await expect(card.getByRole("link", { name: /Potencia A/ })).toBeVisible();
-  await card.getByRole("button", { name: "Hice Fuerza B completo" }).click();
-  await expect(page).toHaveURL(/\/app\?listo=done/);
-  await expect(page.getByText("¡Listo! Quedó guardado")).toBeVisible();
+  await expect(card.getByText("Sin marcar")).toBeVisible();
+  await expect(card.getByRole("link", { name: /también quedó sin marcar/ })).toBeVisible();
+  // Un toque no alcanza: hay que deslizar
+  const knob = card.getByRole("button", { name: "Deslizá si hiciste Fuerza B completo" });
+  await knob.click();
+  await expect(card).not.toContainText("¡Sumada!");
+  const box = (await knob.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  for (let i = 1; i <= 10; i++) await page.mouse.move(box.x + box.width / 2 + i * 40, box.y + box.height / 2);
+  await page.mouse.up();
+  await expect(card).toContainText("¡Sumada!");
+  await expect(card).toContainText("Hecha · Tu entrenador ya lo ve");
+  const { data: b } = await admin.from("scheduled_workouts").select("status, duration_min, session_rpe").eq("id", ids["Fuerza B"]).single();
+  expect(b).toEqual({ status: "done", duration_min: 55, session_rpe: null });
   // Lo opcional, después: el esfuerzo se guarda con un toque
+  await card.getByRole("button", { name: /qué tan duro fue/ }).click();
   const extras = page.getByTestId("sumar-detalles");
   await extras.getByRole("button", { name: /^Esfuerzo 7/ }).click();
   await expect(extras.getByText("Guardado", { exact: true })).toBeVisible();
@@ -66,11 +78,14 @@ test("registrar en un toque: «Terminé» en la sesión y «Te quedó sin marcar
   await extras.getByRole("button", { name: "Más minutos" }).click();
   await extras.getByRole("button", { name: "Guardar" }).click();
   await expect(extras.getByText("Guardado. Tu entrenador ya lo ve.")).toBeVisible();
-  const { data: b } = await admin.from("scheduled_workouts").select("status, duration_min, session_rpe").eq("id", ids["Fuerza B"]).single();
-  expect(b).toEqual({ status: "done", duration_min: 60, session_rpe: 7 });
-  // Ahora queda solo Potencia A
+  const { data: b2 } = await admin.from("scheduled_workouts").select("duration_min, session_rpe").eq("id", ids["Fuerza B"]).single();
+  expect(b2).toEqual({ duration_min: 60, session_rpe: 7 });
+  // Sigue con la otra que quedó sin marcar
+  await card.getByRole("button", { name: /Te queda otra/ }).click();
+  await expect(card).toContainText("¿La hiciste?");
+  await expect(card).toContainText("Potencia A");
+  await page.reload();
   await expect(page.getByTestId("sin-marcar")).toContainText("Potencia A");
-  await expect(page.getByTestId("sin-marcar")).not.toContainText("Fuerza B");
 
   // La sesión de hoy: «Terminé» fijo abajo, un toque y listo (minutos previstos, kilos anotados)
   await page.goto(`/app/sesion/${ids["Fuerza C"]}`);
@@ -85,15 +100,8 @@ test("registrar en un toque: «Terminé» en la sesión y «Te quedó sin marcar
   const { data: kg } = await admin.from("set_logs").select("load_kg").eq("scheduled_id", ids["Fuerza C"]);
   expect(kg!.map((k) => Number(k.load_kg))).toEqual([20]);
 
-  // «No pude» abre el cierre con el motivo
-  await page
-    .getByTestId("sin-marcar")
-    .getByRole("link", { name: /Potencia A/ })
-    .click();
-  await expect(page.getByRole("heading", { name: "¿Hiciste el entrenamiento?" })).toBeVisible();
-  // Ya está en el cierre: el botón fijo se esconde
-  await expect(page.getByTestId("termine")).toHaveCount(0);
-  await page.goto(`/app/sesion/${ids["Potencia A"]}?estado=skipped#cerrar`);
+  // «No pude» abre el cierre con el motivo (el botón fijo no aparece: ya está en el cierre)
+  await page.getByTestId("sin-marcar").getByRole("link", { name: "No pude" }).click();
   await expect(page.getByLabel("¿Por qué no la pudiste hacer?")).toBeVisible();
   await expect(page.getByTestId("termine")).toHaveCount(0);
 

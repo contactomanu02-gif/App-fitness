@@ -13,7 +13,7 @@ import { ensureMonthChallenges, monthChallenges } from "@/lib/progress-data";
 import { loadProgress } from "@/components/progress/progress-view";
 import { Flame as FireFlame, heatOf } from "@/components/progress/fire";
 import { newlyUnlocked, tournamentWeeks } from "@/lib/streak";
-import { QuickClose } from "@/components/session/quick-close";
+import { WeekGap, type GapDay, type GapWeek } from "@/components/session/week-gap";
 import { SessionExtras } from "@/components/session/session-extras";
 import type { Progress } from "@/components/progress/progress-view";
 import { ChallengesFold } from "@/components/progress/challenges-fold";
@@ -36,7 +36,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
   const thisMonth = monthStart(today);
   await ensureMonthChallenges(athlete.org_id, thisMonth);
   const lookBack = addDays(today, -UNMARKED_DAYS);
-  const [progress, challenges, { data: injuries }, { data: upcoming }, { data: weekEvents }, { data: nextComp }, { data: kits }, { data: unmarkedRows }, { data: recentComps }] = await Promise.all([
+  const [progress, challenges, { data: injuries }, { data: upcoming }, { data: weekEvents }, { data: nextComp }, { data: kits }, { data: lastWeek }, { data: recentComps }] = await Promise.all([
     loadProgress(supabase, athlete, { justClosed: listo && closedId ? closedId : undefined }),
     monthChallenges(supabase, athlete.org_id, athlete.id, thisMonth),
     supabase.from("injuries").select("id, body_area, status").eq("athlete_id", athlete.id).neq("status", "resuelta"),
@@ -67,21 +67,25 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
       .from("competition_kits")
       .select("pre_days, pre_workout_id, day_workout_id, post_workout_id, tips, workout_ids, calendar_events(title, start_date, end_date, location)")
       .eq("athlete_id", athlete.id),
-    // Lo que quedó sin marcar en los últimos días: al día siguiente ya no aparece como «Hoy».
+    // Lo que quedó sin marcar en los últimos días (al día siguiente ya no aparece como «Hoy»):
+    // la semana pasada se trae acá; esta semana ya viene en «upcoming».
     supabase
       .from("scheduled_workouts")
-      .select("id, date, workouts(name)")
+      .select("id, date, status, workouts(name, est_duration_min)")
       .eq("athlete_id", athlete.id)
-      .eq("status", "planned")
-      .gte("date", lookBack)
-      .lt("date", today)
-      .order("date", { ascending: false })
-      .limit(10),
+      .gte("date", mondayOf(lookBack))
+      .lt("date", monday)
+      .order("date"),
     supabase.from("calendar_events").select("start_date, end_date").eq("athlete_id", athlete.id).eq("kind", "torneo").gte("end_date", mondayOf(lookBack)).lte("start_date", today),
   ]);
   // En semanas de torneo registrar es opcional: no se le pide.
   const torneos = tournamentWeeks(recentComps ?? []);
-  const unmarked = (unmarkedRows ?? []).filter((u) => !torneos.has(mondayOf(u.date)));
+  const recent = [...(lastWeek ?? []), ...(upcoming ?? [])];
+  const unmarked = recent
+    .filter((u) => u.status === "planned" && u.date >= lookBack && u.date < today && !torneos.has(mondayOf(u.date)))
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .map((u) => ({ id: u.id, date: u.date, name: u.workouts?.name ?? "Entrenamiento", minutes: u.workouts?.est_duration_min ?? null, when: gapWhen(u.date, today) }));
+  const gapWeek = unmarked.length ? weekOf(recent, unmarked[0].date, today) : null;
   const kit = (kits ?? [])
     .filter((k) => k.calendar_events && kitVisible(k.calendar_events, k.pre_days, today))
     .sort((a, b) => a.calendar_events!.start_date.localeCompare(b.calendar_events!.start_date))[0];
@@ -125,7 +129,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
         ) : null}
       </div>
       {listo && closedId ? <SessionDone status={listo} scheduledId={closedId} name={athlete.first_name} progress={progress} /> : null}
-      {unmarked.length ? <Unmarked rows={unmarked} today={today} /> : null}
+      {/* Siempre montada: así, al marcar, festeja aunque ya no quede nada sin marcar. */}
+      <WeekGap rows={unmarked} week={gapWeek} />
       {bienvenida ? (
         <Card className="border-accent/40 bg-accent-soft p-4 text-sm">
           <p className="font-semibold">¡Listo, ya estás registrado!</p>
@@ -349,35 +354,34 @@ const DONE_COPY: Record<string, { kicker: string; title: string; text: string; m
 
 const UNMARKED_DAYS = 7;
 
-/** Sesiones de los últimos días que quedaron sin marcar: la más reciente se marca acá mismo. */
-function Unmarked({ rows, today }: { rows: { id: string; date: string; workouts: { name: string } | null }[]; today: string }) {
-  const [first, ...rest] = rows;
-  const day = (d: string) => longDate(d).split(" de ")[0].replace(",", "");
-  const when = (d: string) => (d === addDays(today, -1) ? `Ayer · ${day(d)}` : day(d));
-  return (
-    <Card className="border-l-4 border-l-accent p-4" data-testid="sin-marcar">
-      <p className="kicker text-accent">Te quedó sin marcar</p>
-      <p className="mt-1.5 text-[13px] text-muted-fg first-letter:uppercase">{when(first.date)}</p>
-      <p className="font-display text-[26px] leading-none font-extrabold uppercase italic">{first.workouts?.name ?? "Entrenamiento"}</p>
-      <QuickClose scheduledId={first.id} name={first.workouts?.name ?? "el entrenamiento"} />
-      {rest.length ? (
-        <ul className="mt-3 divide-y divide-border border-t border-border">
-          {rest.map((r) => (
-            <li key={r.id}>
-              <Link href={`/app/sesion/${r.id}#cerrar`} className="flex items-center justify-between gap-2 py-2.5 text-sm">
-                <span className="min-w-0 truncate">
-                  <b className="capitalize">{when(r.date)}</b> · {r.workouts?.name}
-                </span>
-                <span className="flex shrink-0 items-center font-condensed text-[13px] font-bold tracking-wide text-accent uppercase">
-                  Marcar <ChevronRight size={15} aria-hidden />
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </Card>
-  );
+/** La semana de la sesión sin marcar: cada día con su estado, y cuántas lleva hechas. */
+function weekOf(rows: { id: string; date: string; status: string }[], date: string, today: string): GapWeek {
+  const monday = mondayOf(date);
+  const days = DAYS.map((d, i) => {
+    const day = addDays(monday, i);
+    const ss = rows.filter((r) => r.date === day);
+    const state: GapDay["state"] = !ss.length
+      ? "none"
+      : ss.some((r) => r.status === "done" || r.status === "partial")
+        ? "done"
+        : ss.every((r) => r.status === "skipped")
+          ? "skipped"
+          : day < today
+            ? "missing"
+            : "planned";
+    return { label: d.label.slice(0, 2).toUpperCase(), date: day, state, ids: ss.map((r) => r.id) };
+  });
+  const inWeek = rows.filter((r) => mondayOf(r.date) === monday);
+  return { days, done: inWeek.filter((r) => r.status === "done" || r.status === "partial").length, total: inWeek.length };
+}
+
+/** «Ayer · sáb 12» o «miércoles 9». */
+function gapWhen(d: string, today: string) {
+  if (d === addDays(today, -1)) {
+    const short = new Intl.DateTimeFormat("es-AR", { weekday: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`)).replace(/[.,]/g, "");
+    return `Ayer · ${short}`;
+  }
+  return longDate(d).split(" de ")[0].replace(",", "");
 }
 
 /** Mensaje al volver al inicio después de marcar el entrenamiento. */
