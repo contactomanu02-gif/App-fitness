@@ -62,21 +62,19 @@ test("inicio del alumno: primero el entrenamiento, después el torneo, la semana
   // Ya no está la tarjeta grande de progreso: vive en su pestaña
   await expect(ap.getByText("Tu progreso")).toHaveCount(0);
 
-  // Orden: entrenamiento arriba, competencia y semana en la misma fila, desafíos abajo
+  // Orden: entrenamiento arriba, después la competencia, la semana (franja negra) y los desafíos
   const desafios = ap.getByTestId("desafios");
   const box = async (l: ReturnType<typeof ap.getByTestId>) => (await l.boundingBox())!;
   const [h, comp, sem, des] = [await box(hero), await box(ap.getByTestId("proxima-competencia")), await box(ap.getByTestId("progreso-semana")), await box(desafios)];
   expect(comp.y).toBeGreaterThan(h.y);
-  // Competencia y semana van lado a lado (misma fila, competencia a la izquierda)
-  expect(Math.abs(comp.y - sem.y)).toBeLessThan(8);
-  expect(comp.x).toBeLessThan(sem.x);
+  expect(sem.y).toBeGreaterThan(comp.y);
   expect(des.y).toBeGreaterThan(Math.max(comp.y, sem.y));
 
   // Desafíos cerrados: se abren al tocar el título
   await expect(desafios.getByRole("listitem").first()).toBeHidden();
   if (SHOTS && isMobile) {
     await ap.waitForTimeout(900);
-    await ap.screenshot({ path: `${SHOTS}/1-dia-con-entrenamiento.png`, fullPage: true, style: "nav.fixed { position: static !important; } header.sticky { position: relative !important; }" });
+    await ap.screenshot({ path: `${SHOTS}/1-dia-con-entrenamiento.png`, fullPage: true, style: "nav { position: static !important; } header.sticky { position: relative !important; }" });
   }
   await desafios.getByText("Desafíos del mes").click();
   await expect(desafios.getByRole("listitem").first()).toBeVisible();
@@ -85,7 +83,7 @@ test("inicio del alumno: primero el entrenamiento, después el torneo, la semana
   if (SHOTS && isMobile) {
     const dark = await open(browser, email, true, true);
     await dark.ap.waitForTimeout(900);
-    await dark.ap.screenshot({ path: `${SHOTS}/3-oscuro.png`, fullPage: true, style: "nav.fixed { position: static !important; } header.sticky { position: relative !important; }" });
+    await dark.ap.screenshot({ path: `${SHOTS}/3-oscuro.png`, fullPage: true, style: "nav { position: static !important; } header.sticky { position: relative !important; }" });
     await dark.ctx.close();
   }
 });
@@ -106,7 +104,7 @@ test("inicio del alumno: día libre muestra el próximo y, sin torneos, invita a
   await expect(ap.getByTestId("desafios").getByRole("listitem").first()).toBeVisible();
   if (SHOTS && isMobile) {
     await ap.waitForTimeout(900);
-    await ap.screenshot({ path: `${SHOTS}/2-dia-libre-desafios-abiertos.png`, fullPage: true, style: "nav.fixed { position: static !important; } header.sticky { position: relative !important; }" });
+    await ap.screenshot({ path: `${SHOTS}/2-dia-libre-desafios-abiertos.png`, fullPage: true, style: "nav { position: static !important; } header.sticky { position: relative !important; }" });
   }
   await invite.click();
   await ap.waitForURL(/\/app\/calendario/);
