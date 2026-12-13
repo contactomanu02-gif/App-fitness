@@ -58,6 +58,8 @@ test("registrar en un toque: «Terminé» en la sesión y «Te quedó sin marcar
   // La tarjeta ya muestra la semana: el cuadrito «Tu semana» no se repite (si es la semana actual)
   if (mondayOf(addDays(today, -1)) === mondayOf(today)) await expect(page.getByTestId("progreso-semana")).toHaveCount(0);
   await expect(card.getByRole("link", { name: /también quedó sin marcar/ })).toBeVisible();
+  if (process.env.SHOTS_DIR) await page.waitForTimeout(1200);
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/la-hiciste-1.png`, fullPage: true, style: "nav { position: static !important; } header.sticky { position: relative !important; }" });
   // Un toque no alcanza: hay que deslizar
   const knob = card.getByRole("button", { name: "Deslizá si hiciste Fuerza B completo" });
   await knob.click();
@@ -69,6 +71,7 @@ test("registrar en un toque: «Terminé» en la sesión y «Te quedó sin marcar
   await page.mouse.up();
   await expect(card).toContainText("¡Sumada!");
   await expect(card).toContainText("Hecha · Tu entrenador ya lo ve");
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/la-hiciste-2-sumada.png`, fullPage: true, style: "nav { position: static !important; } header.sticky { position: relative !important; }" });
   const { data: b } = await admin.from("scheduled_workouts").select("status, duration_min, session_rpe").eq("id", ids["Fuerza B"]).single();
   expect(b).toEqual({ status: "done", duration_min: 55, session_rpe: null });
   // Lo opcional, después: el esfuerzo se guarda con un toque
