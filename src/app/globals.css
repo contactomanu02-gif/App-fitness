@@ -402,3 +402,16 @@ details[open] > summary.notch-lg { clip-path: none; }
 @keyframes gap-sweep { from { transform: translateX(-120%) skewX(-20deg); } to { transform: translateX(320%) skewX(-20deg); } }
 .gap-sweep { animation: gap-sweep 0.9s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .gap-chev > span, .gap-pulse, .gap-pop, .gap-sweep { animation: none; } }
+
+/* «¿La hiciste?» en naranja (pedido de Manu 13/12): se distingue de «Hoy» (negra) y del resto (blanco) */
+.gap-hot { --color-muted: rgb(255 255 255 / 0.3); background: linear-gradient(135deg, #ff6a1a, #e2301a); color: #fff; border-top-color: #ffc928 !important; }
+.gap-hot .kicker, .gap-hot .text-accent, .gap-hot .text-muted-fg, .gap-hot .text-fg\/70 { color: #fff !important; }
+.gap-hot .kicker::before { background: #ffc928; }
+.gap-hot .text-muted-fg { opacity: 0.85; }
+.gap-hot .gap-stripe { background: #ffc928 !important; }
+.gap-hot .watermark { -webkit-text-stroke: 1.5px rgb(255 255 255 / 0.2) !important; }
+.gap-hot .border-accent { border-color: #fff !important; }
+.gap-hot .bg-accent-soft { background: rgb(255 255 255 / 0.2) !important; }
+.gap-hot .border-border { border-color: rgb(255 255 255 / 0.3) !important; }
+.gap-hot .bg-muted { background: rgb(255 255 255 / 0.25) !important; }
+.gap-hot .bg-card { background: #e2301a !important; }

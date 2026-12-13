@@ -131,11 +131,11 @@ export function WeekGap({ rows, week }: { rows: Row[]; week: GapWeek | null }) {
     <section
       data-testid="sin-marcar"
       aria-live="polite"
-      className={cn("notch-lg relative overflow-hidden rounded-[6px] border-t-[5px] bg-card px-4 pt-4 pb-4 shadow-card", done ? "border-t-emerald-600" : "border-t-accent")}
+      className={cn("notch-lg relative overflow-hidden rounded-[6px] border-t-[5px] bg-card px-4 pt-4 pb-4 shadow-card", done ? "border-t-emerald-600" : "gap-hot border-t-accent")}
     >
       {/* Marca: rayas rojas en la esquina y la pregunta calada de fondo */}
-      <span aria-hidden className={cn("pointer-events-none absolute -top-2 -right-10 h-2.5 w-32 rotate-[35deg]", done ? "bg-emerald-600" : "bg-accent")} />
-      <span aria-hidden className={cn("pointer-events-none absolute top-3 -right-12 h-1 w-32 rotate-[35deg]", done ? "bg-emerald-600" : "bg-accent")} />
+      <span aria-hidden className={cn("gap-stripe pointer-events-none absolute -top-2 -right-10 h-2.5 w-32 rotate-[35deg]", done ? "bg-emerald-600" : "bg-accent")} />
+      <span aria-hidden className={cn("gap-stripe pointer-events-none absolute top-3 -right-12 h-1 w-32 rotate-[35deg]", done ? "bg-emerald-600" : "bg-accent")} />
       <span aria-hidden className="watermark right-[-4px] -bottom-3 text-[96px]" style={{ WebkitTextStroke: "1.5px color-mix(in srgb, var(--color-fg) 9%, transparent)" }}>
         {done ? "Sumada" : "¿Y ayer?"}
       </span>
