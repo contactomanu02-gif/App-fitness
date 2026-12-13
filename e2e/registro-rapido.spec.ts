@@ -53,6 +53,9 @@ test("registrar en un toque: «Terminé» en la sesión y «Te quedó sin marcar
   // Lo de ayer aparece arriba: «¿La hiciste?» con su semana y el deslizador; lo anterior, abajo
   const card = page.getByTestId("sin-marcar");
   await expect(card).toContainText("Tu semana tiene un hueco");
+  // Plegada: se abre al tocar
+  await expect(card.getByRole("button", { name: /Deslizá si hiciste/ })).toHaveCount(0);
+  await card.getByRole("button", { name: /¿La hiciste\?/ }).click();
   await expect(card).toContainText("Fuerza B");
   await expect(card.getByText("Sin marcar")).toBeVisible();
   // La tarjeta ya muestra la semana: el cuadrito «Tu semana» no se repite (si es la semana actual)
@@ -103,6 +106,7 @@ test("registrar en un toque: «Terminé» en la sesión y «Te quedó sin marcar
   expect(kg!.map((k) => Number(k.load_kg))).toEqual([20]);
 
   // «No pude» abre el cierre con el motivo (el botón fijo no aparece: ya está en el cierre)
+  await page.getByTestId("sin-marcar").getByRole("button", { name: /¿La hiciste\?/ }).click();
   await page.getByTestId("sin-marcar").getByRole("link", { name: "No pude" }).click();
   await expect(page.getByLabel("¿Por qué no la pudiste hacer?")).toBeVisible();
   await expect(page.getByTestId("termine")).toHaveCount(0);
