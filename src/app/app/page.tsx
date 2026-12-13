@@ -86,6 +86,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
     .sort((a, b) => b.date.localeCompare(a.date))
     .map((u) => ({ id: u.id, date: u.date, name: u.workouts?.name ?? "Entrenamiento", minutes: u.workouts?.est_duration_min ?? null, when: gapWhen(u.date, today) }));
   const gapWeek = unmarked.length ? weekOf(recent, unmarked[0].date, today) : null;
+  // Si la tarjeta «¿La hiciste?» ya muestra esta semana, el cuadrito «Tu semana» sobra.
+  const weekShown = !!unmarked.length && mondayOf(unmarked[0].date) === monday;
   const kit = (kits ?? [])
     .filter((k) => k.calendar_events && kitVisible(k.calendar_events, k.pre_days, today))
     .sort((a, b) => a.calendar_events!.start_date.localeCompare(b.calendar_events!.start_date))[0];
@@ -200,7 +202,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
         />
       ) : null}
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className={`grid gap-3 ${weekShown ? "grid-cols-1" : "grid-cols-2"}`}>
         {nextComp && daysToComp !== null ? (
           compInKit ? null : (
             <Link
@@ -242,6 +244,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
           </Link>
         )}
 
+        {weekShown ? null : (
         <Link
           href="/app/calendario"
           data-testid="progreso-semana"
@@ -278,6 +281,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
           </span>
           </span>
         </Link>
+        )}
       </div>
 
       {challengeItems.length ? <ChallengesFold items={challengeItems} monthLabel={monthLabel} daysLeft={daysLeft} /> : null}
