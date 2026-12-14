@@ -1,6 +1,6 @@
 "use client";
 
-import { Maximize, Minimize, Pause, Play, RotateCcw } from "lucide-react";
+import { Maximize, Minimize, Pause, Play, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { parseVideoUrl } from "@/lib/shared/exercises";
 
@@ -40,6 +40,10 @@ function loadYouTubeApi() {
   });
   return apiPromise;
 }
+
+// En pantalla grande los controles se corren del notch y de la barrita de inicio del iPhone
+// (con el video girado, el notch queda a un costado del video: por eso se toma el mayor de todos).
+const SAFE_SIDE = "max(14px, env(safe-area-inset-top), env(safe-area-inset-left), env(safe-area-inset-right))";
 
 const clock = (s: number) => {
   const t = Math.max(0, Math.floor(s));
@@ -90,16 +94,31 @@ function LockedYouTube({ embedUrl, title }: { embedUrl: string; title: string })
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [full, setFull] = useState(false);
-  const [canFull, setCanFull] = useState(false);
   const [origin, setOrigin] = useState<string | null>(null);
 
   useEffect(() => {
     setOrigin(window.location.origin);
-    setCanFull(Boolean(document.fullscreenEnabled));
-    const onFs = () => setFull(document.fullscreenElement === box.current);
+    // Si el sistema saca la pantalla completa (botón atrás de Android, Esc), se vuelve al tamaño normal.
+    const onFs = () => {
+      if (!document.fullscreenElement) setFull(false);
+    };
     document.addEventListener("fullscreenchange", onFs);
     return () => document.removeEventListener("fullscreenchange", onFs);
   }, []);
+
+  // Pantalla grande: sin scroll de fondo y Esc para salir (en computadora).
+  useEffect(() => {
+    if (!full) return;
+    const html = document.documentElement;
+    const prev = html.style.overflow;
+    html.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setFull(false);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      html.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [full]);
 
   useEffect(() => {
     if (!origin) return;
@@ -153,8 +172,20 @@ function LockedYouTube({ embedUrl, title }: { embedUrl: string; title: string })
   };
 
   const toggleFull = () => {
-    if (document.fullscreenElement) document.exitFullscreen();
-    else box.current?.requestFullscreen?.();
+    if (full) {
+      setFull(false);
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      return;
+    }
+    setFull(true);
+    // Android/computadora: pantalla completa del sistema (oculta barras) y, si se puede, horizontal.
+    // Si no existe (iPhone) o falla, igual queda a pantalla entera dentro de la app.
+    const el = box.current;
+    if (el?.requestFullscreen && document.fullscreenEnabled) {
+      el.requestFullscreen()
+        .then(() => (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.("landscape"))
+        .catch(() => {});
+    }
   };
 
   if (!origin) return null;
@@ -162,7 +193,21 @@ function LockedYouTube({ embedUrl, title }: { embedUrl: string; title: string })
   const showBig = ready && state !== "playing";
 
   return (
-    <div ref={box} className="absolute inset-0 bg-black">
+    <div
+      ref={box}
+      data-testid="video-caja"
+      data-grande={full ? "si" : undefined}
+      className={full ? "fixed inset-0 z-[100] h-dvh w-screen overflow-hidden bg-black" : "absolute inset-0 bg-black"}
+    >
+      {/* En pantalla grande con el celular vertical se gira el video para que use todo el alto */}
+      <div
+        data-testid="video-escenario"
+        className={
+          full
+            ? "absolute top-1/2 left-1/2 h-full w-full -translate-x-1/2 -translate-y-1/2 portrait:h-[100vw] portrait:w-[100dvh] portrait:rotate-90"
+            : "absolute inset-0"
+        }
+      >
       <iframe
         ref={frame}
         src={src}
@@ -189,7 +234,10 @@ function LockedYouTube({ embedUrl, title }: { embedUrl: string; title: string })
       {/* Tapa el título y el logo de YouTube mientras está en pausa o terminó */}
       {showBig ? <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-black to-transparent" /> : null}
       {ready ? (
-        <div className="absolute inset-x-0 bottom-0 flex items-center gap-2 bg-gradient-to-t from-black/85 to-transparent px-2 pt-6 pb-1.5 text-white">
+        <div
+          className="absolute inset-x-0 bottom-0 flex items-center gap-2 bg-gradient-to-t from-black/85 to-transparent px-2 pt-6 pb-1.5 text-white"
+          style={full ? { paddingInline: SAFE_SIDE, paddingBottom: "max(env(safe-area-inset-bottom), 10px)" } : undefined}
+        >
           <button type="button" onClick={toggle} aria-label={state === "playing" ? "Pausar" : "Reproducir"} className="grid h-8 w-8 place-items-center rounded-full hover:bg-white/15">
             {state === "playing" ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
           </button>
@@ -212,13 +260,28 @@ function LockedYouTube({ embedUrl, title }: { embedUrl: string; title: string })
           <span className="shrink-0 text-[11px] tabular-nums opacity-90">
             {clock(time)} / {clock(duration)}
           </span>
-          {canFull ? (
-            <button type="button" onClick={toggleFull} aria-label={full ? "Salir de pantalla completa" : "Pantalla completa"} className="grid h-8 w-8 place-items-center rounded-full hover:bg-white/15">
-              {full ? <Minimize size={16} /> : <Maximize size={16} />}
-            </button>
-          ) : null}
+          <button
+            type="button"
+            onClick={toggleFull}
+            aria-label={full ? "Salir de pantalla completa" : "Pantalla completa"}
+            className="grid h-9 w-9 place-items-center rounded-full bg-white/15 hover:bg-white/25"
+          >
+            {full ? <Minimize size={18} /> : <Maximize size={18} />}
+          </button>
         </div>
       ) : null}
+      {full ? (
+        <button
+          type="button"
+          onClick={toggleFull}
+          aria-label="Cerrar pantalla completa"
+          style={{ right: SAFE_SIDE }}
+          className="absolute top-3 grid h-10 w-10 place-items-center rounded-full bg-black/60 text-white ring-1 ring-white/30"
+        >
+          <X size={22} />
+        </button>
+      ) : null}
+      </div>
     </div>
   );
 }
