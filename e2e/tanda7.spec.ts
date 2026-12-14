@@ -31,10 +31,10 @@ test("armar con Claude: copiar la ficha y pegar la rutina como borrador", async 
   const { data: ath } = await coach.client.from("athletes").insert({ org_id: coach.orgId, first_name: "Lucía", last_name: "Paz", goals: "Ganar distancia" }).select("id").single();
   await login(page, coach.email);
 
-  // Desde la ficha del alumno: el texto para Claude trae sus datos y la biblioteca
+  // La ficha ya no tiene el botón de Claude (Manu 14/12); el enlace con ?alumno= sigue andando
   await page.goto(`/panel/alumnos/${ath!.id}`);
-  await page.getByRole("link", { name: "Armar con Claude" }).click();
-  await page.waitForURL(/\/panel\/claude/);
+  await expect(page.getByRole("link", { name: "Armar con Claude" })).toHaveCount(0);
+  await page.goto(`/panel/claude?alumno=${ath!.id}`);
   const text = page.locator("#texto-claude");
   await expect(text).toHaveValue(/Lucía/);
   await expect(text).toHaveValue(/Ganar distancia/);
