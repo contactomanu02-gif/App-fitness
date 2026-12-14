@@ -258,31 +258,38 @@ export function loadTip(input: { pct: number | null; reps: string | null | undef
   return { left: r.left, pct: r.pct, adjusted: r.adjusted, kg, needsLift, last: own ? { kg: own.kg, date: own.date } : null };
 }
 
+/** Primer número de lo que escribió en el recuadro de kilos (0,5 a 500, a un decimal), o null. */
+export function readKg(v: unknown): number | null {
+  const m = String(v ?? "").match(/\d+(?:[.,]\d+)?/);
+  if (!m) return null;
+  const kg = Math.round(Number(m[0].replace(",", ".")) * 10) / 10;
+  return Number.isFinite(kg) && kg >= 0.5 && kg <= 500 ? kg : null;
+}
+
 export type LoadEntry = { item: string; kg: number | null; reps: number | null; feel: Feel | null; max: number | null };
 
 /**
  * Kilos del formulario de cierre: kg_<ejercicio> y feel_<ejercicio>. Solo cuentan los
  * ejercicios que estaban en el formulario; vacío borra lo anotado antes.
+ * Nunca frena el guardado de la sesión: de lo que escribió toma el primer número («20 kg»,
+ * «20-25», «12,5 c/mano»); lo que no es un peso válido («0», «PC», «-», más de 500) queda sin kilos.
  */
-export function parseSessionLoads(form: Record<string, unknown>, items: { id: string; reps: string | null }[], pct: number | null): { items: LoadEntry[] } | { error: string } {
+export function parseSessionLoads(form: Record<string, unknown>, items: { id: string; reps: string | null }[], pct: number | null): { items: LoadEntry[] } {
   const out: LoadEntry[] = [];
   for (const it of items) {
     const key = `kg_${it.id}`;
     if (!(key in form)) continue;
-    const raw = String(form[key] ?? "").trim().replace(",", ".");
+    const kg = readKg(form[key]);
     // Repeticiones que hizo (si no las anotó, las que pedía la sesión).
     const done = Number(String(form[`reps_${it.id}`] ?? "").trim());
     const reps = Number.isInteger(done) && done >= 1 && done <= 30 ? done : repsNumber(it.reps);
-    if (!raw) {
+    if (kg === null) {
       out.push({ item: it.id, kg: null, reps, feel: null, max: null });
       continue;
     }
-    const kg = Number(raw);
-    if (!Number.isFinite(kg) || kg <= 0 || kg > 500) return { error: "Los kilos van de 0,5 a 500" };
-    const rounded = Math.round(kg * 10) / 10;
     const f = form[`feel_${it.id}`];
     const feel = isFeel(f) ? f : "justo";
-    out.push({ item: it.id, kg: rounded, reps, feel, max: maxFromSession({ kg: rounded, reps, pct, feel }) });
+    out.push({ item: it.id, kg, reps, feel, max: maxFromSession({ kg, reps, pct, feel }) });
   }
   return { items: out };
 }
