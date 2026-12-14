@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { combinedMaxes, latestMaxes, leftText, loadTip, maxFromSession, maxRepsAt, ownMaxes, parseSessionLoads, pctForReps, refOf, repsInReserve, repsNumber, zoneOf } from "./intensity";
+import { combinedMaxes, latestMaxes, leftText, loadTip, maxFromSession, maxRepsAt, ownMaxes, parseSessionLoads, pctForReps, readKg, refOf, repsInReserve, repsNumber, zoneOf } from "./intensity";
 
 describe("intensidad", () => {
   it("repeticiones máximas según el %", () => {
@@ -99,6 +99,18 @@ describe("intensidad", () => {
     // Las repeticiones que anotó cuentan (si no, las de la sesión)
     const r2 = parseSessionLoads({ kg_i1: "60", reps_i1: "6", feel_i1: "pesado" }, items, 75);
     expect("items" in r2 && r2.items[0]).toMatchObject({ reps: 6, max: 72.2 });
-    expect(parseSessionLoads({ kg_i1: "abc" }, items, 75)).toEqual({ error: "Los kilos van de 0,5 a 500" });
+    // Lo que no es un peso no frena el guardado: queda sin kilos (caso Julio 14/12)
+    const r3 = parseSessionLoads({ kg_i1: "abc", kg_i2: "0", kg_i3: "20 kg" }, items, 75);
+    expect(r3.items.map((x) => x.kg)).toEqual([null, null, 20]);
+  });
+  it("toma el primer número de lo que escribió en los kilos", () => {
+    expect(readKg("62,5")).toBe(62.5);
+    expect(readKg("20-25")).toBe(20);
+    expect(readKg("12.5 c/mano")).toBe(12.5);
+    expect(readKg("PC")).toBeNull();
+    expect(readKg("-")).toBeNull();
+    expect(readKg("0")).toBeNull();
+    expect(readKg("600")).toBeNull();
+    expect(readKg("")).toBeNull();
   });
 });

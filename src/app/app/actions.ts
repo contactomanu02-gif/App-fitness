@@ -81,10 +81,10 @@ export async function finishSession(scheduledId: string, _: FinishState, form: F
   // Kilos que anotó en cada ejercicio: con eso se recalculan sus kilos sugeridos.
   if (f.status !== "skipped" && [...form.keys()].some((k) => k.startsWith("kg_"))) {
     const loads = parseSessionLoads(Object.fromEntries(form), sw?.workouts?.workout_items ?? [], sw?.workouts?.intensity_pct ?? null);
-    if ("error" in loads) return { error: loads.error };
     if (loads.items.length) {
+      // Si los kilos fallan, la sesión se guarda igual (lo importante es que quede registrada).
       const { error: e } = await supabase.rpc("save_session_loads", { p_scheduled: scheduledId, p_items: loads.items as never });
-      if (e) return { error: "No pudimos guardar los kilos. Probá de nuevo." };
+      if (e) console.error("save_session_loads", scheduledId, e.message);
     }
   }
   // Cierre en un toque («Terminé» o desde el inicio): sin minutos, van los previstos de la sesión.
