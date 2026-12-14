@@ -404,7 +404,7 @@ function BoardList({ rows, today, className = "mt-2" }: { rows: BoardRow[]; toda
       {rows.map(({ a, days, level, done, due }) => (
         <li key={a.id}>
           <Link
-            href={`/panel/alumnos/${a.id}/seguimiento`}
+            href={`/panel/alumnos/${a.id}`}
             className="flex items-center gap-2.5 py-2 hover:opacity-80"
             aria-label={`${fullName(a)}: ${done} de ${due} esta semana${level === 2 ? ", necesita atención" : level === 1 ? ", ojo" : ""}`}
           >

@@ -1,6 +1,6 @@
 import Link from "@/components/link";
 import { notFound } from "next/navigation";
-import { CalendarDays, ChevronLeft, ClipboardCheck, Dumbbell, FileDown, Flag, LineChart as LineChartIcon, MessageCircle, Pencil, ScanLine, Sparkles, Trophy } from "lucide-react";
+import { CalendarDays, ChevronLeft, ClipboardCheck, Dumbbell, FileDown, Flag, LineChart as LineChartIcon, MessageCircle, Pencil, ScanLine, Trophy } from "lucide-react";
 import { addDays, mondayOf, shortDate, todayISO } from "@/lib/dates";
 import { PROGRAM_STATUS } from "@/lib/programs";
 import { requireStaff } from "@/lib/session";
@@ -161,7 +161,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         </div>
       </div>
 
-      <nav aria-label="Acciones del alumno" className="mt-5 grid grid-cols-5 gap-x-1 gap-y-4 sm:grid-cols-6 lg:grid-cols-11">
+      <nav aria-label="Acciones del alumno" className="mt-5 grid grid-cols-5 gap-x-1 gap-y-4 sm:grid-cols-6 lg:grid-cols-10">
         <Action href={`/panel/alumnos/${id}/seguimiento`} icon={LineChartIcon} short="Seguim." name="Seguimiento" tone="red" />
         <Action href={`/panel/alumnos/${id}/calendario`} icon={CalendarDays} short="Calendario" name="Calendario" />
         <Action href={`/panel/alumnos/${id}/competencias`} icon={Flag} short="Torneos" name="Plan a torneos" />
@@ -175,7 +175,6 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         <Action href={`/panel/alumnos/${id}/evaluaciones`} icon={ClipboardCheck} short="Evaluación" name="Evaluación" tone="light" />
         <Action href={`/panel/alumnos/${id}/maximos`} icon={Dumbbell} short="Máximos" name="Test de máximos" tone="light" dot={retest.due ? (retest.never ? "Sin test" : "Re-test") : undefined} />
         <Action href={`/panel/alumnos/${id}/tpi`} icon={ScanLine} short="TPI" name="Test TPI" tone="light" />
-        <Action href={`/panel/claude?alumno=${id}`} icon={Sparkles} short="Claude" name="Armar con Claude" tone="light" />
         <Action href={`/panel/alumnos/${id}/editar`} icon={Pencil} short="Editar" name="Editar ficha" tone="light" />
       </nav>
 
