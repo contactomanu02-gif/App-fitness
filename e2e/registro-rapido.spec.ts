@@ -25,7 +25,8 @@ test("registrar en un toque: «Terminé» en la sesión y «Te quedó sin marcar
   const st = anon();
   await st.auth.signInWithPassword({ email, password: PASSWORD });
   await st.rpc("accept_invitation", { p_token: token });
-  const { data: exs } = await coach.client.from("exercises").select("id").is("org_id", null).order("name").limit(8);
+  // Ejercicios con peso: cada uno trae su recuadro de kilos
+  const { data: exs } = await coach.client.from("exercises").select("id").is("org_id", null).eq("category", "fuerza").contains("equipment", ["Barra y discos"]).order("name").limit(8);
   const items = exs!.map((e) => ({ exercise_id: e.id, sets: "3", reps: "8", load: "", rest_sec: "" }));
   const ids: Record<string, string> = {};
   for (const [name, date] of [
