@@ -12,7 +12,7 @@ import { RM_REFRESH_DAYS, combinedMaxes, mergeMaxes, ownMaxes, perHandName, refO
 import { ClearKgDrafts, KgBox } from "@/components/session/kg-box";
 import { IntensityCard } from "@/components/session/intensity-guide";
 import { SessionBadges, SessionBlocks } from "@/components/session/session-view";
-import { addDays, longDate, todayISO } from "@/lib/dates";
+import { addDays, longDate, todayISO, tzOf } from "@/lib/dates";
 import { fmtKg } from "@/lib/progress";
 import { loadAthleteSession } from "@/lib/session-data";
 import { FormNotice } from "@/components/ui/form";
@@ -53,7 +53,7 @@ export default async function Page({
   const maxes = combinedMaxes(lifts ?? [], own);
   const tipFor = tipMaker(w.intensity_pct, maxes, own);
   const weighted = items.filter(withWeight);
-  const today = todayISO();
+  const today = todayISO(undefined, tzOf(athlete));
   const open = s.status === "planned";
   // Recuadro de kilos en cada ejercicio con peso y repeticiones: anota con cuántos kilos lo hizo mientras entrena
   // (se guarda al cerrar la sesión, siempre). Si anotó o testeó ese ejercicio en el último mes, de fondo

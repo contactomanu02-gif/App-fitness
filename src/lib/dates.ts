@@ -1,19 +1,34 @@
 /**
  * Fechas de calendario como texto "AAAA-MM-DD" (sin hora), para que no haya corrimientos por zona horaria.
- * El "hoy" se toma en hora de Argentina.
+ * El "hoy" se toma en la hora del alumno (su celular, guardada en athletes.timezone); si no hay, Argentina.
  */
 export const TZ = "America/Argentina/Buenos_Aires";
+
+/** Zona horaria válida para Intl; si no, Argentina. */
+export function safeTZ(tz?: string | null) {
+  if (!tz || tz === TZ) return TZ;
+  try {
+    new Intl.DateTimeFormat("en-CA", { timeZone: tz });
+    return tz;
+  } catch {
+    return TZ;
+  }
+}
+
+/** Zona horaria de un alumno (o Argentina). */
+export const tzOf = (a?: { timezone?: string | null } | null) => safeTZ(a?.timezone);
 
 const toDate = (s: string) => new Date(`${s}T12:00:00Z`);
 const fmt = (d: Date) => d.toISOString().slice(0, 10);
 
-export function todayISO(now = new Date()) {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+/** Fecha de hoy en la zona dada (por defecto Argentina). */
+export function todayISO(now = new Date(), tz: string | null = TZ) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: safeTZ(tz), year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }
 
-/** Hora actual en Argentina (0-23). */
-export function argentinaHour(now = new Date()) {
-  return Number(new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hourCycle: "h23" }).format(now));
+/** Hora actual (0-23) en la zona dada (por defecto Argentina). */
+export function localHour(now = new Date(), tz: string | null = TZ) {
+  return Number(new Intl.DateTimeFormat("en-GB", { timeZone: safeTZ(tz), hour: "2-digit", hourCycle: "h23" }).format(now));
 }
 
 export function addDays(s: string, n: number) {

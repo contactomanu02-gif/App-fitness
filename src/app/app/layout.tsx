@@ -3,6 +3,7 @@ import { requireAthlete } from "@/lib/session";
 import { BottomNav, SideNav, type NavItem } from "@/components/shell/nav";
 import { ThemeToggle } from "@/components/theme";
 import { BRAND_NAME, BrandMark, Logo } from "@/components/brand/logo";
+import { TimezoneSync } from "@/components/shell/timezone-sync";
 
 const items: NavItem[] = [
   { href: "/app", label: "Hoy", icon: "home", exact: true },
@@ -12,7 +13,7 @@ const items: NavItem[] = [
 ];
 
 export default async function AthleteLayout({ children }: { children: React.ReactNode }) {
-  const { staffOrg } = await requireAthlete();
+  const { staffOrg, athlete } = await requireAthlete();
   return (
     <div className="flex min-h-dvh flex-col md:grid md:grid-cols-[220px_1fr]">
       <aside className="sticky top-0 hidden h-dvh self-start flex-col border-r border-white/10 bg-[#0b0b0b] px-3 py-5 text-white md:flex">
@@ -37,6 +38,7 @@ export default async function AthleteLayout({ children }: { children: React.Reac
         <main className="rise mx-auto max-w-xl px-4 pt-3 pb-6 md:pt-8 md:pb-28">{children}</main>
       </div>
       <BottomNav items={items} />
+      <TimezoneSync saved={athlete.timezone} />
     </div>
   );
 }

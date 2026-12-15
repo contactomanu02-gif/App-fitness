@@ -3,7 +3,7 @@ import { Award, BarChart3, CalendarCheck, CircleHelp, Clock, Dumbbell, Flame, Lo
 import type { Database } from "@/lib/database.types";
 import { Card } from "@/components/ui/card";
 import { BarChart, LineChart } from "@/components/charts/simple-charts";
-import { addDays, mondayOf, shiftMonth, todayISO } from "@/lib/dates";
+import { addDays, mondayOf, shiftMonth, todayISO, tzOf } from "@/lib/dates";
 import { weeklyCompliance } from "@/lib/adherence";
 import type { ChallengeStep } from "@/lib/challenges";
 import {
@@ -26,8 +26,8 @@ const monthName = (m: string, opts: Intl.DateTimeFormatOptions = { month: "long"
   new Intl.DateTimeFormat("es-AR", { ...opts, timeZone: "UTC" }).format(new Date(`${m.slice(0, 7)}-15T12:00:00Z`));
 
 /** Carga y calcula todo el progreso de un alumno. Lo usan la app del alumno y el panel del entrenador. */
-export async function loadProgress(supabase: DB, athlete: { id: string; org_id: string }, opts: { justClosed?: string } = {}) {
-  const today = todayISO();
+export async function loadProgress(supabase: DB, athlete: { id: string; org_id: string; timezone?: string | null }, opts: { justClosed?: string } = {}) {
+  const today = todayISO(undefined, tzOf(athlete));
   const thisMonth = monthStart(today);
   const firstMonth = `${shiftMonth(thisMonth.slice(0, 7), -5)}-01`;
   const [{ data: sessions }, { data: lifts }, { data: challenges }, { data: comps }] = await Promise.all([

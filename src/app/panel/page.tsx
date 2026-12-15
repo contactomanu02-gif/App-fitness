@@ -7,7 +7,7 @@ import { Badge, Card, CardHeader, EmptyState } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { SEVERITIES, labelOf } from "@/lib/athletes";
 import { cn, formatDate, fullName, initials } from "@/lib/utils";
-import { addDays, mondayOf, shortDate, todayISO } from "@/lib/dates";
+import { addDays, mondayOf, shortDate, todayISO, tzOf } from "@/lib/dates";
 import { adherence, lowAdherence, tournamentWeeksBy } from "@/lib/adherence";
 import { isOptional } from "@/lib/streak";
 import { AlertsList } from "@/components/alerts-list";
@@ -36,7 +36,7 @@ export default async function Page() {
   const from14 = addDays(today, -13);
   const monday = mondayOf(today);
   const [{ data: athletes }, { data: injuries }, { data: alerts }, { data: recent }, { data: comps }, streaks, { data: weekRows }, { data: groups }, { data: recentComps }] = await Promise.all([
-    supabase.from("athletes").select("id, first_name, last_name, user_id, email, invitations(accepted_at, revoked_at, expires_at)").eq("org_id", org.id).eq("status", "active"),
+    supabase.from("athletes").select("id, first_name, last_name, user_id, email, timezone, invitations(accepted_at, revoked_at, expires_at)").eq("org_id", org.id).eq("status", "active"),
     supabase
       .from("injuries")
       .select("id, body_area, severity, status, started_on, created_by, created_at, athletes!inner(id, first_name, last_name, user_id, status)")
@@ -84,10 +84,13 @@ export default async function Page() {
     ? await supabase.from("competition_kits").select("event_id").in("event_id", soon.map((c) => c.id))
     : { data: [] };
   const withKit = new Set((kits ?? []).map((k) => k.event_id));
+  // «Hoy» de cada alumno en su hora (alguno puede vivir en otro país): lo de hoy todavía no es falta.
+  const todayOf = new Map((athletes ?? []).map((a) => [a.id, todayISO(undefined, tzOf(a))]));
+  const todayFor = (id: string) => todayOf.get(id) ?? today;
   const rows = recent ?? [];
   const counted = rows.filter((r) => !optional(r));
   const week = adherence(counted, mondayOf(today), addDays(mondayOf(today), 6), today);
-  const pending = counted.filter((r) => r.status === "planned" && r.date < today && r.date >= addDays(today, -7));
+  const pending = counted.filter((r) => r.status === "planned" && r.date < todayFor(r.athlete_id) && r.date >= addDays(today, -7));
   const low = lowAdherence(rows, from14, today, 60, 2, torneosBy);
 
   const list = athletes ?? [];
@@ -101,20 +104,21 @@ export default async function Page() {
   const board = list
     .map((a) => {
       const mine = (weekRows ?? []).filter((r) => r.athlete_id === a.id);
+      const t = todayFor(a.id);
       const days = DAY_LETTERS.map((_, i) => {
         const date = addDays(monday, i);
         const day = mine.filter((r) => r.date === date);
         if (!day.length) return { date, st: "none" as const };
         if (day.every((r) => r.status === "done")) return { date, st: "done" as const };
         if (day.some((r) => r.status === "done" || r.status === "partial")) return { date, st: "partial" as const };
-        if (day.every((r) => optional(r))) return { date, st: date < today || day.some((r) => r.status === "skipped") ? ("torneo" as const) : ("next" as const) };
-        if (day.some((r) => r.status === "skipped") || date < today) return { date, st: "miss" as const };
+        if (day.every((r) => optional(r))) return { date, st: date < t || day.some((r) => r.status === "skipped") ? ("torneo" as const) : ("next" as const) };
+        if (day.some((r) => r.status === "skipped") || date < t) return { date, st: "miss" as const };
         return { date, st: "next" as const };
       });
       const missed = days.filter((d) => d.st === "miss").length;
       const level = missed >= 2 || (lowIds.has(a.id) && missed) ? 2 : missed || lowIds.has(a.id) ? 1 : 0;
       const done = days.filter((d) => d.st === "done" || d.st === "partial").length;
-      return { a, days, level, missed, done, due: mine.filter((r) => !optional(r) || r.date >= today).length };
+      return { a, days, level, missed, done, due: mine.filter((r) => !optional(r) || r.date >= t).length };
     })
     .sort((x, y) => y.level - x.level || y.missed - x.missed || fullName(x.a).localeCompare(fullName(y.a), "es"));
   // Semáforo por grupo (desplegables): «Online» primero y abierto; los que no tienen grupo, al final.

@@ -9,7 +9,7 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   retries: 0,
-  use: { baseURL: process.env.BASE_URL ?? "http://localhost:8787", trace: "off", locale: "es-AR" },
+  use: { baseURL: process.env.BASE_URL ?? "http://localhost:8787", trace: "off", locale: "es-AR", timezoneId: "America/Argentina/Buenos_Aires" },
   projects: [
     { name: "iphone", use: { ...devices["iPhone 15"] } },
     { name: "android", use: { ...devices["Pixel 7"] } },

@@ -22,7 +22,7 @@ const monthLong = (m: string) => new Intl.DateTimeFormat("es-AR", { month: "long
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { supabase, org } = await requireStaff();
-  const { data: a } = await supabase.from("athletes").select("id, org_id, first_name, last_name").eq("id", id).maybeSingle();
+  const { data: a } = await supabase.from("athletes").select("id, org_id, first_name, last_name, timezone").eq("id", id).maybeSingle();
   if (!a) notFound();
   const p = await loadProgress(supabase, a);
   await ensureMonthChallenges(org.id, p.thisMonth);

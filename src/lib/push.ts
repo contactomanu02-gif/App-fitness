@@ -1,7 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { generateVapidKeys, sendPush, type PushMessage, type VapidKeys } from "@/lib/webpush";
-import { addDays, argentinaHour, mondayOf, todayISO } from "@/lib/dates";
+import { addDays, mondayOf, todayISO } from "@/lib/dates";
 import { siteUrl } from "@/lib/utils";
 
 type Admin = ReturnType<typeof createAdminClient>;
@@ -85,14 +85,14 @@ export function pendingMessage(firstName: string, sessions: { id: string; name: 
 type Pending = Map<string, { athleteId: string; firstName: string; sessions: { id: string; name: string }[] }>;
 
 /** Alumnos con cuenta y sesión de hoy sin marcar, agrupados por usuario. */
-async function pendingToday(admin: Admin, today: string, orgIds?: string[]): Promise<Pending> {
+async function pendingToday(admin: Admin, today: string, athleteIds?: string[]): Promise<Pending> {
   let q = admin
     .from("scheduled_workouts")
     .select("id, status, workouts(name), programs(status), athletes!inner(id, first_name, user_id, status)")
     .eq("date", today)
     .eq("status", "planned")
     .not("athletes.user_id", "is", null);
-  if (orgIds) q = q.in("org_id", orgIds);
+  if (athleteIds) q = q.in("athlete_id", athleteIds);
   const { data } = await q;
   const byUser: Pending = new Map();
   for (const s of data ?? []) {
@@ -117,21 +117,28 @@ export async function sendDailyReminders(today = todayISO()) {
 }
 
 /**
- * Recordatorio de la tarde: para los espacios que lo tienen a esta hora y todavía no lo mandaron hoy.
- * Primero marca el día como mandado (si la base llama dos veces, no se repite).
+ * Recordatorio de la tarde: a la hora que eligió el entrenador, en la hora local de cada alumno,
+ * a quien todavía no lo recibió hoy. Primero la base marca a quién le toca (si llama dos veces, no se repite).
  */
-export async function sendPendingReminders(now = new Date()) {
+export async function sendPendingReminders() {
   const admin = createAdminClient();
-  const today = todayISO(now);
-  const { data: orgs } = await admin
-    .from("organizations")
-    .update({ pending_reminder_sent_on: today })
-    .eq("pending_reminder_hour", argentinaHour(now))
-    .or(`pending_reminder_sent_on.is.null,pending_reminder_sent_on.lt.${today}`)
-    .select("id");
-  const orgIds = (orgs ?? []).map((o) => o.id);
-  if (!orgIds.length) return { orgs: 0, athletes: 0, sent: 0 };
-  const byUser = await pendingToday(admin, today, orgIds);
+  const { data: claimed } = await admin.rpc("claim_pending_reminders");
+  if (!claimed?.length) return { athletes: 0, sent: 0 };
+  // Casi siempre es una sola fecha (todos en Argentina); con alumnos en otros países puede haber dos.
+  const byDate = new Map<string, Set<string>>();
+  for (const c of claimed) byDate.set(c.local_date, (byDate.get(c.local_date) ?? new Set()).add(c.athlete_id));
+  let athletes = 0;
+  let sent = 0;
+  for (const [today, ids] of byDate) {
+    const r = await sendPendingFor(admin, today, ids);
+    athletes += r.athletes;
+    sent += r.sent;
+  }
+  return { athletes, sent };
+}
+
+async function sendPendingFor(admin: Admin, today: string, athleteIds: Set<string>) {
+  const byUser = await pendingToday(admin, today, [...athleteIds]);
   // Semana de torneo: registrar es opcional, así que no se le recuerda «no la marcaste».
   if (byUser.size) {
     const monday = mondayOf(today);
@@ -147,5 +154,5 @@ export async function sendPendingReminders(now = new Date()) {
   }
   let sent = 0;
   for (const [userId, e] of byUser) sent += await pushToUsers([userId], pendingMessage(e.firstName, e.sessions), admin);
-  return { orgs: orgIds.length, athletes: byUser.size, sent };
+  return { athletes: byUser.size, sent };
 }

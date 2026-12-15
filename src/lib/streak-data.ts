@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
-import { addDays, mondayOf, todayISO } from "@/lib/dates";
+import { addDays, mondayOf, todayISO, tzOf } from "@/lib/dates";
 import { fireSummary, tournamentWeeks, type FireSummary } from "@/lib/streak";
 
 type DB = SupabaseClient<Database>;
@@ -11,10 +11,11 @@ export async function orgStreaks(supabase: DB, orgId: string, today = todayISO()
   const from = addDays(mondayOf(today), -7 * 53);
   const to = addDays(mondayOf(today), 6);
   const rows: { athlete_id: string; date: string; status: string }[] = [];
+  const tzBy = new Map<string, string>();
   for (let page = 0; page < 30; page++) {
     const { data, error } = await supabase
       .from("scheduled_workouts")
-      .select("athlete_id, date, status, athletes!inner(status)")
+      .select("athlete_id, date, status, athletes!inner(status, timezone)")
       .eq("org_id", orgId)
       .eq("athletes.status", "active")
       .gte("date", from)
@@ -24,6 +25,7 @@ export async function orgStreaks(supabase: DB, orgId: string, today = todayISO()
       .range(page * 1000, page * 1000 + 999);
     if (error || !data?.length) break;
     rows.push(...data);
+    for (const r of data) if (!tzBy.has(r.athlete_id)) tzBy.set(r.athlete_id, tzOf(r.athletes as { timezone?: string | null } | null));
     if (data.length < 1000) break;
   }
   // Torneos del espacio: esas semanas no cortan la racha.
@@ -40,6 +42,10 @@ export async function orgStreaks(supabase: DB, orgId: string, today = todayISO()
   const by = new Map<string, typeof rows>();
   for (const r of rows) by.set(r.athlete_id, [...(by.get(r.athlete_id) ?? []), r]);
   const out = new Map<string, FireSummary>();
-  for (const [id, list] of by) out.set(id, fireSummary(list, today, tournamentWeeks(compsBy.get(id) ?? [])));
+  // «Hoy» en la hora de cada alumno (la semana en curso no se corta por la sesión que todavía puede hacer hoy).
+  for (const [id, list] of by) {
+    const t = tzBy.get(id);
+    out.set(id, fireSummary(list, t && t !== tzOf(null) && today === todayISO() ? todayISO(undefined, t) : today, tournamentWeeks(compsBy.get(id) ?? [])));
+  }
   return out;
 }

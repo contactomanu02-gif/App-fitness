@@ -5,7 +5,7 @@ import { Ring } from "@/components/ui/ring";
 import { requireStaff } from "@/lib/session";
 import { Badge, Card, CardHeader } from "@/components/ui/card";
 import { BarChart, LineChart } from "@/components/charts/simple-charts";
-import { addDays, mondayOf, shortDate, todayISO } from "@/lib/dates";
+import { addDays, mondayOf, shortDate, todayISO, tzOf } from "@/lib/dates";
 import { adherence, weeklyCompliance } from "@/lib/adherence";
 import { isOptional, tournamentWeeks } from "@/lib/streak";
 import { SCHEDULE_STATUS } from "@/lib/calendar";
@@ -24,18 +24,20 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { id } = await params;
   const { ej } = await searchParams;
   const { supabase, org } = await requireStaff();
-  const today = todayISO();
-  const firstMonday = addDays(mondayOf(today), -7 * 11);
+  // Se busca con la fecha de Argentina (+1 día por si el alumno vive más al este); después «hoy» es el del alumno.
+  const arToday = todayISO();
+  const upTo = addDays(arToday, 1);
+  const firstMonday = addDays(mondayOf(arToday), -7 * 11);
   const from = firstMonday;
 
   const [{ data: athlete }, { data: rows }, { data: logs }, { data: maxLogs }, { data: tests }, load, { data: comps }] = await Promise.all([
-    supabase.from("athletes").select("id, first_name, last_name").eq("id", id).eq("org_id", org.id).maybeSingle(),
+    supabase.from("athletes").select("id, first_name, last_name, timezone").eq("id", id).eq("org_id", org.id).maybeSingle(),
     supabase
       .from("scheduled_workouts")
       .select("id, workout_id, date, status, session_rpe, duration_min, comment, pain, pain_area, pain_level, workouts(name)")
       .eq("athlete_id", id)
       .gte("date", from)
-      .lte("date", today)
+      .lte("date", upTo)
       .order("date"),
     supabase
       .from("set_logs")
@@ -50,12 +52,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       .order("logged_at", { ascending: false })
       .limit(400),
     supabase.from("max_test_results").select("exercise_id, weight_kg, reps, est_max_kg, max_tests(tested_on), exercises(name)").eq("athlete_id", id),
-    loadWeeklyLoad(supabase, id, today),
+    loadWeeklyLoad(supabase, id, arToday),
     // Semanas de torneo: registrar es opcional (lo no hecho no es falta ni se pinta en rojo).
-    supabase.from("calendar_events").select("start_date, end_date").eq("athlete_id", id).eq("kind", "torneo").gte("end_date", from).lte("start_date", today),
+    supabase.from("calendar_events").select("start_date, end_date").eq("athlete_id", id).eq("kind", "torneo").gte("end_date", from).lte("start_date", upTo),
   ]);
   if (!athlete) notFound();
-  const list = rows ?? [];
+  const today = todayISO(undefined, tzOf(athlete));
+  const list = (rows ?? []).filter((r) => r.date <= today);
   const torneos = tournamentWeeks(comps ?? []);
   const optional = (r: { date: string; status: string }) => isOptional(r, torneos);
   const weeks = weeklyCompliance(list, today, 8, torneos);

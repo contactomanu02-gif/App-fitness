@@ -6,14 +6,14 @@ import { StreakHero } from "@/components/progress/fire";
 import { ChallengeCard } from "@/components/progress/challenge-card";
 import { ensureMonthChallenges, monthChallenges } from "@/lib/progress-data";
 import { monthStart } from "@/lib/progress";
-import { todayISO } from "@/lib/dates";
+import { todayISO, tzOf } from "@/lib/dates";
 import { saveMyLifts } from "../actions";
 
 export const metadata = { title: "Progreso" };
 
 export default async function Page() {
   const { athlete, supabase } = await requireAthlete();
-  const today = todayISO();
+  const today = todayISO(undefined, tzOf(athlete));
   const month = monthStart(today);
   await ensureMonthChallenges(athlete.org_id, month);
   const [p, challenges] = await Promise.all([loadProgress(supabase, athlete), monthChallenges(supabase, athlete.org_id, athlete.id, month)]);
