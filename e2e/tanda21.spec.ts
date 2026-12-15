@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { admin, anon, newCoach } from "../tests/db/helpers";
-import { argentinaHour, isoDow, todayISO } from "../src/lib/dates";
+import { localHour, isoDow, todayISO } from "../src/lib/dates";
 import { fakePhones } from "./fixtures/phone";
 
 const PASSWORD = "clave-segura-123";
@@ -27,8 +27,7 @@ async function athleteWithAccount(coach: Awaited<ReturnType<typeof newCoach>>, f
   return { id: ath!.id as string, userId: created.user!.id };
 }
 
-async function sessionToday(coach: Awaited<ReturnType<typeof newCoach>>, athleteIds: string[], name: string) {
-  const today = todayISO();
+async function sessionToday(coach: Awaited<ReturnType<typeof newCoach>>, athleteIds: string[], name: string, today = todayISO()) {
   const { data: ex } = await coach.client.from("exercises").select("id").is("org_id", null).limit(1);
   const { data: w } = await coach.client.from("workouts").insert({ org_id: coach.orgId, name }).select("id").single();
   await coach.client.rpc("save_workout", { p_workout: w!.id, p_data: { name, items: [{ exercise_id: ex![0].id, sets: "3", reps: "8" }] } });
@@ -54,7 +53,7 @@ test("recordatorio de la tarde: solo al alumno que todavía no hizo la sesión d
   const lu = await athleteWithAccount(other, "Lucía");
   await sessionToday(other, [lu.id], "Movilidad");
   const luPhone = await phones.subscribe(lu.userId, "lucia");
-  await admin.from("organizations").update({ pending_reminder_hour: (argentinaHour() + 3) % 24 }).eq("id", other.orgId);
+  await admin.from("organizations").update({ pending_reminder_hour: (localHour() + 3) % 24 }).eq("id", other.orgId);
 
   // --- El entrenador elige la hora en "Mi cuenta" (por defecto 19 h) ---
   await login(page, coach.email);
@@ -69,7 +68,13 @@ test("recordatorio de la tarde: solo al alumno que todavía no hizo la sesión d
   expect(org!.pending_reminder_hour).toBe(20);
 
   // --- Llega la hora (la ponemos en la hora actual para probar) ---
-  await admin.from("organizations").update({ pending_reminder_hour: argentinaHour(), pending_reminder_sent_on: null }).eq("id", coach.orgId);
+  // Mateo vive en Guatemala (3 h menos): a él le llega a esa hora pero en SU hora, no ahora.
+  const GT = "America/Guatemala";
+  const mateo = await athleteWithAccount(coach, "Mateo");
+  await admin.from("athletes").update({ timezone: GT }).eq("id", mateo.id);
+  await sessionToday(coach, [mateo.id], "Fuerza", todayISO(undefined, GT));
+  const mateoPhone = await phones.subscribe(mateo.userId, "mateo");
+  await admin.from("organizations").update({ pending_reminder_hour: localHour(), pending_reminder_sent_on: null }).eq("id", coach.orgId);
   expect((await request.post("/api/avisos/pendientes")).status()).toBe(403);
   const { data: secret } = await admin.from("app_secrets").select("value").eq("key", "daily_token").single();
   const auth = { headers: { Authorization: `Bearer ${secret!.value}` } };
@@ -87,7 +92,15 @@ test("recordatorio de la tarde: solo al alumno que todavía no hizo la sesión d
 
   // Si la base llama dos veces en el día, no se repite
   const again = await (await request.post("/api/avisos/pendientes", auth)).json();
-  expect(again.orgs).toBe(0);
+  expect(again.athletes).toBe(0);
+  expect(sofiaPhone.received).toHaveLength(1);
+  expect(mateoPhone.received).toHaveLength(0);
+
+  // Cuando en Guatemala es esa hora, le llega a Mateo (con su sesión de su «hoy») y a Sofía no se le repite.
+  await admin.from("organizations").update({ pending_reminder_hour: localHour(undefined, GT) }).eq("id", coach.orgId);
+  expect((await (await request.post("/api/avisos/pendientes", auth)).json()).athletes).toBeGreaterThanOrEqual(1);
+  await expect.poll(() => mateoPhone.received.length).toBe(1);
+  expect(mateoPhone.received[0].body).toContain("Fuerza");
   expect(sofiaPhone.received).toHaveLength(1);
 
   // --- El entrenador lo apaga ---

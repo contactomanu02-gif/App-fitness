@@ -7,7 +7,7 @@ export default defineConfig({
   testMatch: "sin-desborde.spec.ts",
   timeout: 400_000,
   workers: 1,
-  use: { baseURL: process.env.BASE_URL ?? "http://localhost:3000", trace: "off", locale: "es-AR" },
+  use: { baseURL: process.env.BASE_URL ?? "http://localhost:3000", trace: "off", locale: "es-AR", timezoneId: "America/Argentina/Buenos_Aires" },
   projects: [
     { name: "iphone-se", use: { ...devices["iPhone SE (3rd gen)"] } },
     { name: "iphone-15", use: { ...devices["iPhone 15"] } },

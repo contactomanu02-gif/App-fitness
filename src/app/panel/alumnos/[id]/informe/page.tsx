@@ -4,7 +4,7 @@ import { ChevronLeft } from "lucide-react";
 import { requireStaff } from "@/lib/session";
 import { loadTests } from "@/lib/assessment-data";
 import { ensureMonthChallenges, monthChallenges } from "@/lib/progress-data";
-import { addDays, isValidMonth, monthLabel, shiftMonth, todayISO } from "@/lib/dates";
+import { addDays, isValidMonth, monthLabel, shiftMonth, todayISO, tzOf } from "@/lib/dates";
 import { isOptional, tournamentWeeks } from "@/lib/streak";
 import { buildReport, defaultReportMonth, monthEnd, type ReportSession } from "@/lib/report";
 import { fullName } from "@/lib/utils";
@@ -30,18 +30,18 @@ export default async function Page({ params, searchParams }: Props) {
   const [{ id }, { mes }] = await Promise.all([params, searchParams]);
   const { supabase, org, profile } = await requireStaff();
   const month = pickMonth(mes);
-  const today = todayISO();
   const first = `${month}-01`;
   const last = monthEnd(month);
   const prev = shiftMonth(month, -1);
 
   const { data: a } = await supabase
     .from("athletes")
-    .select("id, org_id, first_name, last_name, birth_date, level, created_at, sports!athletes_sport_id_fkey(name)")
+    .select("id, org_id, first_name, last_name, birth_date, level, created_at, timezone, sports!athletes_sport_id_fkey(name)")
     .eq("id", id)
     .eq("org_id", org.id)
     .maybeSingle();
   if (!a) notFound();
+  const today = todayISO(undefined, tzOf(a));
 
   await ensureMonthChallenges(org.id, first);
   const [{ data: sessions }, { data: prevSessions }, { data: lifts }, challenges, { data: evs }, tests, { data: events }, { data: injuries }, { data: torneoEvs }] = await Promise.all([

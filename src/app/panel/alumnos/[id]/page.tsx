@@ -1,7 +1,7 @@
 import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { CalendarDays, ChevronLeft, ClipboardCheck, Dumbbell, FileDown, Flag, LineChart as LineChartIcon, MessageCircle, Pencil, ScanLine, Trophy } from "lucide-react";
-import { addDays, mondayOf, shortDate, todayISO } from "@/lib/dates";
+import { addDays, mondayOf, shortDate, todayISO, tzOf } from "@/lib/dates";
 import { PROGRAM_STATUS } from "@/lib/programs";
 import { requireStaff } from "@/lib/session";
 import { photoUrls } from "@/lib/athlete-photo";
@@ -77,9 +77,10 @@ function Action({ href, icon: Icon, short, name, tone = "dark", dot, external }:
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { supabase } = await requireStaff();
-  const today = todayISO();
-  const monday = mondayOf(today);
-  const [{ data: a }, { data: upcoming }, { data: programs }, { data: swaps }, { data: lastTest }, { data: week }, { data: weekComps }] = await Promise.all([
+  // Hoy en Argentina para buscar; después, «hoy» en la hora del alumno (puede vivir en otro país).
+  const arToday = todayISO();
+  const monday = mondayOf(arToday);
+  const [{ data: a }, { data: nearby }, { data: programs }, { data: swaps }, { data: lastTest }, { data: week }, { data: weekComps }] = await Promise.all([
     supabase
       .from("athletes")
       .select(
@@ -91,9 +92,9 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       .from("scheduled_workouts")
       .select("id, workout_id, date, status, workouts(name)")
       .eq("athlete_id", id)
-      .gte("date", today)
+      .gte("date", addDays(arToday, -1))
       .order("date")
-      .limit(5),
+      .limit(6),
     supabase.from("programs").select("id, name, status, start_date").eq("athlete_id", id).order("start_date", { ascending: false }),
     supabase
       .from("exercise_swaps")
@@ -107,6 +108,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   ]);
   const torneoWeek = Boolean(weekComps?.length);
   if (!a) notFound();
+  const today = todayISO(undefined, tzOf(a));
+  const upcoming = (nearby ?? []).filter((u) => u.date >= today).slice(0, 5);
   // Test de máximos: avisa en el botón cuando toca el re-test (o si nunca se lo tomó).
   const retest = retestStatus(lastTest?.tested_on ?? null, today);
   const photos = await photoUrls(supabase, [a.photo_path]);
@@ -122,7 +125,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     .map((i) => ({ ...i, reported_by_athlete: Boolean(a.user_id && i.created_by === a.user_id) }));
   const archived = a.status === "archived";
   const phone = a.phone?.replace(/\D/g, "") ?? "";
-  const whatsapp = phone.length >= 8 ? `https://wa.me/${phone.startsWith("54") ? phone : `549${phone.replace(/^0/, "")}`}` : null;
+  // Con «+» adelante ya trae el código de país (ej. Guatemala +502); si no, se asume Argentina.
+  const whatsapp = phone.length >= 8 ? `https://wa.me/${a.phone?.trim().startsWith("+") || phone.startsWith("54") ? phone : `549${phone.replace(/^0/, "")}`}` : null;
   const activeInjuries = a.injuries.filter((i) => i.status !== "resuelta").length;
   const stats = [
     age !== null ? { label: "Años", value: age } : null,

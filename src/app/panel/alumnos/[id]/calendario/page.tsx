@@ -5,7 +5,7 @@ import { AlertTriangle, ChevronLeft, TrendingDown } from "lucide-react";
 import { requireStaff } from "@/lib/session";
 import { FormNotice } from "@/components/ui/form";
 import { MonthCalendar } from "@/components/calendar/month-calendar";
-import { isValidMonth, monthGrid, monthOf, todayISO } from "@/lib/dates";
+import { isValidMonth, monthGrid, monthOf, todayISO, tzOf } from "@/lib/dates";
 import { fullName } from "@/lib/utils";
 import { loadCalendar } from "@/lib/calendar-data";
 import { routineOptions } from "@/lib/assign-data";
@@ -24,7 +24,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
   const grid = monthGrid(month);
   const [{ data: athlete }, { sessions, events }, routines, { data: changes }, kitIds] = await Promise.all([
-    supabase.from("athletes").select("id, first_name, last_name").eq("id", id).eq("org_id", org.id).maybeSingle(),
+    supabase.from("athletes").select("id, first_name, last_name, timezone").eq("id", id).eq("org_id", org.id).maybeSingle(),
     loadCalendar(supabase, id, grid[0][0], grid.at(-1)![6], null),
     routineOptions(supabase, org.id),
     supabase.rpc("plan_changes", { p_athlete: id }),
@@ -92,7 +92,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       ) : null}
       <MonthCalendar
         month={month}
-        today={today}
+        today={todayISO(undefined, tzOf(athlete))}
         sessions={sessions}
         events={events}
         basePath={`/panel/alumnos/${id}/calendario`}

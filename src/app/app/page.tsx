@@ -6,7 +6,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Ring } from "@/components/ui/ring";
 import { ScrollTop } from "@/components/scroll-top";
 import { DAYS, labelOf } from "@/lib/athletes";
-import { addDays, longDate, mondayOf, todayISO } from "@/lib/dates";
+import { addDays, localHour, longDate, mondayOf, todayISO, tzOf } from "@/lib/dates";
 import { SCHEDULE_STATUS } from "@/lib/calendar";
 import { monthStart } from "@/lib/progress";
 import { ensureMonthChallenges, monthChallenges } from "@/lib/progress-data";
@@ -26,11 +26,12 @@ export const metadata = { title: "Hoy" };
 export default async function Page({ searchParams }: { searchParams: Promise<{ bienvenida?: string; listo?: string; s?: string }> }) {
   const { bienvenida, listo, s: closedId } = await searchParams;
   const { athlete, supabase } = await requireAthlete();
-  const hour = Number(new Intl.DateTimeFormat("es-AR", { hour: "numeric", hour12: false, timeZone: "America/Argentina/Buenos_Aires" }).format(new Date()));
+  const tz = tzOf(athlete);
+  const hour = localHour(new Date(), tz);
   const greeting = hour < 13 ? "Buen día" : hour < 20 ? "Buenas tardes" : "Buenas noches";
   const coach = athlete.organizations?.name ?? "tu entrenador";
 
-  const today = todayISO();
+  const today = todayISO(undefined, tz);
   const monday = mondayOf(today);
   const sunday = addDays(monday, 6);
   const thisMonth = monthStart(today);

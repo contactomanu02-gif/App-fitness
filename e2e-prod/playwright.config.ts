@@ -7,5 +7,5 @@ export default defineConfig({
   workers: 1,
   retries: 0,
   reporter: "list",
-  use: { baseURL: process.env.BASE_URL, trace: "off", locale: "es-AR", ...devices["Pixel 7"] },
+  use: { baseURL: process.env.BASE_URL, trace: "off", locale: "es-AR", timezoneId: "America/Argentina/Buenos_Aires", ...devices["Pixel 7"] },
 });

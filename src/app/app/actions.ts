@@ -296,7 +296,7 @@ export async function clearMySwap(swapId: string) {
 // ---------- Progreso: control mensual de pesos y desafíos ----------
 
 import { monthStart, parseLiftForm } from "@/lib/progress";
-import { todayISO } from "@/lib/dates";
+import { todayISO, tzOf } from "@/lib/dates";
 
 export type LiftsState = { error?: string; ok?: number } | undefined;
 
@@ -304,7 +304,7 @@ export async function saveMyLifts(_: LiftsState, form: FormData): Promise<LiftsS
   const { supabase, athlete } = await requireAthlete();
   const parsed = parseLiftForm(Object.fromEntries(form));
   if ("error" in parsed) return { error: parsed.error };
-  const { error } = await supabase.rpc("save_my_lifts", { p_athlete: athlete.id, p_month: monthStart(todayISO()), p_items: parsed.items });
+  const { error } = await supabase.rpc("save_my_lifts", { p_athlete: athlete.id, p_month: monthStart(todayISO(undefined, tzOf(athlete))), p_items: parsed.items });
   if (error) return { error: "No pudimos guardar tus pesos. Probá de nuevo." };
   await pushToStaff(athlete.org_id, liftsMessage({ athleteName: fullName(athlete), athleteId: athlete.id }));
   revalidatePath("/app", "layout");
@@ -312,8 +312,8 @@ export async function saveMyLifts(_: LiftsState, form: FormData): Promise<LiftsS
 }
 
 export async function logChallenge(challengeId: string) {
-  const { supabase } = await requireAthlete();
-  const { error } = await supabase.rpc("log_challenge", { p_challenge: challengeId, p_day: todayISO() });
+  const { supabase, athlete } = await requireAthlete();
+  const { error } = await supabase.rpc("log_challenge", { p_challenge: challengeId, p_day: todayISO(undefined, tzOf(athlete)) });
   revalidatePath("/app", "layout");
   return error ? { error: "No se pudo marcar. Revisá tu conexión." } : {};
 }
@@ -322,4 +322,17 @@ export async function undoChallenge(challengeId: string) {
   const { supabase } = await requireAthlete();
   await supabase.rpc("undo_challenge", { p_challenge: challengeId });
   revalidatePath("/app", "layout");
+}
+
+// ---------- Hora local ----------
+
+/** Guarda la zona horaria del celular del alumno (la usa la app para saber qué día es «hoy» para él). */
+export async function syncTimezone(tz: string) {
+  if (typeof tz !== "string" || !/^[A-Za-z_]+(\/[A-Za-z0-9_+-]+){0,2}$/.test(tz) || tz.length > 64) return { ok: false };
+  const { supabase, athlete } = await requireAthlete();
+  if (athlete.timezone === tz) return { ok: true, changed: false };
+  const { error } = await supabase.rpc("set_my_timezone", { p_tz: tz });
+  if (error) return { ok: false };
+  revalidatePath("/app", "layout");
+  return { ok: true, changed: true };
 }

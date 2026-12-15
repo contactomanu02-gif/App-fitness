@@ -234,14 +234,14 @@ isOneToOne: false
                   ]
                 },"athletes": {
                   Row: {
-                    "birth_date": string | null,"created_at": string,"email": string | null,"equipment": (string)[],"first_name": string,"goals": string | null,"height_cm": number | null,"id": string,"last_name": string,"level": string | null,"notes": string | null,"org_id": string,"phone": string | null,"photo_path": string | null,"self_registered": boolean,"sessions_per_week": number | null,"sex": string | null,"sport_id": string | null,"status": string,"training_days": (string)[],"updated_at": string,"user_id": string | null,"weight_kg": number | null
+                    "birth_date": string | null,"created_at": string,"email": string | null,"equipment": (string)[],"first_name": string,"goals": string | null,"height_cm": number | null,"id": string,"last_name": string,"level": string | null,"notes": string | null,"org_id": string,"phone": string | null,"pending_reminded_on": string | null,"photo_path": string | null,"self_registered": boolean,"sessions_per_week": number | null,"sex": string | null,"sport_id": string | null,"status": string,"timezone": string,"training_days": (string)[],"updated_at": string,"user_id": string | null,"weight_kg": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "birth_date"?: string | null,"created_at"?: string,"email"?: string | null,"equipment"?: (string)[],"first_name": string,"goals"?: string | null,"height_cm"?: number | null,"id"?: string,"last_name"?: string,"level"?: string | null,"notes"?: string | null,"org_id": string,"phone"?: string | null,"photo_path"?: string | null,"self_registered"?: boolean,"sessions_per_week"?: number | null,"sex"?: string | null,"sport_id"?: string | null,"status"?: string,"training_days"?: (string)[],"updated_at"?: string,"user_id"?: string | null,"weight_kg"?: number | null
+                    "birth_date"?: string | null,"created_at"?: string,"email"?: string | null,"equipment"?: (string)[],"first_name": string,"goals"?: string | null,"height_cm"?: number | null,"id"?: string,"last_name"?: string,"level"?: string | null,"notes"?: string | null,"org_id": string,"phone"?: string | null,"pending_reminded_on"?: string | null,"photo_path"?: string | null,"self_registered"?: boolean,"sessions_per_week"?: number | null,"sex"?: string | null,"sport_id"?: string | null,"status"?: string,"timezone"?: string,"training_days"?: (string)[],"updated_at"?: string,"user_id"?: string | null,"weight_kg"?: number | null
                   }
                   Update: {
-                    "birth_date"?: string | null,"created_at"?: string,"email"?: string | null,"equipment"?: (string)[],"first_name"?: string,"goals"?: string | null,"height_cm"?: number | null,"id"?: string,"last_name"?: string,"level"?: string | null,"notes"?: string | null,"org_id"?: string,"phone"?: string | null,"photo_path"?: string | null,"self_registered"?: boolean,"sessions_per_week"?: number | null,"sex"?: string | null,"sport_id"?: string | null,"status"?: string,"training_days"?: (string)[],"updated_at"?: string,"user_id"?: string | null,"weight_kg"?: number | null
+                    "birth_date"?: string | null,"created_at"?: string,"email"?: string | null,"equipment"?: (string)[],"first_name"?: string,"goals"?: string | null,"height_cm"?: number | null,"id"?: string,"last_name"?: string,"level"?: string | null,"notes"?: string | null,"org_id"?: string,"phone"?: string | null,"pending_reminded_on"?: string | null,"photo_path"?: string | null,"self_registered"?: boolean,"sessions_per_week"?: number | null,"sex"?: string | null,"sport_id"?: string | null,"status"?: string,"timezone"?: string,"training_days"?: (string)[],"updated_at"?: string,"user_id"?: string | null,"weight_kg"?: number | null
                   }
                   Relationships: [
                     {
@@ -1283,6 +1283,12 @@ isOneToOne: false
                            },
 "save_max_test":
 { Args: { "p_athlete": string,"p_date": string,"p_notes": string,"p_results": Json,"p_test": string }; Returns: string
+                           },
+"set_my_timezone":
+{ Args: { "p_tz": string }; Returns: undefined
+                           },
+"claim_pending_reminders":
+{ Args: Record<PropertyKey, never>; Returns: { "athlete_id": string,"local_date": string }[]
                            },
 "save_my_lifts":
 { Args: { "p_athlete": string,"p_items": Json,"p_month": string }; Returns: undefined
