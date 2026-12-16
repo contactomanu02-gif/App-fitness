@@ -89,7 +89,16 @@ export default async function Page() {
   const todayFor = (id: string) => todayOf.get(id) ?? today;
   const rows = recent ?? [];
   const counted = rows.filter((r) => !optional(r));
-  const week = adherence(counted, mondayOf(today), addDays(mondayOf(today), 6), today);
+  // Cumplimiento semanal: solo el grupo «Online» (si existe); si no hay ese grupo, todos los alumnos.
+  const isOnline = (n: string) => n.trim().toLowerCase() === "online";
+  const onlineGroup = (groups ?? []).find((g) => isOnline(g.name));
+  const onlineIds = onlineGroup ? new Set(onlineGroup.group_members.map((m) => m.athlete_id)) : null;
+  const week = adherence(
+    onlineIds ? counted.filter((r) => onlineIds.has(r.athlete_id)) : counted,
+    mondayOf(today),
+    addDays(mondayOf(today), 6),
+    today,
+  );
   const pending = counted.filter((r) => r.status === "planned" && r.date < todayFor(r.athlete_id) && r.date >= addDays(today, -7));
   const low = lowAdherence(rows, from14, today, 60, 2, torneosBy);
 
@@ -122,7 +131,6 @@ export default async function Page() {
     })
     .sort((x, y) => y.level - x.level || y.missed - x.missed || fullName(x.a).localeCompare(fullName(y.a), "es"));
   // Semáforo por grupo (desplegables): «Online» primero y abierto; los que no tienen grupo, al final.
-  const isOnline = (n: string) => n.trim().toLowerCase() === "online";
   const boardGroups = (groups ?? [])
     .map((g) => {
       const ids = new Set(g.group_members.map((m) => m.athlete_id));
@@ -161,7 +169,7 @@ export default async function Page() {
           <div className="mt-5 grid grid-cols-4 gap-2" data-testid="numeros-panel">
             <Stat label="Alumnos activos" value={list.length} href="/panel/alumnos" icon={<Users size={20} className="text-info" aria-hidden />} />
             <Stat
-              label="Cumplimiento semanal"
+              label={onlineGroup ? `Cumplimiento semanal · ${onlineGroup.name.trim()}` : "Cumplimiento semanal"}
               value={week.pct === null ? "—" : `${week.pct}%`}
               icon={<Ring value={week.pct ?? 0} size={26} stroke={4} tone="stroke-emerald-500" />}
             />
