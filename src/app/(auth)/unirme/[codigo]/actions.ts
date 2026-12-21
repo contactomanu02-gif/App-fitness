@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { z } from "@/lib/zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { notifyNewAthlete } from "@/lib/push";
 import { athleteSchema, sportValuesFromForm, type SportField } from "@/lib/athletes";
 
 export type JoinState = { error?: string; step?: number } | undefined;
@@ -107,7 +108,7 @@ export async function registerAthlete(code: string, _: JoinState, form: FormData
     if (signErr) return { error: "La cuenta se creó, pero no pudimos iniciar sesión. Ingresá manualmente.", step: 1 };
   }
 
-  const { error } = await supabase.rpc("join_with_code", {
+  const { data: athleteId, error } = await supabase.rpc("join_with_code", {
     p_code: code,
     p_data: { ...data.data, birth_date: data.data.birth_date ?? "", sport_id: data.data.sport_id ?? "" },
     p_sport_values: sport.values,
@@ -116,5 +117,6 @@ export async function registerAthlete(code: string, _: JoinState, form: FormData
   });
   if (error?.message.includes("already_member")) redirect("/app");
   if (error) return { error: joinError(error.message), step: 4 };
+  if (athleteId) await notifyNewAthlete(athleteId);
   redirect("/app?bienvenida=1");
 }

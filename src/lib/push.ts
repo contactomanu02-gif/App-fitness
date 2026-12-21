@@ -2,7 +2,8 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { generateVapidKeys, sendPush, type PushMessage, type VapidKeys } from "@/lib/webpush";
 import { addDays, mondayOf, todayISO } from "@/lib/dates";
-import { siteUrl } from "@/lib/utils";
+import { newAthleteMessage } from "@/lib/push-messages";
+import { fullName, siteUrl } from "@/lib/utils";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
@@ -44,6 +45,21 @@ export async function pushToStaff(orgId: string, msg: PushMessage) {
     const admin = createAdminClient();
     const { data: staff } = await admin.from("memberships").select("user_id").eq("org_id", orgId).in("role", ["owner", "coach"]);
     return await pushToUsers([...new Set((staff ?? []).map((m) => m.user_id))], msg, admin);
+  } catch {
+    return 0;
+  }
+}
+
+/** Aviso a los entrenadores: un alumno creó su cuenta (con el código o con una invitación). Nunca frena el registro. */
+export async function notifyNewAthlete(athleteId: string) {
+  try {
+    const { data: a } = await createAdminClient()
+      .from("athletes")
+      .select("id, org_id, first_name, last_name, sports!athletes_sport_id_fkey(name)")
+      .eq("id", athleteId)
+      .maybeSingle();
+    if (!a) return 0;
+    return await pushToStaff(a.org_id, newAthleteMessage({ athleteName: fullName(a), athleteId: a.id, sport: a.sports?.name ?? null }));
   } catch {
     return 0;
   }

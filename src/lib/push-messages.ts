@@ -37,3 +37,12 @@ export function liftsMessage(p: { athleteName: string; athleteId: string }): Pus
 export function injuryMessage(p: { athleteName: string; athleteId: string; area: string }): PushMessage {
   return { title: `${p.athleteName} avisó una molestia`, body: p.area, url: `/panel/alumnos/${p.athleteId}`, tag: `molestia-${p.athleteId}` };
 }
+
+export function newAthleteMessage(p: { athleteName: string; athleteId: string; sport: string | null }): PushMessage {
+  return {
+    title: `${p.athleteName} se registró`,
+    body: p.sport ? `Ya tiene su cuenta · ${p.sport}. Tocá para ver su ficha.` : "Ya tiene su cuenta. Tocá para ver su ficha.",
+    url: `/panel/alumnos/${p.athleteId}`,
+    tag: `alumno-nuevo-${p.athleteId}`,
+  };
+}

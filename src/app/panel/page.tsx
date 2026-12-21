@@ -153,7 +153,7 @@ export default async function Page() {
       </div>
 
       <div className="mt-6 max-w-xl empty:hidden">
-        <PushToggle compact description="Activalos y te avisamos en el celular cuando un alumno termina o no hace una sesión, reporta una molestia, cambia un ejercicio o carga sus pesos." />
+        <PushToggle compact description="Activalos y te avisamos en el celular cuando un alumno se registra, termina o no hace una sesión, reporta una molestia, cambia un ejercicio o carga sus pesos." />
       </div>
 
       {!list.length ? (
