@@ -58,13 +58,23 @@ test("imagen del mes para WhatsApp: de la lista al alumno, cambiar el mensaje y 
   const img = box.getByTestId("imagen-mes");
   await expect(img).toBeVisible();
   const note = box.getByLabel("Mensaje en la imagen");
-  await expect(note).toHaveValue(/cerraste .* con 2 entrenamientos\. En press plano con barra pasaste de 40 a 45 kg\./);
+  await expect(box.getByLabel("Logros en la imagen")).toHaveValue(/Subiste de 40 a 45 kg en press plano con barra\./);
+  await expect(box.getByLabel("Pedidos en la imagen")).toHaveValue(/No saltear sesiones: faltó 1\./);
+  await expect(note).toHaveValue(/Buen trabajo, Ana\./);
 
   // Cambiar el mensaje rehace la imagen y se ve igual en el informe completo.
   const before = await img.getAttribute("src");
   await note.fill("¡Gran mes, Ana!");
   await expect(img).not.toHaveAttribute("src", before!);
   await expect(page.locator("article.rp-sheet").getByLabel("Mensaje para el alumno")).toHaveValue("¡Gran mes, Ana!");
+
+  // Los pedidos también se cambian, y se puede volver a lo sugerido.
+  const asked = await img.getAttribute("src");
+  await box.getByLabel("Pedidos en la imagen").fill("Dormir 8 horas");
+  await expect(img).not.toHaveAttribute("src", asked!);
+  await box.getByRole("button", { name: "Volver a los textos sugeridos" }).click();
+  await expect(box.getByLabel("Pedidos en la imagen")).toHaveValue(/No saltear sesiones/);
+  await expect(note).toHaveValue(/Buen trabajo, Ana\./);
 
   const [dl] = await Promise.all([page.waitForEvent("download"), box.getByRole("link", { name: "Descargar imagen" }).click()]);
   expect(dl.suggestedFilename()).toMatch(/^Tu mes - .* - Ana Prueba\.png$/);

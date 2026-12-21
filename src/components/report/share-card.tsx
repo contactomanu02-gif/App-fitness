@@ -9,8 +9,11 @@ import { useCoachNote } from "./coach-note";
 import { markSent } from "./sent";
 
 /** La imagen del mes lista para WhatsApp: se ve, se le cambia el mensaje y se comparte. Al alumno no le llega nada solo. */
-export function ShareCard({ card, athleteId, noteKey, suggested, coach, chat }: { card: MonthCard; athleteId: string; noteKey: string; suggested: string; coach: string | null; chat: string | null }) {
-  const [note, setNote] = useCoachNote(noteKey, suggested);
+export function ShareCard({ card, athleteId, noteKey, coach, chat }: { card: MonthCard; athleteId: string; noteKey: string; coach: string | null; chat: string | null }) {
+  const [wins, setWins] = useCoachNote(`${noteKey}:logros`, card.wins.join("\n"));
+  const [asks, setAsks] = useCoachNote(`${noteKey}:pedidos`, card.asks.join("\n"));
+  const [note, setNote] = useCoachNote(noteKey, card.note);
+  const edited = wins !== card.wins.join("\n") || asks !== card.asks.join("\n") || note !== card.note;
   const [url, setUrl] = useState<string | null>(null);
   const [canShare, setCanShare] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -24,7 +27,7 @@ export function ShareCard({ card, athleteId, noteKey, suggested, coach, chat }: 
     const t = setTimeout(async () => {
       try {
         const { drawMonthCard } = await import("./draw-month-card");
-        const canvas = await drawMonthCard(card, note, coach);
+        const canvas = await drawMonthCard(card, { wins, asks, note }, coach);
         const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/png"));
         if (!alive) return;
         if (!blob) throw new Error("sin imagen");
@@ -41,7 +44,7 @@ export function ShareCard({ card, athleteId, noteKey, suggested, coach, chat }: 
       alive = false;
       clearTimeout(t);
     };
-  }, [card, note, coach, fileName]);
+  }, [card, wins, asks, note, coach, fileName]);
   useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url]);
 
   async function share() {
@@ -67,13 +70,25 @@ export function ShareCard({ card, athleteId, noteKey, suggested, coach, chat }: 
         <div>
           <h2 className="font-display text-[26px] leading-none font-extrabold uppercase">Para mandar por WhatsApp</h2>
           <p className="mt-1 text-sm text-muted-fg">
-            {card.done ? "Muestra solo lo que hizo. Revisala, cambiá el mensaje si querés y mandala." : "Este mes no registró entrenamientos: mejor escribile antes de mandarle la imagen."}
+            {card.done ? "Revisá qué le felicitás y qué le pedís, cambiá lo que quieras y mandala." : "Este mes no registró entrenamientos: quizás convenga escribirle antes de mandarle la imagen."}
           </p>
         </div>
-        <label className="block">
-          <span className="mb-1 block text-xs font-medium text-muted-fg">Tu mensaje</span>
-          <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={5} maxLength={600} aria-label="Mensaje en la imagen" />
-        </label>
+        <Block label="Lo que logró" hint="Un renglón por punto" name="Logros en la imagen" value={wins} onChange={setWins} rows={4} />
+        <Block label="Lo que le pedís" hint="Un renglón por punto" name="Pedidos en la imagen" value={asks} onChange={setAsks} rows={7} />
+        <Block label="Tu mensaje" name="Mensaje en la imagen" value={note} onChange={setNote} rows={3} />
+        {edited ? (
+          <button
+            type="button"
+            className="self-start text-sm font-medium text-accent hover:underline"
+            onClick={() => {
+              setWins(null);
+              setAsks(null);
+              setNote(null);
+            }}
+          >
+            Volver a los textos sugeridos
+          </button>
+        ) : null}
         <div className="flex flex-wrap gap-2">
           {canShare ? (
             <Button variant="brand" className="flex-1" onClick={share} disabled={!url}>
@@ -93,5 +108,17 @@ export function ShareCard({ card, athleteId, noteKey, suggested, coach, chat }: 
         </div>
       </div>
     </section>
+  );
+}
+
+function Block({ label, hint, name, value, onChange, rows }: { label: string; hint?: string; name: string; value: string; onChange: (v: string) => void; rows: number }) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-xs font-medium text-muted-fg">
+        {label}
+        {hint ? <span className="font-normal"> · {hint}</span> : null}
+      </span>
+      <Textarea value={value} onChange={(e) => onChange(e.target.value)} rows={rows} maxLength={600} aria-label={name} />
+    </label>
   );
 }

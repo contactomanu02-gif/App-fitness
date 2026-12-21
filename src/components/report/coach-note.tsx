@@ -4,8 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 const EVENT = "informe-nota";
 
 /**
- * Mensaje del entrenador para un alumno y un mes. Se recuerda en este navegador y es el mismo en la
- * imagen de WhatsApp y en el PDF: lo que se cambia en uno se ve en el otro. Arranca con el sugerido.
+ * Texto del entrenador para un alumno y un mes. Se recuerda en este navegador y arranca con el sugerido.
+ * El mensaje es el mismo en la imagen de WhatsApp y en el PDF: lo que se cambia en uno se ve en el otro.
  */
 export function useCoachNote(storageKey: string, suggested: string) {
   const [text, setText] = useState(suggested);
@@ -26,14 +26,17 @@ export function useCoachNote(storageKey: string, suggested: string) {
     return () => window.removeEventListener(EVENT, onChange);
   }, [storageKey, suggested]);
   const save = useCallback(
-    (v: string) => {
-      setText(v);
+    // null = olvidar lo escrito y volver al sugerido
+    (v: string | null) => {
+      const next = v ?? suggested;
+      setText(next);
       try {
-        localStorage.setItem(storageKey, v);
+        if (v === null) localStorage.removeItem(storageKey);
+        else localStorage.setItem(storageKey, v);
       } catch {}
-      window.dispatchEvent(new CustomEvent(EVENT, { detail: { key: storageKey, text: v } }));
+      window.dispatchEvent(new CustomEvent(EVENT, { detail: { key: storageKey, text: next } }));
     },
-    [storageKey],
+    [storageKey, suggested],
   );
   return [text, save] as const;
 }

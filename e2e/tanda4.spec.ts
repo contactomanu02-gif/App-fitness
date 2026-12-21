@@ -116,8 +116,11 @@ test("asignar planificación y sesiones, calendario del entrenador y del alumno"
     await page.mouse.down();
     await page.mouse.move(a.x + 20, a.y + 5, { steps: 4 });
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 8 });
+    // La sesión se ve movida al instante; antes de recargar hay que esperar a que se guarde.
+    const saved = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/calendario"));
     await page.mouse.up();
     await expect(page.getByRole("button", { name: new RegExp(`^${label(tuesday)}, 1 sesión`) })).toBeVisible();
+    expect((await saved).ok()).toBe(true);
     await page.reload();
     await expect(page.getByRole("button", { name: new RegExp(`^${label(tuesday)}, 1 sesión`) })).toBeVisible();
   } else {

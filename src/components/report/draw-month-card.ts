@@ -8,11 +8,15 @@ import type { MonthCard } from "@/lib/month-card";
 const W = 1080;
 const M = 64;
 const INNER = W - M * 2;
-const C = { ink: "#0b0b0b", red: "#d8121b", redHi: "#ff3b3f", paper: "#ffffff", soft: "#f4f3ef", line: "#e3e0d9", muted: "#6b6862", green: "#10b981", greenText: "#047857", amber: "#f59e0b" };
+const C = { ink: "#0b0b0b", red: "#d8121b", redHi: "#ff3b3f", paper: "#ffffff", soft: "#f4f3ef", line: "#e3e0d9", muted: "#6b6862", green: "#10b981", greenText: "#047857", amber: "#f59e0b", miss: "#fbd9d7" };
+
+/** Lo que el entrenador puede cambiar antes de mandarla: un renglón por punto. */
+export type CardTexts = { wins: string; asks: string; note: string };
+const items = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
 
 type Ctx = CanvasRenderingContext2D;
 
-export async function drawMonthCard(card: MonthCard, note: string, coach: string | null): Promise<HTMLCanvasElement> {
+export async function drawMonthCard(card: MonthCard, texts: CardTexts, coach: string | null): Promise<HTMLCanvasElement> {
   const family = getComputedStyle(document.body).fontFamily;
   const display = (px: number) => `italic 900 extra-condensed ${px}px ${family}`;
   const text = (px: number, weight = 500) => `${weight} ${px}px ${family}`;
@@ -37,10 +41,14 @@ export async function drawMonthCard(card: MonthCard, note: string, coach: string
     g.fillRect(0, 0, W, H);
     let y = header(g);
     y = numbers(g, y + 44);
+    const wins = items(texts.wins);
+    const asks = items(texts.asks);
+    if (wins.length) y = points(g, y + 60, "Lo que lograste", wins, C.greenText, "check");
+    if (asks.length) y = points(g, y + 56, "Lo que te pido", asks, C.red, "arrow");
     y = calendar(g, y + 60);
     if (card.lifts.length) y = lifts(g, y + 62);
     if (card.comps.length) y = comps(g, y + 62);
-    if (note.trim()) y = message(g, y + 56);
+    if (texts.note.trim()) y = message(g, y + 56);
     return footer(g, y + 56);
   }
 
@@ -73,19 +81,19 @@ export async function drawMonthCard(card: MonthCard, note: string, coach: string
     g.fillText(name, M, 212);
     g.fillStyle = "rgba(255,255,255,0.72)";
     g.font = text(30, 500);
-    g.fillText(card.inProgress ? `Lo que llevás hecho hasta el ${card.until}` : "Lo que hiciste este mes", M, 270);
+    g.fillText(card.inProgress ? `Tu mes hasta el ${card.until}` : "Cómo cerraste el mes", M, 270);
     return h;
   }
 
   function numbers(g: Ctx, y: number) {
-    const items = [
-      { v: String(card.done), u: card.total ? `de ${card.total}` : "", l: card.done === 1 ? "Entrenamiento" : "Entrenamientos" },
+    const boxes = [
+      { v: String(card.done), u: card.total > card.done ? `de ${card.total}` : "", l: card.done === 1 ? "Entrenamiento" : "Entrenamientos" },
       card.hours ? { v: String(card.hours), u: "h", l: "De trabajo" } : null,
       card.fullWeeks ? { v: String(card.fullWeeks), u: "", l: card.fullWeeks === 1 ? "Semana completa" : "Semanas completas" } : null,
     ].filter((x) => x !== null);
     const gap = 20;
-    const w = (INNER - gap * (items.length - 1)) / items.length;
-    items.forEach((it, i) => {
+    const w = (INNER - gap * (boxes.length - 1)) / boxes.length;
+    boxes.forEach((it, i) => {
       const x = M + i * (w + gap);
       g.fillStyle = C.soft;
       g.fillRect(x, y, w, 188);
@@ -118,6 +126,39 @@ export async function drawMonthCard(card: MonthCard, note: string, coach: string
     return y + 62;
   }
 
+  function points(g: Ctx, y0: number, label: string, list: string[], color: string, icon: "check" | "arrow") {
+    let y = title(g, label, y0) + 8;
+    for (const it of list) {
+      g.fillStyle = color;
+      g.beginPath();
+      g.arc(M + 21, y + 21, 21, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = "#ffffff";
+      g.lineWidth = 5;
+      g.lineCap = "round";
+      g.lineJoin = "round";
+      g.beginPath();
+      if (icon === "check") {
+        g.moveTo(M + 12, y + 22);
+        g.lineTo(M + 19, y + 29);
+        g.lineTo(M + 31, y + 14);
+      } else {
+        g.moveTo(M + 11, y + 21);
+        g.lineTo(M + 31, y + 21);
+        g.moveTo(M + 23, y + 13);
+        g.lineTo(M + 31, y + 21);
+        g.lineTo(M + 23, y + 29);
+      }
+      g.stroke();
+      g.fillStyle = C.ink;
+      g.font = text(34, 600);
+      const lines = wrap(g, it, INNER - 66);
+      lines.forEach((l, i) => g.fillText(l, M + 66, y + 33 + i * 44));
+      y += lines.length * 44 + 20;
+    }
+    return y - 20;
+  }
+
   function calendar(g: Ctx, y0: number) {
     let y = title(g, "Tu constancia", y0);
     const gap = 10;
@@ -131,7 +172,7 @@ export async function drawMonthCard(card: MonthCard, note: string, coach: string
     for (const d of card.days) {
       const x = M + d.col * (w + gap);
       const cy = y + d.row * (h + gap);
-      g.fillStyle = d.state === "done" ? C.green : d.state === "partial" ? C.amber : C.soft;
+      g.fillStyle = d.state === "done" ? C.green : d.state === "partial" ? C.amber : d.state === "missed" ? C.miss : C.soft;
       round(g, x, cy, w, h, 10);
       g.fill();
       if (d.comp) {
@@ -140,7 +181,7 @@ export async function drawMonthCard(card: MonthCard, note: string, coach: string
         round(g, x + 2.5, cy + 2.5, w - 5, h - 5, 8);
         g.stroke();
       }
-      g.fillStyle = d.state ? "#ffffff" : d.comp ? C.ink : "#a9a59c";
+      g.fillStyle = d.state === "missed" ? C.red : d.state ? "#ffffff" : d.comp ? C.ink : "#a9a59c";
       g.font = text(26, d.state || d.comp ? 800 : 600);
       g.fillText(String(d.day), x + w / 2, cy + h / 2 + 9);
     }
@@ -149,6 +190,7 @@ export async function drawMonthCard(card: MonthCard, note: string, coach: string
     const legend = [
       card.days.some((d) => d.state === "done") ? { c: C.green, l: "Entrenaste" } : null,
       card.days.some((d) => d.state === "partial") ? { c: C.amber, l: "Una parte" } : null,
+      card.days.some((d) => d.state === "missed") ? { c: C.miss, l: "Quedó pendiente" } : null,
       card.days.some((d) => d.comp) ? { c: null, l: "Torneo" } : null,
     ].filter((x) => x !== null);
     if (!legend.length) return y - 34;
@@ -226,7 +268,7 @@ export async function drawMonthCard(card: MonthCard, note: string, coach: string
 
   function message(g: Ctx, y: number) {
     g.font = text(34, 500);
-    const lines = wrap(g, note.trim(), INNER - 72);
+    const lines = wrap(g, texts.note.trim(), INNER - 72);
     const h = 44 + lines.length * 46 + (coach ? 50 : 0) + 22;
     g.fillStyle = C.soft;
     g.fillRect(M, y, INNER, h);

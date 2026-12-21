@@ -11,7 +11,7 @@ import { fullName, whatsappUrl } from "@/lib/utils";
 import { ReportSheet, type ReportAssessment } from "@/components/report/report-sheet";
 import { PdfBar, ReportToolbar } from "@/components/report/report-toolbar";
 import { ShareCard } from "@/components/report/share-card";
-import { LIFT_LOOKBACK_DAYS, buildMonthCard, liftRecordEntries, suggestedNote, type KgEntry } from "@/lib/month-card";
+import { LIFT_LOOKBACK_DAYS, buildMonthCard, liftRecordEntries, type KgEntry } from "@/lib/month-card";
 import "./informe.css";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ mes?: string }> };
@@ -104,11 +104,10 @@ export default async function Page({ params, searchParams }: Props) {
 
   const entries: KgEntry[] = [
     ...liftRecordEntries(lifts ?? []),
-    ...(logs ?? []).flatMap((l) => (l.exercises ? [{ date: l.scheduled_workouts.date, name: l.exercises.name, kg: Number(l.load_kg), reps: l.reps, feel: l.feel }] : [])),
+    ...(logs ?? []).flatMap((l) => (l.exercises ? [{ date: l.scheduled_workouts.date, name: l.exercises.name, kg: Number(l.load_kg), reps: l.reps, feel: l.feel, session: true }] : [])),
     ...(maxTests ?? []).flatMap((t) => (t.exercises ? [{ date: t.max_tests.tested_on, name: t.exercises.name, kg: Number(t.weight_kg), reps: t.reps }] : [])),
   ];
-  const card = buildMonthCard({ report, name: fullName(a), firstName: a.first_name, today, entries, competitions: events ?? [] });
-  const note = suggestedNote(card);
+  const card = buildMonthCard({ report, name: fullName(a), firstName: a.first_name, today, entries, competitions: events ?? [], injured: Boolean(injuries?.length) });
   const noteKey = `informe-nota:${fullName(a)}:${month}`;
 
   const months = Array.from({ length: 12 }, (_, i) => shiftMonth(today.slice(0, 7), -i));
@@ -129,7 +128,7 @@ export default async function Page({ params, searchParams }: Props) {
           months={months.map((m) => ({ v: m, label: monthLabel(m) }))}
           basePath={`/panel/alumnos/${id}/informe`}
         />
-        <ShareCard card={card} athleteId={id} noteKey={noteKey} suggested={note} coach={profile?.full_name ?? null} chat={whatsappUrl(a.phone)} />
+        <ShareCard card={card} athleteId={id} noteKey={noteKey} coach={profile?.full_name ?? null} chat={whatsappUrl(a.phone)} />
         <PdfBar />
       </div>
       <ReportSheet
@@ -147,7 +146,7 @@ export default async function Page({ params, searchParams }: Props) {
         competitions={(events ?? []).slice(0, 4)}
         injuries={injuries ?? []}
         noteKey={noteKey}
-        suggestedNote={note}
+        suggestedNote={card.note}
       />
     </div>
   );

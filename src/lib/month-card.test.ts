@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildMonthCard, cardLifts, suggestedNote, type KgEntry } from "./month-card";
+import { buildMonthCard, cardLifts, type KgEntry } from "./month-card";
 import { buildReport, type ReportSession } from "./report";
 
 const e = (date: string, name: string, kg: number, reps: number, feel = "justo"): KgEntry => ({ date, name, kg, reps, feel });
@@ -36,17 +36,18 @@ describe("kilos de la imagen del mes", () => {
 });
 
 describe("imagen del mes", () => {
-  it("dice «de cuántas» solo si registró la mayoría", () => {
-    expect(card([s("2026-12-01", "done"), s("2026-12-02", "done"), s("2026-12-03", "planned")], "2026-12-20").total).toBe(3);
-    expect(card([s("2026-12-01", "done"), s("2026-12-02", "planned"), s("2026-12-03", "planned")], "2026-12-20").total).toBeNull();
+  it("marca en el calendario lo hecho y lo pendiente, cada día en su columna", () => {
+    const c = card([s("2026-12-01", "done"), s("2026-12-02", "skipped"), s("2026-12-03", "planned"), s("2026-12-28", "planned")], "2026-12-20");
+    expect(c.days[0]).toMatchObject({ day: 1, col: 1, row: 0, state: "done" });
+    expect(c.days.filter((d) => d.state === "missed").map((d) => d.day)).toEqual([2, 3]);
+    expect(c).toMatchObject({ rows: 5, done: 1, total: 3 });
   });
 
-  it("no lleva faltas y ubica los días en su columna", () => {
-    const c = card([s("2026-12-01", "done"), s("2026-12-02", "skipped"), s("2026-12-03", "planned")], "2026-12-20");
-    expect(c.days[0]).toMatchObject({ day: 1, col: 1, row: 0, state: "done" });
-    expect(c.days[1].state).toBeNull();
-    expect(c.days[2].state).toBeNull();
-    expect(c.rows).toBe(5);
+  it("no marca ni reclama lo no hecho en semana de torneo (es opcional)", () => {
+    const c = card([s("2026-12-01", "done"), { ...s("2026-12-02", "planned"), optional: true }, { ...s("2026-12-03", "skipped"), optional: true }], "2026-12-20");
+    expect(c.days.some((d) => d.state === "missed")).toBe(false);
+    expect(c.total).toBe(1);
+    expect(c.asks).toEqual([]);
   });
 
   it("muestra solo los torneos que faltan, en orden", () => {
@@ -55,10 +56,47 @@ describe("imagen del mes", () => {
     expect(c.comps.map((x) => `${x.title} ${x.dates}`)).toEqual(["Navidad 23/12", "Enero 8/1 al 10/1"]);
   });
 
-  it("mensaje sugerido: mes cerrado, en curso y sin registros", () => {
+  it("felicita lo logrado", () => {
     const up = [e("2026-12-01", "Hip thrust", 50, 8), e("2026-12-12", "Hip thrust", 57.5, 8)];
-    expect(suggestedNote(card([s("2026-12-01", "done")], "2027-01-02", up))).toBe("Ana, cerraste diciembre con 1 entrenamiento. En hip thrust pasaste de 50 a 57,5 kg. ¡Seguimos sumando!");
-    expect(suggestedNote(card([s("2026-12-01", "done")], "2026-12-10"))).toContain("llevás 1 entrenamiento en diciembre");
-    expect(suggestedNote(card([], "2027-01-02"))).toContain("no quedaron entrenamientos marcados");
+    const week = ["07", "09", "11"].map((d) => s(`2026-12-${d}`, "done"));
+    expect(card(week, "2026-12-20", up).wins).toEqual(["Cumpliste el 100 % de lo planificado.", "1 semana completa, sin saltear nada.", "Subiste de 50 a 57,5 kg en hip thrust."]);
+    expect(card([s("2026-12-01", "done"), s("2026-12-02", "skipped")], "2026-12-20").wins).toEqual(["Sumaste 1 entrenamiento."]);
+    expect(card([], "2026-12-20").wins).toEqual([]);
+  });
+
+  it("pide lo que falta: faltas, registro y kilos", () => {
+    const c = card([s("2026-12-01", "done"), s("2026-12-02", "done"), s("2026-12-03", "skipped"), s("2026-12-04", "planned"), s("2026-12-07", "planned")], "2026-12-20");
+    expect(c.asks).toEqual([
+      "No saltear sesiones: faltó 1. Si una semana no llegás, avisame y la acomodamos.",
+      "Marcar cada sesión al terminar: quedaron 2 sin registrar.",
+      "Anotar los kilos de cada ejercicio, así te ajusto las cargas.",
+    ]);
+  });
+
+  it("pide superar un básico estancado, salvo lesión, dolor o torneo cerca", () => {
+    const flat = [e("2026-12-01", "Polea al pecho", 70, 10), e("2026-12-12", "Polea al pecho", 65, 10)];
+    const goal = "Superar los 70 kg en polea al pecho.";
+    const build = (extra: Partial<Parameters<typeof buildMonthCard>[0]> = {}, pain = false) =>
+      buildMonthCard({
+        report: buildReport({ month: "2026-12", today: "2026-12-20", sessions: [{ ...s("2026-12-01", "done"), pain }], prevSessions: [], lifts: [], challenges: [] }),
+        name: "Ana",
+        firstName: "Ana",
+        today: "2026-12-20",
+        entries: flat,
+        competitions: [],
+        ...extra,
+      }).asks;
+    expect(build()).toContain(goal);
+    // 72 y después 55: el primero fue un peso de prueba, no una marca.
+    expect(build({ entries: [e("2026-12-01", "Polea al pecho", 72, 12), e("2026-12-15", "Polea al pecho", 55, 8)] }).join()).not.toContain("Superar");
+    expect(build({ injured: true })).not.toContain(goal);
+    expect(build({}, true)).not.toContain(goal);
+    expect(build({ competitions: [{ title: "Copa", start_date: "2026-12-28", end_date: "2026-12-29", location: null }] })).not.toContain(goal);
+  });
+
+  it("cierre según la constancia", () => {
+    expect(card([s("2026-12-01", "done")], "2026-12-20").note).toBe("¡Muy buen mes, Ana! Sigamos así.");
+    expect(card([s("2026-12-01", "done"), s("2026-12-02", "skipped"), s("2026-12-03", "skipped")], "2026-12-20").note).toContain("más constancia");
+    expect(card([], "2026-12-20").note).toContain("retomemos");
   });
 });
