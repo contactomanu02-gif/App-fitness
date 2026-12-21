@@ -32,7 +32,7 @@ export default async function Page() {
             <PushToggle
               description={
                 s.staffOrg
-                  ? "Te avisamos cuando un alumno termina o no hace una sesión, reporta una molestia, cambia un ejercicio o carga sus pesos."
+                  ? "Te avisamos cuando un alumno se registra, termina o no hace una sesión, reporta una molestia, cambia un ejercicio o carga sus pesos."
                   : "Te avisamos los días que tenés entrenamiento."
               }
             />

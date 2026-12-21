@@ -1,12 +1,18 @@
 import { test, expect } from "@playwright/test";
 import { admin, newCoach } from "../tests/db/helpers";
 import { addDays, todayISO } from "../src/lib/dates";
+import { fakePhones } from "./fixtures/phone";
+
+const phones = fakePhones(4557);
+test.beforeAll(() => phones.start());
+test.afterAll(() => phones.stop());
 
 test("inicio con dos zonas y registro del alumno con el enlace del entrenador", async ({ page, browser }) => {
   test.setTimeout(90_000);
   const coach = await newCoach("coach-registro");
   const { data: org } = await admin.from("organizations").select("join_code").eq("id", coach.orgId).single();
   const code = org!.join_code as string;
+  const coachPhone = await phones.subscribe(coach.id, "coach");
   const email = `sofi-${Math.random().toString(36).slice(2, 8)}@test.local`;
 
   // Página de inicio → alumno → registrarme → código
@@ -62,6 +68,14 @@ test("inicio con dos zonas y registro del alumno con el enlace del entrenador", 
   await page.getByRole("button", { name: "Terminar registro" }).click();
   await page.waitForURL(/\/app\?bienvenida=1/);
   await expect(page.getByText("¡Listo, ya estás registrado!")).toBeVisible();
+  // Al entrenador le llega el aviso, con enlace a la ficha
+  await expect.poll(() => coachPhone.received.length).toBe(1);
+  const { data: joined } = await admin.from("athletes").select("id").eq("org_id", coach.orgId).single();
+  expect(coachPhone.received[0]).toMatchObject({
+    title: "Sofía Ruiz se registró",
+    body: "Ya tiene su cuenta · Golf. Tocá para ver su ficha.",
+    url: `/panel/alumnos/${joined!.id}`,
+  });
   await expect(page.getByTestId("proxima-competencia")).toBeVisible();
   await expect(page.getByText("Abierto del Norte")).toBeVisible();
   await expect(page.getByRole("img", { name: "Importancia 4 de 5" }).first()).toBeVisible();
@@ -111,4 +125,6 @@ test("inicio con dos zonas y registro del alumno con el enlace del entrenador", 
   // Con el mismo código y la cuenta ya creada, no se duplica
   const { data: count } = await admin.from("athletes").select("id").eq("org_id", coach.orgId);
   expect(count!.length).toBe(1);
+  // Volver a entrar no manda otro aviso
+  expect(coachPhone.received).toHaveLength(1);
 });
