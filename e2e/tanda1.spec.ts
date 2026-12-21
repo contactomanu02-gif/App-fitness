@@ -1,4 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
+import { admin } from "../tests/db/helpers";
+import { fakePhones } from "./fixtures/phone";
+
+const phones = fakePhones(4558);
+test.beforeAll(() => phones.start());
+test.afterAll(() => phones.stop());
 
 const rnd = () => Math.random().toString(36).slice(2, 8);
 const PASSWORD = "clave-segura-123";
@@ -79,7 +85,10 @@ test("recorrido completo: entrenador, alumno, invitación, lesiones y grupos", a
   await page.goto("/panel/alumnos");
   await expect(page.getByTestId("grupo").getByText("1 alumno")).toBeVisible();
 
-  // 7. El alumno acepta la invitación en otro navegador
+  // 7. El alumno acepta la invitación en otro navegador y al entrenador le llega el aviso
+  const { data: invited } = await admin.from("athletes").select("id, org_id").eq("email", athleteEmail).single();
+  const { data: owner } = await admin.from("memberships").select("user_id").eq("org_id", invited!.org_id).eq("role", "owner").single();
+  const coachPhone = await phones.subscribe(owner!.user_id, "coach");
   const ctx = await browser.newContext(isMobile ? { viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true } : {});
   const student = await ctx.newPage();
   await student.goto(link);
@@ -90,6 +99,8 @@ test("recorrido completo: entrenador, alumno, invitación, lesiones y grupos", a
   await student.getByRole("button", { name: "Crear mi cuenta" }).click();
   await expect(student).toHaveURL(/\/app$/);
   await expect(student.getByRole("heading", { name: "Juan" })).toBeVisible();
+  await expect.poll(() => coachPhone.received.length).toBe(1);
+  expect(coachPhone.received[0]).toMatchObject({ title: "Juan Pérez se registró", url: `/panel/alumnos/${invited!.id}` });
   await expect(student.getByText("Todavía no tenés entrenamientos asignados")).toBeVisible();
 
   // 8. El alumno avisa una molestia
