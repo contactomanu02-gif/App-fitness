@@ -1,5 +1,5 @@
 import Link from "@/components/link";
-import { Archive, ChevronDown, Pencil, Plus, Search, UsersRound } from "lucide-react";
+import { Archive, ChevronDown, ChevronRight, FileDown, Pencil, Plus, Search, UsersRound } from "lucide-react";
 import { requireStaff } from "@/lib/session";
 import { Avatar, Badge, Card, EmptyState } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
@@ -101,6 +101,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
           <Input name="q" defaultValue={q} placeholder="Buscar por nombre o email" className="pl-10" aria-label="Buscar alumnos" />
         </div>
       </form>
+
+      {!term && active.length ? (
+        <Link href="/panel/alumnos/informes" className="mt-3 flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-sm font-semibold shadow-card hover:bg-muted/60">
+          <FileDown size={18} className="text-accent" aria-hidden /> Informes del mes
+          <ChevronRight size={18} className="ml-auto text-muted-fg" aria-hidden />
+        </Link>
+      ) : null}
 
       {term ? (
         <section className="mt-6" aria-label="Resultados">

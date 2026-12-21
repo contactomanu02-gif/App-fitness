@@ -1,24 +1,46 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+
+const EVENT = "informe-nota";
 
 /**
- * Mensaje del entrenador dentro del informe. En pantalla es un campo para escribir; al guardar el PDF
- * sale como texto (y no sale nada si quedó vacío). Se recuerda en este navegador por alumno y mes.
+ * Mensaje del entrenador para un alumno y un mes. Se recuerda en este navegador y es el mismo en la
+ * imagen de WhatsApp y en el PDF: lo que se cambia en uno se ve en el otro. Arranca con el sugerido.
  */
-export function CoachNote({ storageKey, signature }: { storageKey: string; signature: string | null }) {
-  const [text, setText] = useState("");
+export function useCoachNote(storageKey: string, suggested: string) {
+  const [text, setText] = useState(suggested);
   useEffect(() => {
-    try {
-      setText(localStorage.getItem(storageKey) ?? "");
-    } catch {}
-  }, [storageKey]);
-  const save = (v: string) => {
-    setText(v);
-    try {
-      if (v.trim()) localStorage.setItem(storageKey, v);
-      else localStorage.removeItem(storageKey);
-    } catch {}
-  };
+    const read = () => {
+      try {
+        setText(localStorage.getItem(storageKey) ?? suggested);
+      } catch {
+        setText(suggested);
+      }
+    };
+    read();
+    const onChange = (e: Event) => {
+      const d = (e as CustomEvent<{ key: string; text: string }>).detail;
+      if (d.key === storageKey) setText(d.text);
+    };
+    window.addEventListener(EVENT, onChange);
+    return () => window.removeEventListener(EVENT, onChange);
+  }, [storageKey, suggested]);
+  const save = useCallback(
+    (v: string) => {
+      setText(v);
+      try {
+        localStorage.setItem(storageKey, v);
+      } catch {}
+      window.dispatchEvent(new CustomEvent(EVENT, { detail: { key: storageKey, text: v } }));
+    },
+    [storageKey],
+  );
+  return [text, save] as const;
+}
+
+/** El mensaje dentro del informe: en pantalla es un campo para escribir; en el PDF sale como texto (nada si quedó vacío). */
+export function CoachNote({ storageKey, suggested, signature }: { storageKey: string; suggested: string; signature: string | null }) {
+  const [text, save] = useCoachNote(storageKey, suggested);
   return (
     <section className={text.trim() ? "rp-section rp-note" : "rp-section rp-note rp-empty-print"}>
       <h2 className="rp-h2">Mensaje de tu entrenador</h2>

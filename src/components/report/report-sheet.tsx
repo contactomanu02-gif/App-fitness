@@ -154,6 +154,8 @@ export function ReportSheet({
   assessment,
   competitions,
   injuries,
+  noteKey,
+  suggestedNote,
 }: {
   report: Report;
   athlete: { name: string; sport: string | null; level: string | null; birthDate: string | null };
@@ -163,6 +165,8 @@ export function ReportSheet({
   assessment: ReportAssessment | null;
   competitions: { title: string; start_date: string; end_date: string; location: string | null }[];
   injuries: { body_area: string; status: string; limitations: string | null }[];
+  noteKey: string;
+  suggestedNote: string;
 }) {
   const level = levelOf(r.score.score);
   const age = ageFrom(athlete.birthDate);
@@ -396,7 +400,7 @@ export function ReportSheet({
         </details>
       ) : null}
 
-      <CoachNote storageKey={`informe-nota:${athlete.name}:${r.month}`} signature={coachName} />
+      <CoachNote storageKey={noteKey} suggested={suggestedNote} signature={coachName} />
 
       <footer className="rp-foot">
         <span>Fitness Approach · Informe de {label}</span>
