@@ -18,7 +18,6 @@ export type CardDay = { day: number; col: number; row: number; state: "done" | "
 
 export type MonthCard = {
   name: string;
-  firstName: string;
   month: string;
   label: string;
   inProgress: boolean;
@@ -35,7 +34,6 @@ export type MonthCard = {
   /** Textos sugeridos: el entrenador los puede cambiar antes de mandar la imagen. */
   wins: string[];
   asks: string[];
-  note: string;
 };
 
 /** Un salto de la mitad o más en semanas no es fuerza: es que al principio probó el peso o lo anotó mal. */
@@ -91,7 +89,6 @@ export function cardLifts(entries: KgEntry[], month: string, max = 3): CardLift[
 export function buildMonthCard(input: {
   report: Report;
   name: string;
-  firstName: string;
   today: string;
   entries: KgEntry[];
   competitions: Comp[];
@@ -127,7 +124,6 @@ export function buildMonthCard(input: {
   const comps = input.competitions.filter((c) => c.end_date >= today).sort((a, b) => a.start_date.localeCompare(b.start_date));
   return {
     name: input.name,
-    firstName: input.firstName,
     month: r.month,
     label: monthLabel(r.month),
     inProgress: r.inProgress,
@@ -142,7 +138,6 @@ export function buildMonthCard(input: {
     comps: comps.slice(0, 2).map((c) => ({ title: c.title, dates: compDates(c), location: c.location })),
     wins: wins(r, lifts, fullWeeks),
     asks: asks(input, comps[0]),
-    note: closing(input.firstName, r),
   };
 }
 
@@ -199,13 +194,4 @@ function strengthGoal(entries: KgEntry[], month: string) {
     .filter(([, rows]) => rows.reduce((a, b) => (b.date > a.date ? b : a)).kg >= Math.max(...rows.map((x) => x.kg)) * MAX_DROP)
     .map(([name, rows]) => ({ name, kg: Math.max(...rows.map((x) => x.kg)), main: Number(Boolean(refOf(name)?.main)), ratio: refOf(name)!.ratio }))
     .sort((a, b) => b.main - a.main || b.ratio - a.ratio || a.name.localeCompare(b.name, "es"))[0];
-}
-
-/** Cierre corto. No repite números: ya están en lo logrado y lo pedido. */
-function closing(firstName: string, r: Report) {
-  const pct = r.stats.pct ?? 0;
-  if (!doneOf(r)) return `${firstName}, retomemos esta semana. Escribime y vemos cómo acomodarlo.`;
-  if (pct >= 80) return `¡Muy buen mes, ${firstName}! Sigamos así.`;
-  if (pct >= 50) return `Buen trabajo, ${firstName}. Con un poco más de constancia vas a ver el salto.`;
-  return `${firstName}, lo que hiciste suma. El mes que viene vamos por más constancia.`;
 }

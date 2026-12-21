@@ -8,7 +8,6 @@ const card = (sessions: ReportSession[], today: string, entries: KgEntry[] = [],
   buildMonthCard({
     report: buildReport({ month: "2026-12", today, sessions, prevSessions: [], lifts: [], challenges: [] }),
     name: "Ana Pérez",
-    firstName: "Ana",
     today,
     entries,
     competitions,
@@ -80,8 +79,7 @@ describe("imagen del mes", () => {
       buildMonthCard({
         report: buildReport({ month: "2026-12", today: "2026-12-20", sessions: [{ ...s("2026-12-01", "done"), pain }], prevSessions: [], lifts: [], challenges: [] }),
         name: "Ana",
-        firstName: "Ana",
-        today: "2026-12-20",
+            today: "2026-12-20",
         entries: flat,
         competitions: [],
         ...extra,
@@ -92,11 +90,5 @@ describe("imagen del mes", () => {
     expect(build({ injured: true })).not.toContain(goal);
     expect(build({}, true)).not.toContain(goal);
     expect(build({ competitions: [{ title: "Copa", start_date: "2026-12-28", end_date: "2026-12-29", location: null }] })).not.toContain(goal);
-  });
-
-  it("cierre según la constancia", () => {
-    expect(card([s("2026-12-01", "done")], "2026-12-20").note).toBe("¡Muy buen mes, Ana! Sigamos así.");
-    expect(card([s("2026-12-01", "done"), s("2026-12-02", "skipped"), s("2026-12-03", "skipped")], "2026-12-20").note).toContain("más constancia");
-    expect(card([], "2026-12-20").note).toContain("retomemos");
   });
 });

@@ -107,8 +107,7 @@ export default async function Page({ params, searchParams }: Props) {
     ...(logs ?? []).flatMap((l) => (l.exercises ? [{ date: l.scheduled_workouts.date, name: l.exercises.name, kg: Number(l.load_kg), reps: l.reps, feel: l.feel, session: true }] : [])),
     ...(maxTests ?? []).flatMap((t) => (t.exercises ? [{ date: t.max_tests.tested_on, name: t.exercises.name, kg: Number(t.weight_kg), reps: t.reps }] : [])),
   ];
-  const card = buildMonthCard({ report, name: fullName(a), firstName: a.first_name, today, entries, competitions: events ?? [], injured: Boolean(injuries?.length) });
-  const noteKey = `informe-nota:${fullName(a)}:${month}`;
+  const card = buildMonthCard({ report, name: fullName(a), today, entries, competitions: events ?? [], injured: Boolean(injuries?.length) });
 
   const months = Array.from({ length: 12 }, (_, i) => shiftMonth(today.slice(0, 7), -i));
 
@@ -128,7 +127,7 @@ export default async function Page({ params, searchParams }: Props) {
           months={months.map((m) => ({ v: m, label: monthLabel(m) }))}
           basePath={`/panel/alumnos/${id}/informe`}
         />
-        <ShareCard card={card} athleteId={id} noteKey={noteKey} coach={profile?.full_name ?? null} chat={whatsappUrl(a.phone)} />
+        <ShareCard card={card} athleteId={id} textKey={`informe:${id}:${month}`} chat={whatsappUrl(a.phone)} />
         <PdfBar />
       </div>
       <ReportSheet
@@ -145,8 +144,6 @@ export default async function Page({ params, searchParams }: Props) {
         assessment={assessment}
         competitions={(events ?? []).slice(0, 4)}
         injuries={injuries ?? []}
-        noteKey={noteKey}
-        suggestedNote={card.note}
       />
     </div>
   );

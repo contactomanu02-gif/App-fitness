@@ -5,15 +5,14 @@ import { Download, MessageCircle, Share2 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/form";
 import type { MonthCard } from "@/lib/month-card";
-import { useCoachNote } from "./coach-note";
+import { useSavedText } from "./use-saved-text";
 import { markSent } from "./sent";
 
 /** La imagen del mes lista para WhatsApp: se ve, se le cambia el mensaje y se comparte. Al alumno no le llega nada solo. */
-export function ShareCard({ card, athleteId, noteKey, coach, chat }: { card: MonthCard; athleteId: string; noteKey: string; coach: string | null; chat: string | null }) {
-  const [wins, setWins] = useCoachNote(`${noteKey}:logros`, card.wins.join("\n"));
-  const [asks, setAsks] = useCoachNote(`${noteKey}:pedidos`, card.asks.join("\n"));
-  const [note, setNote] = useCoachNote(noteKey, card.note);
-  const edited = wins !== card.wins.join("\n") || asks !== card.asks.join("\n") || note !== card.note;
+export function ShareCard({ card, athleteId, textKey, chat }: { card: MonthCard; athleteId: string; textKey: string; chat: string | null }) {
+  const [wins, setWins] = useSavedText(`${textKey}:logros`, card.wins.join("\n"));
+  const [asks, setAsks] = useSavedText(`${textKey}:pedidos`, card.asks.join("\n"));
+  const edited = wins !== card.wins.join("\n") || asks !== card.asks.join("\n");
   const [url, setUrl] = useState<string | null>(null);
   const [canShare, setCanShare] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -27,7 +26,7 @@ export function ShareCard({ card, athleteId, noteKey, coach, chat }: { card: Mon
     const t = setTimeout(async () => {
       try {
         const { drawMonthCard } = await import("./draw-month-card");
-        const canvas = await drawMonthCard(card, { wins, asks, note }, coach);
+        const canvas = await drawMonthCard(card, { wins, asks });
         const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/png"));
         if (!alive) return;
         if (!blob) throw new Error("sin imagen");
@@ -44,7 +43,7 @@ export function ShareCard({ card, athleteId, noteKey, coach, chat }: { card: Mon
       alive = false;
       clearTimeout(t);
     };
-  }, [card, wins, asks, note, coach, fileName]);
+  }, [card, wins, asks, fileName]);
   useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url]);
 
   async function share() {
@@ -75,7 +74,6 @@ export function ShareCard({ card, athleteId, noteKey, coach, chat }: { card: Mon
         </div>
         <Block label="Lo que logró" hint="Un renglón por punto" name="Logros en la imagen" value={wins} onChange={setWins} rows={4} />
         <Block label="Lo que le pedís" hint="Un renglón por punto" name="Pedidos en la imagen" value={asks} onChange={setAsks} rows={7} />
-        <Block label="Tu mensaje" name="Mensaje en la imagen" value={note} onChange={setNote} rows={3} />
         {edited ? (
           <button
             type="button"
@@ -83,7 +81,6 @@ export function ShareCard({ card, athleteId, noteKey, coach, chat }: { card: Mon
             onClick={() => {
               setWins(null);
               setAsks(null);
-              setNote(null);
             }}
           >
             Volver a los textos sugeridos

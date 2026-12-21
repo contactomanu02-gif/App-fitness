@@ -11,12 +11,12 @@ const INNER = W - M * 2;
 const C = { ink: "#0b0b0b", red: "#d8121b", redHi: "#ff3b3f", paper: "#ffffff", soft: "#f4f3ef", line: "#e3e0d9", muted: "#6b6862", green: "#10b981", greenText: "#047857", amber: "#f59e0b", miss: "#fbd9d7" };
 
 /** Lo que el entrenador puede cambiar antes de mandarla: un renglón por punto. */
-export type CardTexts = { wins: string; asks: string; note: string };
+export type CardTexts = { wins: string; asks: string };
 const items = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
 
 type Ctx = CanvasRenderingContext2D;
 
-export async function drawMonthCard(card: MonthCard, texts: CardTexts, coach: string | null): Promise<HTMLCanvasElement> {
+export async function drawMonthCard(card: MonthCard, texts: CardTexts): Promise<HTMLCanvasElement> {
   const family = getComputedStyle(document.body).fontFamily;
   const display = (px: number) => `italic 900 extra-condensed ${px}px ${family}`;
   const text = (px: number, weight = 500) => `${weight} ${px}px ${family}`;
@@ -48,7 +48,6 @@ export async function drawMonthCard(card: MonthCard, texts: CardTexts, coach: st
     y = calendar(g, y + 60);
     if (card.lifts.length) y = lifts(g, y + 62);
     if (card.comps.length) y = comps(g, y + 62);
-    if (texts.note.trim()) y = message(g, y + 56);
     return footer(g, y + 56);
   }
 
@@ -264,24 +263,6 @@ export async function drawMonthCard(card: MonthCard, texts: CardTexts, coach: st
       y += 98;
     }
     return y - 10;
-  }
-
-  function message(g: Ctx, y: number) {
-    g.font = text(34, 500);
-    const lines = wrap(g, texts.note.trim(), INNER - 72);
-    const h = 44 + lines.length * 46 + (coach ? 50 : 0) + 22;
-    g.fillStyle = C.soft;
-    g.fillRect(M, y, INNER, h);
-    g.fillStyle = C.red;
-    g.fillRect(M, y, 8, h);
-    g.fillStyle = C.ink;
-    g.font = text(34, 500);
-    lines.forEach((l, i) => g.fillText(l, M + 40, y + 66 + i * 46));
-    if (coach) {
-      g.font = text(28, 800);
-      g.fillText(coach, M + 40, y + 66 + lines.length * 46 + 8);
-    }
-    return y + h;
   }
 
   function footer(g: Ctx, y: number) {

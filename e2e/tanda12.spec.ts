@@ -118,8 +118,8 @@ test("informe mensual: el entrenador lo abre desde la ficha, cambia de mes y lo 
   await expect(sheet.getByText("Alumno Demo")).toBeVisible();
   await expect(sheet.getByText("Golf · Intermedio")).toBeVisible();
   await expect(sheet.getByText("Puntaje del mes")).toBeVisible();
-  await expect(sheet.locator(".rp-lift-value", { hasText: "82,5" })).toBeVisible();
-  await expect(sheet.getByText("Abierto del Club").first()).toBeVisible();
+  await expect(sheet.getByText("82,5")).toBeVisible();
+  await expect(sheet.getByText("Abierto del Club")).toBeVisible();
   await expect(sheet.getByRole("heading", { name: /Evaluación física/ })).toBeVisible();
   await expect(sheet.getByText("Lumbar").first()).toBeVisible();
 
@@ -141,6 +141,6 @@ test("informe mensual: el entrenador lo abre desde la ficha, cambia de mes y lo 
   // Cambiar al mes anterior
   await page.getByLabel("Mes del informe").selectOption(shiftMonth(month, -1));
   await page.waitForURL(new RegExp(`mes=${shiftMonth(month, -1)}`));
-  await expect(sheet.locator(".rp-lift-value", { hasText: "77,5" })).toBeVisible();
+  await expect(sheet.getByText("77,5")).toBeVisible();
   await expect(page).toHaveTitle(/^Informe .* - Alumno Demo$/);
 });
