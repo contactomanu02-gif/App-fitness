@@ -71,6 +71,9 @@ jobs:
           for f in gotrue-version storage-version storage-migration; do
             [ -f "$GITHUB_WORKSPACE/supabase/.temp/$f" ] && cp "$GITHUB_WORKSPACE/supabase/.temp/$f" supabase/.temp/ && echo "$f: $(cat supabase/.temp/$f)"
           done
+          # Los puertos de Supabase caen en el rango que Linux reparte para conexiones salientes: sin
+          # reservarlos, cada tanto uno aparece ocupado («address already in use») y falla el arranque.
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
           supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,postgres-meta,supavisor,postgrest
           db="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
           "$GITHUB_WORKSPACE/scripts/respaldo/restaurar.sh" "$RUNNER_TEMP/r" "$db"
