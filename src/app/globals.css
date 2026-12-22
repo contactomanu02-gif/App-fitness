@@ -263,7 +263,7 @@ input, select, textarea, button { font: inherit; }
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: #0b0b0b;
+  background: var(--splash-bg, #0b0b0b);
   pointer-events: none;
   animation: splash-out 0.5s cubic-bezier(0.7, 0, 0.3, 1) 2.5s forwards;
 }
@@ -296,7 +296,24 @@ input, select, textarea, button { font: inherit; }
   text-transform: uppercase;
   animation: splash-rise 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) 0.55s both;
 }
-.splash-name span { color: #ff3b3f; }
+.splash-name span { color: var(--splash-line, #ff3b3f); }
+/* solo en el panel del entrenador (lo prende el script de splash.tsx) */
+.splash-role {
+  display: var(--splash-role, none);
+  margin-top: 12px;
+  padding: 5px 12px;
+  background: #0b0b0b;
+  color: #fff;
+  font-family: var(--font-display);
+  font-stretch: 75%;
+  font-weight: 800;
+  font-size: 16px;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transform: skewX(-12deg);
+  animation: splash-fade 0.3s ease-out 0.65s both;
+}
 /* barra de carga corta debajo del nombre */
 .splash-bar {
   margin-top: 14px;
@@ -312,7 +329,7 @@ input, select, textarea, button { font: inherit; }
   content: "";
   position: absolute;
   inset: 0;
-  background: #ff3b3f;
+  background: var(--splash-line, #ff3b3f);
   transform-origin: left;
   animation: splash-load 1.75s cubic-bezier(0.5, 0, 0.3, 1) 0.7s both;
 }
@@ -323,7 +340,7 @@ input, select, textarea, button { font: inherit; }
   left: 50%;
   width: 6px;
   height: 140%;
-  background: #ff3b3f;
+  background: var(--splash-line, #ff3b3f);
   transform: translateX(-60vw) rotate(32deg);
   animation: splash-slash 0.9s cubic-bezier(0.6, 0, 0.2, 1) 0.2s both;
 }

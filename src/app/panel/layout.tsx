@@ -6,6 +6,10 @@ import { ThemeToggle } from "@/components/theme";
 import { Avatar } from "@/components/ui/card";
 import { BRAND_NAME, BrandMark, Logo } from "@/components/brand/logo";
 import { initials } from "@/lib/utils";
+import { COACH_APP } from "@/lib/pwa";
+
+// Al instalar la app desde el panel queda con el ícono rojo y el nombre «FA Profesor»
+export const metadata = COACH_APP;
 
 const items: NavItem[] = [
   { href: "/panel", label: "Inicio", icon: "home", exact: true },
@@ -52,6 +56,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
           <Link href="/panel" className="flex min-w-0 items-center gap-2 py-2">
             <Logo size={32} />
             <span className="truncate font-display text-base font-bold tracking-wide uppercase">{BRAND_NAME}</span>
+            <span className="shrink-0 -skew-x-12 bg-accent px-1.5 py-0.5 font-display text-[11px] leading-none font-bold tracking-wide uppercase">Profesor</span>
           </Link>
           <div className="flex items-center">
             <ThemeToggle className="text-white/70 hover:bg-white/10 hover:text-white" />
