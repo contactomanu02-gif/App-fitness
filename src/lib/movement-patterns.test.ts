@@ -21,6 +21,13 @@ describe("patrón de movimiento", () => {
     expect(movementPattern(ex("1", "Drill del paso (step drill)", "velocidad"))).toBe("swing");
     expect(movementPattern(ex("1", "Drill de bombeo (pump drill)", "velocidad"))).toBe("swing");
     expect(movementPattern(ex("1", "Swings con palo pesado", "velocidad"))).toBe("swing");
+    // Potencia: aunque nombren la sentadilla, el peso muerto o el remo, no son variantes de los de fuerza
+    expect(movementPattern(ex("1", "Lanzamiento de pecho desde sentadilla búlgara", "potencia"))).toBe("pase_pecho");
+    expect(movementPattern(ex("1", "Lanzamiento de pecho con salto", "potencia"))).toBe("potencia_cadera");
+    expect(movementPattern(ex("1", "Remo explosivo con banda en postura de golf", "potencia"))).toBe("rotacional_pot");
+    expect(movementPattern(ex("1", "Slam desde peso muerto a una pierna", "potencia"))).toBe("potencia_arriba");
+    expect(movementPattern(ex("1", "Slam rotacional con lanzamiento lateral", "potencia"))).toBe("rotacional_pot");
+    expect(movementPattern(ex("1", "Salto a una pierna desde sentado con pelota", "potencia"))).toBe("salto");
   });
 
   it("ejercicios propios sin nombre conocido: usa el grupo muscular", () => {
