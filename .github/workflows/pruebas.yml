@@ -33,6 +33,9 @@ jobs:
           npx playwright install --with-deps chromium webkit > /dev/null
       - name: Base de datos de prueba
         run: |
+          # Los puertos de Supabase caen en el rango que Linux reparte para conexiones salientes: sin
+          # reservarlos, cada tanto uno aparece ocupado («address already in use») y falla el arranque.
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
           supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta
           eval "$(supabase status -o env)"
           {

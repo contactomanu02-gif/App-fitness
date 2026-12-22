@@ -15,7 +15,7 @@ import { InjuryList } from "@/components/athletes/injury-list";
 import { DAYS, LEVELS, labelOf } from "@/lib/athletes";
 import { emailConfigured } from "@/lib/email";
 import { retestStatus } from "@/lib/max-test";
-import { ageFrom, cn, formatDate, fullName, initials } from "@/lib/utils";
+import { ageFrom, cn, formatDate, fullName, initials, whatsappUrl } from "@/lib/utils";
 import {
   addInjury,
   createResetLink,
@@ -124,9 +124,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     .sort((x, y) => Number(x.status === "resuelta") - Number(y.status === "resuelta") || y.created_at.localeCompare(x.created_at))
     .map((i) => ({ ...i, reported_by_athlete: Boolean(a.user_id && i.created_by === a.user_id) }));
   const archived = a.status === "archived";
-  const phone = a.phone?.replace(/\D/g, "") ?? "";
-  // Con «+» adelante ya trae el código de país (ej. Guatemala +502); si no, se asume Argentina.
-  const whatsapp = phone.length >= 8 ? `https://wa.me/${a.phone?.trim().startsWith("+") || phone.startsWith("54") ? phone : `549${phone.replace(/^0/, "")}`}` : null;
+  const whatsapp = whatsappUrl(a.phone);
   const activeInjuries = a.injuries.filter((i) => i.status !== "resuelta").length;
   const stats = [
     age !== null ? { label: "Años", value: age } : null,

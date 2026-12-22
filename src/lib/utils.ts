@@ -39,3 +39,10 @@ export function formatDate(iso: string | null | undefined) {
 export function siteUrl() {
   return (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
 }
+
+/** Chat de WhatsApp con ese teléfono. Con «+» adelante ya trae el código de país (ej. Guatemala +502); si no, se asume Argentina. */
+export function whatsappUrl(raw: string | null | undefined) {
+  const phone = raw?.replace(/\D/g, "") ?? "";
+  if (phone.length < 8) return null;
+  return `https://wa.me/${raw?.trim().startsWith("+") || phone.startsWith("54") ? phone : `549${phone.replace(/^0/, "")}`}`;
+}
