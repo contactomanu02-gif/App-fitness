@@ -6,6 +6,8 @@
  * el script de abajo agrega un <style> que lo oculta si ya se vio en esta pestaña
  * o si es un navegador automatizado (pruebas). Con "menos movimiento" lo oculta el CSS.
  * (No se toca el atributo del div ni de <html>: React los pisa al hidratar.)
+ * En el panel del entrenador es roja y dice «Profesor», para distinguirla de la del alumno:
+ * el mismo script cambia las variables --splash-* (ver globals.css).
  * Nunca bloquea: no recibe toques y al terminar queda oculta.
  */
 export function Splash() {
@@ -21,13 +23,14 @@ export function Splash() {
           <p className="splash-name">
             Fitness <span>Approach</span>
           </p>
+          <p className="splash-role">Profesor</p>
           <span className="splash-bar" />
         </div>
       </div>
       <script
         // Corre apenas se lee el HTML, antes de pintar: oculta el splash si no corresponde
         dangerouslySetInnerHTML={{
-          __html: `try{if(sessionStorage.getItem("fa-splash")||navigator.webdriver){var t=document.createElement("style");t.textContent="#fa-splash{display:none}";document.head.appendChild(t)}else{sessionStorage.setItem("fa-splash","1")}}catch(x){}`,
+          __html: `try{var c="";if(sessionStorage.getItem("fa-splash")||navigator.webdriver){c="#fa-splash{display:none}"}else{sessionStorage.setItem("fa-splash","1");if(/^\\/panel(\\/|$)/.test(location.pathname))c=":root{--splash-bg:#d8121b;--splash-line:#0b0b0b;--splash-role:block}"}if(c){var t=document.createElement("style");t.textContent=c;document.head.appendChild(t)}}catch(x){}`,
         }}
       />
     </>
