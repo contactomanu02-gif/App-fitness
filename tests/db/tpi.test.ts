@@ -25,7 +25,7 @@ describe("test TPI: privado del entrenador", () => {
 
   it("todos los ejercicios de la propuesta están en la biblioteca y con video", async () => {
     const names = allExerciseNames();
-    const { data } = await admin.from("exercises").select("name, video_url").is("org_id", null).in("name", names);
+    const { data } = await admin.from("exercises").select("name, video_url").is("org_id", null).eq("archived", false).in("name", names);
     expect(data!.map((e) => e.name).sort()).toEqual([...names].sort());
     expect(data!.every((e) => e.video_url)).toBe(true);
   });

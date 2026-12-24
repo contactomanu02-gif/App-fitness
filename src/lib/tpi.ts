@@ -175,7 +175,7 @@ export const TPI_TESTS: TpiTest[] = [
     bilateral: true,
     aliases: ["forearm rotation", "rotación de antebrazo", "rotacion de antebrazo", "pronosupinación", "pronosupinacion"],
     mobility: [],
-    strength: [s("Pronación y supinación con martillo", "12 por lado", 2)],
+    strength: [s("Antebrazos: flexión y pronosupinación", "12 por lado", 2)],
   },
   {
     key: "bisagra_muneca",
@@ -185,7 +185,7 @@ export const TPI_TESTS: TpiTest[] = [
     bilateral: true,
     aliases: ["wrist hinge", "bisagra de muñeca", "bisagra de muneca", "desviación radial", "desviacion radial"],
     mobility: [],
-    strength: [s("Desviación radial y cubital con martillo", "12 por lado", 2)],
+    strength: [s("Flexión y extensión de muñeca con mancuerna", "12 por lado", 2)],
   },
   {
     key: "flexion_extension_muneca",
