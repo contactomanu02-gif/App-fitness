@@ -163,6 +163,15 @@ body::after {
 }
 .shell-main { min-width: 0; }
 
+/* App instalada: si la página mide menos que la pantalla, el iPhone (iOS 26, WebKit 301108) achica la
+   ventana lo que mide la barra de la hora y deja una franja vacía abajo de todo. Con una página del
+   alto de la pantalla completa (100lvh) la agranda sola. El min() evita pasarse cuando ya está entera,
+   y sin overflow: hidden la barra se puede alcanzar igual si algún iPhone no la agrandara. */
+@media screen and (max-width: 47.99rem) and (display-mode: standalone) {
+  html:has(.shell), body:has(.shell), .shell { height: min(100lvh, calc(100dvh + env(safe-area-inset-top))); }
+  html:has(.shell), body:has(.shell) { overflow: clip visible; }
+}
+
 input, select, textarea, button { font: inherit; }
 
 /* Tarjeta destacada negra de la marca (entrenamiento de hoy, etc.) */
