@@ -28,6 +28,18 @@ async function open(page: Page, path: string, expectedUrl?: RegExp) {
   expect(await page.evaluate(() => !!navigator.serviceWorker.controller), `service worker activo en ${path}`).toBe(true);
 }
 
+/** La página no se desplaza y la barra queda en el borde de abajo aunque se recorra todo el contenido. */
+async function expectBarAtBottom(page: Page) {
+  const m = await page.evaluate(() => {
+    const area = document.querySelector<HTMLElement>(".shell-scroll")!;
+    area.scrollTop = area.scrollHeight;
+    window.scrollTo(0, 5000);
+    const bar = document.querySelector("nav[aria-label='Navegación principal']")!.getBoundingClientRect();
+    return { pagina: window.scrollY, barra: Math.round(bar.bottom - window.innerHeight), hueco: Math.round(bar.top - area.getBoundingClientRect().bottom) };
+  });
+  expect(m, `barra de abajo en ${page.url()}`).toEqual({ pagina: 0, barra: 0, hueco: 0 });
+}
+
 /** Lo que el service worker guarda nunca puede ser una respuesta que vino de una redirección. */
 async function expectCleanCache(page: Page) {
   const bad = await page.evaluate(async () => {
@@ -112,6 +124,7 @@ test("con sesión: entrenador y alumno: abrir desde el ícono con sesión, redir
   await open(page, "/abrir.html", /\/panel/);
   await open(page, "/ingresar", /\/(panel|ingresar)/);
   await open(page, "/panel/alumnos");
+  await expectBarAtBottom(page);
   await expectCleanCache(page);
 
   // Alumno, en otro celular
@@ -123,6 +136,7 @@ test("con sesión: entrenador y alumno: abrir desde el ícono con sesión, redir
   await open(p2, "/abrir.html", /\/app/);
   await open(p2, "/panel", /\/app|\/panel/);
   await open(p2, "/app/progreso");
+  await expectBarAtBottom(p2);
   await expectCleanCache(p2);
 
   // Sin conexión: se ve la pantalla «sin conexión» (no un error del navegador).

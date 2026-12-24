@@ -27,7 +27,7 @@ export function ChallengesFold({ items, monthLabel, daysLeft }: { items: Item[];
   }, []);
 
   return (
-    <details ref={ref} id="desafios" className="group scroll-mt-20" data-testid="desafios">
+    <details ref={ref} id="desafios" className="group scroll-mt-4" data-testid="desafios">
       <summary className="notch-lg hero-brand relative block cursor-pointer list-none overflow-hidden rounded-2xl p-4 text-white group-open:rounded-b-none [&::-webkit-details-marker]:hidden">
         <div className="relative flex items-center justify-between gap-3">
           <p className="kicker text-[#ff3b3f]">

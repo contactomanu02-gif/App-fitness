@@ -102,7 +102,7 @@ export function ExerciseForm({
         </Field>
       </Card>
 
-      <div className="sticky bottom-20 z-10 flex justify-end md:bottom-4">
+      <div className="sticky bottom-4 z-10 flex justify-end">
         <SubmitButton size="lg" className="shadow-lg" forcePending={pending}>{submitLabel}</SubmitButton>
       </div>
     </form>

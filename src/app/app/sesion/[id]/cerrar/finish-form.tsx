@@ -48,7 +48,7 @@ export function FinishForm({ scheduledId, duration, initialStatus }: { scheduled
   const skipped = status === "skipped";
 
   return (
-    <form id={FINISH_FORM_ID} ref={formRef} onSubmit={onSubmit} className="scroll-mt-24 space-y-4">
+    <form id={FINISH_FORM_ID} ref={formRef} onSubmit={onSubmit} className="scroll-mt-4 space-y-4">
       <FormError message={state?.error} />
       {/* Va al body: dentro de la página animada (transform) un «fixed» no queda fijo a la pantalla. */}
       {mounted && !atForm && !status

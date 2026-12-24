@@ -83,7 +83,7 @@ export function StreakHero({ f, who }: { f: FireSummary; who?: string }) {
   const heat = heatOf(f.streak);
   const pct = f.next ? Math.round(((f.next - f.toNext) / f.next) * 100) : 100;
   return (
-    <Card id="racha" className="notch-lg hero-brand relative scroll-mt-20 overflow-hidden border-transparent p-5 text-white">
+    <Card id="racha" className="notch-lg hero-brand relative scroll-mt-4 overflow-hidden border-transparent p-5 text-white">
       <span aria-hidden className="watermark -right-3 -bottom-5 text-[110px]">Fuego</span>
       {heat ? <span aria-hidden className="fire-glow" /> : null}
       <div className="relative flex items-start justify-between gap-3">

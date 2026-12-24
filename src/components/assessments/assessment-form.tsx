@@ -126,7 +126,7 @@ export function AssessmentForm({
         </Card>
       ))}
 
-      <div className="sticky bottom-[calc(72px+env(safe-area-inset-bottom))] z-10 space-y-2 md:bottom-4">
+      <div className="sticky bottom-4 z-10 space-y-2">
         <FormError message={state?.error} />
         <Button type="submit" size="lg" className="w-full shadow-lg" disabled={pending}>
           {pending ? "Guardando…" : "Guardar evaluación"}

@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { PrefetchKind } from "next/dist/client/components/router-reducer/router-reducer-types";
 import { Home, Users, UsersRound, CircleUser, CalendarDays, Dumbbell, ClipboardList, ChartNoAxesColumn } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { scrollToTop } from "@/components/shell/scroll-area";
 
 // Las secciones se precargan cuando el dedo o el mouse se apoyan en el botón, no todas al abrir cada página:
 // precargar todo el menú multiplicaba por 5 o 6 el trabajo del servidor (plan gratis de Cloudflare: 10 ms por pedido).
@@ -65,7 +66,7 @@ export function BottomNav({ items }: { items: NavItem[] }) {
   const intent = useIntentPrefetch();
   return (
     <nav
-      className="sticky bottom-0 z-30 border-t border-white/10 bg-[#0b0b0b] pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
+      className="relative z-30 shrink-0 border-t border-white/10 bg-[#0b0b0b] pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
       aria-label="Navegación principal"
     >
       <div className="mx-auto grid max-w-md" style={{ gridTemplateColumns: `repeat(${items.length}, 1fr)` }}>
@@ -78,6 +79,8 @@ export function BottomNav({ items }: { items: NavItem[] }) {
               href={item.href}
               prefetch={false}
               {...intent(item.href)}
+              // Tocar la sección en la que ya estás sube al principio
+              onClick={() => path === item.href && scrollToTop("smooth")}
               aria-current={active ? "page" : undefined}
               className={cn(
                 "relative flex flex-col items-center gap-1 pt-2.5 pb-2 font-condensed text-[10.5px] font-semibold tracking-[0.08em] uppercase",

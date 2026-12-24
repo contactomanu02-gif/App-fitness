@@ -124,7 +124,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
       ) : (
         <>
           {/* 1. Grupos: cerrados, se despliegan al tocarlos */}
-          <section id="grupos" className="mt-6 scroll-mt-20" aria-label="Grupos">
+          <section id="grupos" className="mt-6 scroll-mt-4" aria-label="Grupos">
             <details className="group/new">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
                 <h2 className="section-title">Grupos</h2>
