@@ -10,6 +10,7 @@ import { Badge, Card } from "@/components/ui/card";
 import { SCHEDULE_STATUS } from "@/lib/calendar";
 import { labelOf } from "@/lib/athletes";
 import { WEEKDAYS } from "@/lib/programs";
+import { expressType } from "@/lib/shared/express";
 import { WorkoutEditor, type EditorExercise, type EditorWorkout } from "./editor";
 import { SessionActions } from "./session-actions";
 import { loadWorkoutPreview } from "@/lib/session-data";
@@ -27,7 +28,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { data: w } = await supabase
     .from("workouts")
     .select(
-      "id, name, goal, est_duration_min, intensity_pct, focus, tags, notes, program_id, athlete_id, athletes(first_name, last_name), scheduled_workouts(id, date, status, started_at, completed_at, duration_min, session_rpe, comment, pain, pain_area, pain_level, set_logs(workout_item_id, set_number, reps, load_kg)), block_id, week_index, day_index, programs(id, name, program_blocks(id, name, weeks, sort_order)), program_blocks(name), workout_items(id, exercise_id, sort_order, group_label, sets, reps, load, rest_sec, tempo, rpe, notes)",
+      "id, name, goal, est_duration_min, intensity_pct, focus, tags, express, notes, program_id, athlete_id, athletes(first_name, last_name), scheduled_workouts(id, date, status, started_at, completed_at, duration_min, session_rpe, comment, pain, pain_area, pain_level, set_logs(workout_item_id, set_number, reps, load_kg)), block_id, week_index, day_index, programs(id, name, program_blocks(id, name, weeks, sort_order)), program_blocks(name), workout_items(id, exercise_id, sort_order, group_label, sets, reps, load, rest_sec, tempo, rpe, notes)",
     )
     .eq("id", id)
     .maybeSingle();
@@ -70,7 +71,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     ? { href: `/panel/alumnos/${w.athlete_id}/calendario?mes=${sched.date.slice(0, 7)}`, label: "Calendario del alumno" }
     : w.program_id
       ? { href: `/panel/rutinas/${w.program_id}`, label: w.programs?.name ?? "Planificación" }
-      : { href: "/panel/rutinas?tab=sesiones", label: "Sesiones sueltas" };
+      : w.express
+        ? { href: "/panel/express", label: "Rutinas Express" }
+        : { href: "/panel/rutinas?tab=sesiones", label: "Sesiones sueltas" };
 
   return (
     <div>
@@ -87,7 +90,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           </Badge>
         ) : !w.athlete_id ? (
           <>
-            <Badge>Sesión suelta</Badge>
+            <Badge>{w.express ? `Rutina Express · ${expressType(w.express)?.label}` : "Sesión suelta"}</Badge>
             <Link href={`/panel/rutinas/sesion/${w.id}/asignar`} className={buttonVariants({ size: "sm", className: "ml-auto" })}>
               <Send size={15} /> Asignar
             </Link>
@@ -103,6 +106,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             data={preview}
             kicker={sched ? longDate(sched.date) : w.program_id ? `${w.program_blocks?.name ?? ""} · Semana ${w.week_index} · ${day?.label ?? ""}` : null}
             athleteName={w.athletes?.first_name ?? null}
+            express={Boolean(w.express)}
           />
         </div>
       ) : (

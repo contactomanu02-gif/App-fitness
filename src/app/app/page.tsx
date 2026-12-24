@@ -9,14 +9,13 @@ import { DAYS, labelOf } from "@/lib/athletes";
 import { addDays, localHour, longDate, mondayOf, todayISO, tzOf } from "@/lib/dates";
 import { SCHEDULE_STATUS } from "@/lib/calendar";
 import { monthStart } from "@/lib/progress";
-import { ensureMonthChallenges, monthChallenges } from "@/lib/progress-data";
 import { loadProgress } from "@/components/progress/progress-view";
 import { Flame as FireFlame, heatOf } from "@/components/progress/fire";
 import { newlyUnlocked, tournamentWeeks } from "@/lib/streak";
 import { WeekGap, type GapDay, type GapWeek } from "@/components/session/week-gap";
 import { SessionExtras } from "@/components/session/session-extras";
 import type { Progress } from "@/components/progress/progress-view";
-import { ChallengesFold } from "@/components/progress/challenges-fold";
+import { ExpressCard } from "@/components/express/express-card";
 import { Stars } from "@/components/stars";
 import { PushToggle } from "@/components/push-toggle";
 import { STEP_LABEL, kitHeadline, kitVisible, type KitStep } from "@/lib/tournament";
@@ -35,11 +34,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
   const monday = mondayOf(today);
   const sunday = addDays(monday, 6);
   const thisMonth = monthStart(today);
-  await ensureMonthChallenges(athlete.org_id, thisMonth);
   const lookBack = addDays(today, -UNMARKED_DAYS);
-  const [progress, challenges, { data: injuries }, { data: upcoming }, { data: weekEvents }, { data: nextComp }, { data: kits }, { data: lastWeek }, { data: recentComps }] = await Promise.all([
+  const [progress, { data: express }, { data: injuries }, { data: upcoming }, { data: weekEvents }, { data: nextComp }, { data: kits }, { data: lastWeek }, { data: recentComps }] = await Promise.all([
     loadProgress(supabase, athlete, { justClosed: listo && closedId ? closedId : undefined }),
-    monthChallenges(supabase, athlete.org_id, athlete.id, thisMonth),
+    supabase.from("workouts").select("express").eq("org_id", athlete.org_id).not("express", "is", null),
     supabase.from("injuries").select("id, body_area, status").eq("athlete_id", athlete.id).neq("status", "resuelta"),
     supabase
       .from("scheduled_workouts")
@@ -106,9 +104,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
     return { ...d, date, day: Number(date.slice(8)), today: date === today, sessions, done: sessions.length > 0 && sessions.every((x) => x.status === "done") };
   });
 
-  const [y, m] = thisMonth.split("-").map(Number);
-  const daysLeft = new Date(Date.UTC(y, m, 0)).getUTCDate() - Number(today.slice(8)) + 1;
-  const challengeItems = challenges.map((c) => ({ id: c.id, title: c.title, icon: c.icon, points: c.points, steps: c.steps, done: c.done, doneToday: c.lastDay === today }));
   const f = progress.fire;
   // El modo torneo ya muestra la competencia: no repetirla abajo.
   const compInKit = !!(kit?.calendar_events && nextComp && kit.calendar_events.start_date === nextComp.start_date && kit.calendar_events.title === nextComp.title);
@@ -285,7 +280,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
         )}
       </div>
 
-      {challengeItems.length ? <ChallengesFold items={challengeItems} monthLabel={monthLabel} daysLeft={daysLeft} /> : null}
+      <ExpressCard types={new Set((express ?? []).map((e) => e.express!))} />
 
       <div className={`grid gap-3 ${liftsDone ? "grid-cols-1" : "grid-cols-2"}`}>
         {!liftsDone ? (

@@ -103,15 +103,10 @@ test("informe mensual: el entrenador lo abre desde la ficha, cambia de mes y lo 
   await page.waitForURL(/\/informe/);
   await expect(page.getByRole("heading", { name: "Informe mensual" })).toBeVisible();
 
-  // Desafíos del mes: ya quedaron cargados al abrir el informe; el alumno hizo algunos días
-  const { data: chs } = await admin.from("challenges").select("id, steps").eq("org_id", coach.orgId).eq("month", first).order("sort_order");
-  expect(chs!.length).toBeGreaterThan(0);
-  const logs = chs!.flatMap((c, ci) =>
-    Array.from({ length: ci === 1 ? 12 : 3 + ci * 2 }, (_, k) => ({ org_id: coach.orgId, athlete_id: id, challenge_id: c.id, step: 0, done_on: addDays(first, k) })).filter(
-      (l) => l.done_on <= today,
-    ),
-  );
-  await admin.from("challenge_logs").insert(logs);
+  // Rutinas Express del mes
+  const { data: exp } = await admin.from("workouts").select("id, name, express, est_duration_min").eq("org_id", coach.orgId).not("express", "is", null).order("sort_order").limit(4);
+  expect(exp).toHaveLength(4);
+  await admin.from("express_logs").insert(exp!.map((w) => ({ org_id: coach.orgId, athlete_id: id, workout_id: w.id, name: w.name, express: w.express!, minutes: w.est_duration_min, done_on: today })));
   await page.reload();
 
   const sheet = page.locator("article.rp-sheet");
@@ -121,6 +116,7 @@ test("informe mensual: el entrenador lo abre desde la ficha, cambia de mes y lo 
   await expect(sheet.getByText("82,5")).toBeVisible();
   await expect(sheet.getByText("Abierto del Club")).toBeVisible();
   await expect(sheet.getByRole("heading", { name: /Evaluación física/ })).toBeVisible();
+  await expect(sheet.getByRole("heading", { name: /Rutinas Express 4/ })).toBeVisible();
   await expect(sheet.getByText("Lumbar").first()).toBeVisible();
 
   // El mensaje del entrenador sale en el PDF

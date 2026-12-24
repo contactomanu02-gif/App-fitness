@@ -154,6 +154,7 @@ function wins(r: Report, lifts: CardLift[], fullWeeks: number) {
   const up = lifts.filter((l) => l.from !== null);
   if (up[0]) out.push(`Subiste de ${fmtKg(up[0].from!)} a ${fmtKg(up[0].to)} kg en ${up[0].name.toLowerCase()}.`);
   if (r.share.finished) out.push(r.share.finished === 1 ? "Completaste un desafío del mes." : `Completaste ${r.share.finished} desafíos del mes.`);
+  if (r.express.length) out.push(`Sumaste ${plural(r.express.length, "Rutina Express", "Rutinas Express")} por tu cuenta.`);
   return out.slice(0, 3);
 }
 

@@ -103,7 +103,7 @@ export function PrivacyBody({ compact = false }: { compact?: boolean }) {
             Datos de salud: lesiones, molestias y dolor que reportás o que carga tu entrenador. La ley los considera datos sensibles:
             solo se usan para cuidar tu entrenamiento y solo los ve tu entrenador.
           </li>
-          <li>Tu entrenamiento: sesiones, kilos, esfuerzo, comentarios, tests, evaluaciones físicas, competencias y desafíos.</li>
+          <li>Tu entrenamiento: sesiones, kilos, esfuerzo, comentarios, tests, evaluaciones físicas, competencias, desafíos y Rutinas Express que hiciste.</li>
           <li>Fotos: tu foto de perfil y los informes que suba tu entrenador.</li>
           <li>Si activás los avisos en el celular, un identificador técnico de tu navegador para poder mandártelos.</li>
         </ul>

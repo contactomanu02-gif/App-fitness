@@ -29,7 +29,7 @@ function useIntentPrefetch() {
 
 function isActive(path: string, item: NavItem) {
   const under = (h: string) => path === h || path.startsWith(h + "/");
-  return item.exact ? path === item.href : under(item.href) || (item.also ?? []).some(under);
+  return (item.exact ? path === item.href : under(item.href)) || (item.also ?? []).some(under);
 }
 
 export function SideNav({ items }: { items: NavItem[] }) {

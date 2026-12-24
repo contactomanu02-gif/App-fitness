@@ -108,9 +108,10 @@ export const levelOf = (score: number) => LEVELS.find((l) => score >= l.min)!;
 /**
  * Puntaje del mes (0 a 100):
  * - Entrenamientos: 60 (completo = 1, una parte = 0,5).
- * - Desafíos del mes: 25 (según cuánto avanzó en cada uno y sus puntos).
  * - Control de pesos: 15 (10 por cargarlos, 5 si mejoró algún básico o es su primer control).
- * Si un componente no aplica (no tuvo sesiones o no hay desafíos), se reparte entre los demás.
+ * - Desafíos: 25, solo en los meses que los tuvieron (hasta noviembre de 2026).
+ * Lo que no aplica se reparte: hoy son 80 de entrenamientos y 20 de control de pesos.
+ * Las Rutinas Express son opcionales y no entran en el puntaje.
  */
 export function monthScore(input: { sessionPct: number | null; challengeFraction: number | null; liftsLoaded: boolean; liftsImproved: boolean | null }) {
   const parts: { key: string; label: string; weight: number; value: number }[] = [];

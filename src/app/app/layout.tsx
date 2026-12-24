@@ -7,7 +7,7 @@ import { BRAND_NAME, BrandMark, Logo } from "@/components/brand/logo";
 import { TimezoneSync } from "@/components/shell/timezone-sync";
 
 const items: NavItem[] = [
-  { href: "/app", label: "Hoy", icon: "home", exact: true },
+  { href: "/app", label: "Hoy", icon: "home", exact: true, also: ["/app/express"] },
   { href: "/app/calendario", label: "Calendario", icon: "calendar" },
   { href: "/app/progreso", label: "Progreso", icon: "chart" },
   { href: "/app/perfil", label: "Perfil", icon: "user" },

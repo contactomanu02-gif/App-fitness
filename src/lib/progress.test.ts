@@ -1,41 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { challengeProgress, parseSteps, suggestedFor, challengeSchema, totalTimes, CHALLENGE_TEMPLATES } from "@/lib/challenges";
+import { challengeProgress, totalTimes } from "@/lib/shared/challenges";
 import { estimated1RM, improvedThisMonth, liftTrends, monthScore, parseLiftForm, sessionStats, streakHistory, weekStreak, levelOf } from "@/lib/progress";
 
-describe("desafíos", () => {
-  const steps = [
-    { text: "Caminar 10 min en cinta", times: 5 },
-    { text: "Trotar 20 min", times: 3 },
-  ];
-  it("ubica la etapa actual y termina al completar todo", () => {
-    expect(challengeProgress(steps, 0)).toMatchObject({ stepIndex: 0, inStep: 0, stepTimes: 5, finished: false, pct: 0 });
-    expect(challengeProgress(steps, 5)).toMatchObject({ stepIndex: 1, inStep: 0, stepTimes: 3 });
-    expect(challengeProgress(steps, 7)).toMatchObject({ stepIndex: 1, inStep: 2 });
+describe("desafíos (meses anteriores)", () => {
+  it("cuenta lo hecho sobre el total de las etapas", () => {
+    const steps = [{ text: "Caminar 10 min en cinta", times: 5 }, { text: "Trotar 20 min", times: 3 }];
+    expect(totalTimes(steps)).toBe(8);
+    expect(challengeProgress(steps, 0)).toMatchObject({ finished: false, pct: 0 });
     expect(challengeProgress(steps, 8)).toMatchObject({ finished: true, pct: 100 });
     expect(challengeProgress(steps, 20).done).toBe(8);
-    expect(totalTimes(steps)).toBe(8);
-  });
-  it("lee las etapas del formulario", () => {
-    expect(parseSteps("Caminar 10 min | 5\nTrotar 20 min x3\n\nSin número")).toEqual([
-      { text: "Caminar 10 min", times: 5 },
-      { text: "Trotar 20 min", times: 3 },
-      { text: "Sin número", times: 1 },
-    ]);
-    expect(challengeSchema.safeParse({ title: "X", points: "100", icon: "run", steps: "" }).success).toBe(false);
-    expect(challengeSchema.safeParse({ title: "X", points: "100", icon: "run", steps: "Algo | 40" }).success).toBe(false);
-    expect(challengeSchema.parse({ title: "X", points: "120", icon: "nada", steps: "Algo | 4" })).toMatchObject({ icon: "run", points: 120 });
-  });
-  it("sugiere 4 desafíos distintos por mes, siempre con cardio, y rota", () => {
-    const nov = suggestedFor("2026-11");
-    const dic = suggestedFor("2026-12");
-    expect(nov).toHaveLength(4);
-    expect(new Set(nov.map((t) => t.key)).size).toBe(4);
-    expect(nov.map((t) => t.key)).not.toEqual(dic.map((t) => t.key));
-    expect(new Set(CHALLENGE_TEMPLATES.map((t) => t.key)).size).toBe(CHALLENGE_TEMPLATES.length);
-    // Ningún texto con "balón"
-    expect(CHALLENGE_TEMPLATES.every((t) => !/bal[oó]n/i.test(JSON.stringify(t)))).toBe(true);
-    // Nada que ya esté en las rutinas
-    expect(CHALLENGE_TEMPLATES.filter((t) => /abdominal|espinal|plancha|movilidad|elongaci|respiraci/i.test(JSON.stringify(t))).map((t) => t.key)).toEqual([]);
   });
 });
 
@@ -87,6 +60,8 @@ describe("sesiones y puntaje", () => {
   it("puntaje: reparte el peso si un componente no aplica", () => {
     expect(monthScore({ sessionPct: 100, challengeFraction: 1, liftsLoaded: true, liftsImproved: true }).score).toBe(100);
     expect(monthScore({ sessionPct: 50, challengeFraction: 0, liftsLoaded: false, liftsImproved: null }).score).toBe(30);
+    // Sin desafíos (desde diciembre de 2026): 80 de entrenamientos y 20 de pesos
+    expect(monthScore({ sessionPct: 100, challengeFraction: null, liftsLoaded: false, liftsImproved: null }).score).toBe(80);
     expect(monthScore({ sessionPct: null, challengeFraction: null, liftsLoaded: true, liftsImproved: false }).score).toBe(67);
     expect(levelOf(90).label).toBe("Nivel élite");
     expect(levelOf(10).label).toBe("En marcha");

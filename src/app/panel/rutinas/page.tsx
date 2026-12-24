@@ -1,5 +1,5 @@
 import Link from "@/components/link";
-import { Plus, CalendarRange, ListChecks, Sparkles, ClipboardPaste } from "lucide-react";
+import { Plus, CalendarRange, ListChecks, Sparkles, ClipboardPaste, Zap } from "lucide-react";
 import { requireStaff } from "@/lib/session";
 import { CategoryBadge } from "@/components/category-badge";
 import { Badge, Card, EmptyState } from "@/components/ui/card";
@@ -63,6 +63,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       .eq("org_id", org.id)
       .is("program_id", null)
       .is("athlete_id", null)
+      .is("express", null) // las Rutinas Express tienen su propia pantalla
       .order("updated_at", { ascending: false }),
   ]);
 
@@ -172,6 +173,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           <Card className="mt-4 p-4">
             <NewSessionForm />
           </Card>
+          <Link href="/panel/express" className="mt-3 flex items-center gap-2 text-sm font-semibold text-accent">
+            <Zap size={16} aria-hidden /> Ver las Rutinas Express
+          </Link>
           {shownWorkouts.length ? (
             <ul className="mt-3 grid gap-3 sm:grid-cols-2">
               {shownWorkouts.map((w) => (

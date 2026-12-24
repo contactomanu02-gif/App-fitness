@@ -97,3 +97,21 @@ export async function loadWorkoutPreview(supabase: SupabaseClient<Database>, wor
   const { items, photoOf } = await decorate(supabase, w.workout_items, (swaps ?? []) as SwapRow[], own ?? []);
   return { w, items, photoOf, lifts: lifts ?? [], logged: logged ?? [], tests: tests ?? [] };
 }
+
+/** Una Rutina Express para el alumno, con sus variantes y los videos propios del entrenador. */
+export async function loadExpress(supabase: SupabaseClient<Database>, workoutId: string, athleteId: string, orgId: string) {
+  const [{ data: w }, { data: swaps }, { data: own }] = await Promise.all([
+    supabase
+      .from("workouts")
+      .select(`id, name, goal, est_duration_min, express, notes, workout_items(id, sort_order, group_label, sets, reps, load, rest_sec, tempo, rpe, notes, exercises(${EX_FIELDS}))`)
+      .eq("id", workoutId)
+      .eq("org_id", orgId)
+      .not("express", "is", null)
+      .maybeSingle(),
+    supabase.from("exercise_swaps").select(`id, reason, original_exercise_id, replacement:exercises!exercise_swaps_replacement_exercise_id_fkey(${EX_FIELDS})`).eq("athlete_id", athleteId),
+    supabase.from("exercise_video_overrides").select("exercise_id, video_url").eq("org_id", orgId),
+  ]);
+  if (!w) return null;
+  const { items, photoOf } = await decorate(supabase, w.workout_items, (swaps ?? []) as SwapRow[], own ?? []);
+  return { w, items, photoOf };
+}

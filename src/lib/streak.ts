@@ -169,7 +169,7 @@ export function weekMessage(f: FireSummary, who?: string) {
 
 export type Badge = { key: string; label: string; hint: string; kind: "fire" | "medal" | "trophy" | "strength"; got: boolean; cur: number; goal: number };
 
-export function achievements(input: { doneTotal: number; bestStreak: number; perfectWeeks: number; challengesFinished: number; anyLiftImproved: boolean; liftsThisMonth: boolean }): Badge[] {
+export function achievements(input: { doneTotal: number; bestStreak: number; perfectWeeks: number; challengesFinished: number; expressTotal: number; anyLiftImproved: boolean; liftsThisMonth: boolean }): Badge[] {
   const b = (key: string, label: string, hint: string, kind: Badge["kind"], cur: number, goal: number): Badge => ({ key, label, hint, kind, got: cur >= goal, cur: Math.min(cur, goal), goal });
   return [
     b("primera", "Primera sesión", "Completá tu primer entrenamiento", "medal", input.doneTotal, 1),
@@ -183,8 +183,11 @@ export function achievements(input: { doneTotal: number; bestStreak: number; per
     b("racha12", "Incendio", "12 semanas seguidas sin fallar", "fire", input.bestStreak, 12),
     b("cien", "100 sesiones", "Llegá a 100 entrenamientos", "medal", input.doneTotal, 100),
     b("racha26", "Prendido fuego", "26 semanas seguidas sin fallar", "fire", input.bestStreak, 26),
-    b("desafio", "Desafío cumplido", "Terminá un desafío del mes", "trophy", input.challengesFinished, 1),
-    b("tres", "3 desafíos", "Terminá 3 desafíos", "trophy", input.challengesFinished, 3),
+    b("express", "Primer extra", "Hacé tu primera Rutina Express", "trophy", input.expressTotal, 1),
+    b("express10", "10 extras", "Llegá a 10 Rutinas Express", "trophy", input.expressTotal, 10),
+    // Ya no hay desafíos: los conserva quien los ganó, a los demás no se les muestran.
+    ...(input.challengesFinished >= 1 ? [b("desafio", "Desafío cumplido", "Terminaste un desafío del mes", "trophy", input.challengesFinished, 1)] : []),
+    ...(input.challengesFinished >= 3 ? [b("tres", "3 desafíos", "Terminaste 3 desafíos", "trophy", input.challengesFinished, 3)] : []),
     b("fuerte", "Más fuerte", "Mejorá un básico respecto del mes anterior", "strength", input.anyLiftImproved ? 1 : 0, 1),
     b("control", "Control al día", "Cargá tus pesos de este mes", "strength", input.liftsThisMonth ? 1 : 0, 1),
   ];

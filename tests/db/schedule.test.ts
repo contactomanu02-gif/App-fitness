@@ -85,7 +85,7 @@ describe("asignación y calendario", () => {
     const { data: rows } = await ath.client!.from("scheduled_workouts").select("date").is("program_id", null).order("date");
     expect(rows!.map((r) => r.date)).toEqual(["2026-12-01", "2026-12-03", "2026-12-08", "2026-12-10"]);
     // Las copias no aparecen como sesiones sueltas del entrenador
-    const { data: tpls } = await a.client.from("workouts").select("id").is("program_id", null).is("athlete_id", null);
+    const { data: tpls } = await a.client.from("workouts").select("id").is("program_id", null).is("athlete_id", null).is("express", null);
     expect(tpls!.map((t) => t.id)).toEqual([loose]);
   });
 

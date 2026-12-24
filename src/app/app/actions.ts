@@ -293,7 +293,7 @@ export async function clearMySwap(swapId: string) {
   return {};
 }
 
-// ---------- Progreso: control mensual de pesos y desafíos ----------
+// ---------- Progreso: control mensual de pesos ----------
 
 import { monthStart, parseLiftForm } from "@/lib/progress";
 import { todayISO, tzOf } from "@/lib/dates";
@@ -309,19 +309,6 @@ export async function saveMyLifts(_: LiftsState, form: FormData): Promise<LiftsS
   await pushToStaff(athlete.org_id, liftsMessage({ athleteName: fullName(athlete), athleteId: athlete.id }));
   revalidatePath("/app", "layout");
   return { ok: Date.now() };
-}
-
-export async function logChallenge(challengeId: string) {
-  const { supabase, athlete } = await requireAthlete();
-  const { error } = await supabase.rpc("log_challenge", { p_challenge: challengeId, p_day: todayISO(undefined, tzOf(athlete)) });
-  revalidatePath("/app", "layout");
-  return error ? { error: "No se pudo marcar. Revisá tu conexión." } : {};
-}
-
-export async function undoChallenge(challengeId: string) {
-  const { supabase } = await requireAthlete();
-  await supabase.rpc("undo_challenge", { p_challenge: challengeId });
-  revalidatePath("/app", "layout");
 }
 
 // ---------- Hora local ----------

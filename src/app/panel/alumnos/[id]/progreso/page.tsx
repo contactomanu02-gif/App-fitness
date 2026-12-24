@@ -10,10 +10,9 @@ import { Select } from "@/components/ui/form";
 import { ProgressView, ScoreHero, loadProgress } from "@/components/progress/progress-view";
 import { LiftsForm } from "@/components/progress/lifts-form";
 import { StreakHero } from "@/components/progress/fire";
-import { ChallengeCard } from "@/components/progress/challenge-card";
+import { ExpressHistory } from "@/components/express/express-history";
 import { ConfirmAction } from "@/components/confirm-action";
-import { ensureMonthChallenges, monthChallenges } from "@/lib/progress-data";
-import { deleteLiftMonth, saveAthleteLifts } from "@/app/panel/desafios/actions";
+import { deleteLiftMonth, saveAthleteLifts } from "./actions";
 
 export const metadata = { title: "Progreso" };
 
@@ -21,12 +20,10 @@ const monthLong = (m: string) => new Intl.DateTimeFormat("es-AR", { month: "long
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { supabase, org } = await requireStaff();
+  const { supabase } = await requireStaff();
   const { data: a } = await supabase.from("athletes").select("id, org_id, first_name, last_name, timezone").eq("id", id).maybeSingle();
   if (!a) notFound();
   const p = await loadProgress(supabase, a);
-  await ensureMonthChallenges(org.id, p.thisMonth);
-  const challenges = await monthChallenges(supabase, org.id, a.id, p.thisMonth);
   const months = [...new Set(p.liftRows.map((l) => l.month))].sort().reverse();
   const current = Object.fromEntries(p.liftRows.filter((l) => l.month === p.thisMonth).map((l) => [l.lift, { kg: l.weight_kg, reps: l.reps }]));
   const options = Array.from({ length: 12 }, (_, i) => shiftMonth(p.thisMonth.slice(0, 7), -i));
@@ -94,17 +91,11 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           </div>
         }
       />
-      <Card>
-        <CardHeader title="Desafíos del mes" action={<Link href="/panel/desafios" className="text-sm text-accent hover:underline">Editar desafíos</Link>} />
-        {challenges.length ? (
-          <ul className="space-y-3 px-5 pb-5">
-            {challenges.map((c, i) => (
-              <ChallengeCard key={c.id} {...c} index={i} doneToday={false} readOnly />
-            ))}
-          </ul>
-        ) : (
-          <p className="px-5 pb-5 text-sm text-muted-fg">No hay desafíos cargados este mes.</p>
-        )}
+      <Card id="express" className="scroll-mt-4">
+        <CardHeader title="Rutinas Express" action={<Link href="/panel/express" className="text-sm text-accent hover:underline">Editar rutinas</Link>} />
+        <div className="px-5 pb-5">
+          <ExpressHistory express={p.express} empty={`${a.first_name} todavía no hizo ninguna. Son opcionales.`} />
+        </div>
       </Card>
     </div>
   );
