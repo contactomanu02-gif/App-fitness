@@ -79,7 +79,7 @@ export function FitPlan({
   const stuck = moves.filter((m) => !m.to);
 
   return (
-    <Card id="acomodar" className="scroll-mt-20">
+    <Card id="acomodar" className="scroll-mt-4">
       <CardHeader
         title="Acomodar la planificación"
         subtitle="Para torneos que cargás después de asignar la planificación. Lo que ya entrenó no se toca y siempre podés volver atrás."

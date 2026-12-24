@@ -153,7 +153,7 @@ export default async function Page({
       />
 
       {open ? (
-        <section id="cerrar" className="scroll-mt-20 space-y-3">
+        <section id="cerrar" className="scroll-mt-4 space-y-3">
           <div className="notch-lg hero-brand relative overflow-hidden rounded-2xl px-4 py-3.5 text-white">
             <p className="kicker text-[#ff3b3f]">{w.name}</p>
             <h2 className="mt-1 font-display text-[34px] leading-none font-extrabold uppercase italic" aria-label="¿Hiciste el entrenamiento?">

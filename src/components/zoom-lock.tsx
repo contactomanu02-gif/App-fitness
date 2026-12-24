@@ -22,18 +22,22 @@ export function ZoomLock() {
       document.removeEventListener("touchmove", multi);
     };
   }, []);
-  // iPhone: al cerrarse el teclado, Safari a veces deja la pantalla "corrida" (falla de iOS 26).
-  // La barra de abajo ya no depende de eso (va "pegada" al final del contenido, no flotando sobre
-  // la ventana); igual, cuando el teclado se va se le pide a Safari que reacomode la pantalla.
+  // iPhone: para mostrar el campo donde se escribe, Safari corre la página entera aunque no se
+  // desplace, y a veces no la devuelve al cerrar el teclado (falla de iOS 26). En las pantallas de la
+  // app (.shell) la posición correcta es siempre 0: si quedó corrida y nadie está escribiendo, vuelve.
   useEffect(() => {
+    const vv = window.visualViewport;
     let timers: number[] = [];
     const reset = () => {
       if (isField(document.activeElement)) return;
-      const x = window.scrollX;
-      const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-      const y = Math.min(window.scrollY, max);
-      window.scrollTo(x, y + 1);
-      window.scrollTo(x, y);
+      const shell = document.querySelector(".shell");
+      if (shell && getComputedStyle(shell).overflowY === "hidden") {
+        if (window.scrollY !== 0 || (vv?.offsetTop ?? 0) > 1) window.scrollTo(0, 0);
+        return;
+      }
+      const y = Math.min(window.scrollY, Math.max(0, document.documentElement.scrollHeight - window.innerHeight));
+      window.scrollTo(window.scrollX, y + 1);
+      window.scrollTo(window.scrollX, y);
     };
     const later = () => {
       timers.forEach(clearTimeout);
@@ -42,10 +46,24 @@ export function ZoomLock() {
     const onFocusOut = (e: FocusEvent) => {
       if (isField(e.target as Element)) later();
     };
+    // Fuera de las pantallas con .shell (ingresar, registro) solo se reacomoda al soltar un campo
+    const onShift = () => {
+      if (document.querySelector(".shell")) later();
+    };
     document.addEventListener("focusout", onFocusOut);
+    vv?.addEventListener("resize", onShift);
+    vv?.addEventListener("scroll", onShift);
+    window.addEventListener("scroll", onShift, { passive: true });
+    window.addEventListener("pageshow", onShift);
+    document.addEventListener("visibilitychange", onShift);
     return () => {
       timers.forEach(clearTimeout);
       document.removeEventListener("focusout", onFocusOut);
+      vv?.removeEventListener("resize", onShift);
+      vv?.removeEventListener("scroll", onShift);
+      window.removeEventListener("scroll", onShift);
+      window.removeEventListener("pageshow", onShift);
+      document.removeEventListener("visibilitychange", onShift);
     };
   }, []);
   return null;

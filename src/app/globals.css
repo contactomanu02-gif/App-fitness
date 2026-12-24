@@ -143,6 +143,26 @@ body::after {
   mask: url("/brand/contornos.svg") top center / max(100%, 900px) auto no-repeat;
 }
 
+/* Pantalla de la app en el celular: la página queda quieta y solo se desplaza la zona del medio, entre
+   el encabezado y la barra de abajo (ver components/shell/scroll-area.tsx). Nada de sticky ni fixed
+   para esas barras: el iPhone las corría a mitad de pantalla. */
+@media screen and (max-width: 47.99rem) {
+  html:has(.shell), body:has(.shell) { height: 100%; overflow: hidden; }
+  .shell { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+  .shell-main { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+  .shell-scroll {
+    scroll-padding-top: 1.5rem; /* al ir a un ancla, o arriba de todo, sin quedar pegado al encabezado */
+    position: relative;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: none;
+    touch-action: pan-x pan-y;
+  }
+}
+.shell-main { min-width: 0; }
+
 input, select, textarea, button { font: inherit; }
 
 /* Tarjeta destacada negra de la marca (entrenamiento de hoy, etc.) */

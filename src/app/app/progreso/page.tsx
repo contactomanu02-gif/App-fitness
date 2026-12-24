@@ -39,7 +39,7 @@ export default async function Page() {
         }
       />
       {challenges.length ? (
-        <section id="desafios" className="scroll-mt-20 space-y-3">
+        <section id="desafios" className="scroll-mt-4 space-y-3">
           <h2 className="section-title">Desafíos del mes</h2>
           <ul className="space-y-3">
             {challenges.map((c, i) => (

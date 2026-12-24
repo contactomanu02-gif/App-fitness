@@ -15,7 +15,7 @@ export function LiftsFold({ initiallyOpen, summary, children }: { initiallyOpen:
     }
   }, []);
   return (
-    <details ref={ref} id="pesos" className="scroll-mt-20 rounded-xl border border-border p-3" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+    <details ref={ref} id="pesos" className="scroll-mt-4 rounded-xl border border-border p-3" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary className="cursor-pointer text-sm font-semibold text-accent">{summary}</summary>
       <div className="mt-3">{children}</div>
     </details>

@@ -43,7 +43,7 @@ export function TournamentMode({
 }) {
   const [list, setList] = useState(templates);
   return (
-    <Card id="modo-torneo" className="scroll-mt-20">
+    <Card id="modo-torneo" className="scroll-mt-4">
       <CardHeader
         title="Modo torneo"
         subtitle={`Lo que ve ${athleteName} alrededor de cada torneo: previa corta, activación antes de jugar, recuperación y consejos del día. No le aparece nada hasta que lo aprobás.`}
