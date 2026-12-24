@@ -175,7 +175,7 @@ export const TPI_TESTS: TpiTest[] = [
     bilateral: true,
     aliases: ["forearm rotation", "rotación de antebrazo", "rotacion de antebrazo", "pronosupinación", "pronosupinacion"],
     mobility: [],
-    strength: [s("Pronación y supinación con martillo", "12 por lado", 2)],
+    strength: [s("Antebrazos: flexión y pronosupinación", "12 por lado", 2)],
   },
   {
     key: "bisagra_muneca",
