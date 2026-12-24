@@ -77,6 +77,27 @@ test("la barra de abajo queda siempre pegada al borde de la pantalla (alumno y e
     await navAtBottom(cp);
   }
 
+  // App instalada en un iPhone con barra de la hora (62 pt) e indicador de inicio (34 pt): la página
+  // mide la pantalla entera, ni menos (franja vacía abajo) ni más (barra cortada)
+  const cdp = await cctx.newCDPSession(cp);
+  await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 62, bottom: 34 } });
+  await cp.goto("/panel/alumnos");
+  // Playwright no puede simular «app instalada»: se activan a mano esas mismas reglas de estilo
+  const rules = await cp.evaluate(() => {
+    let n = 0;
+    for (const sheet of Array.from(document.styleSheets))
+      for (const r of Array.from(sheet.cssRules))
+        if (r instanceof CSSMediaRule && /max-width.*standalone/.test(r.media.mediaText)) {
+          r.media.mediaText = "screen";
+          n++;
+        }
+    return n;
+  });
+  expect(rules).toBe(1);
+  expect(await cp.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBe(0);
+  await navAtBottom(cp);
+  await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: {} });
+
   // Pantalla nueva arranca arriba; «atrás» y recargar vuelven a donde se estaba
   const area = cp.locator(".shell-scroll");
   const y = () => area.evaluate((el) => Math.round(el.scrollTop));

@@ -24,7 +24,7 @@ export function ZoomLock() {
   }, []);
   // iPhone: para mostrar el campo donde se escribe, Safari corre la página entera aunque no se
   // desplace, y a veces no la devuelve al cerrar el teclado (falla de iOS 26). En las pantallas de la
-  // app (.shell) la posición correcta es siempre 0: si quedó corrida y nadie está escribiendo, vuelve.
+  // app (.shell) la posición correcta es arriba de todo: si quedó corrida y nadie está escribiendo, vuelve.
   useEffect(() => {
     const vv = window.visualViewport;
     let timers: number[] = [];
@@ -32,7 +32,8 @@ export function ZoomLock() {
       if (isField(document.activeElement)) return;
       const shell = document.querySelector(".shell");
       if (shell && getComputedStyle(shell).overflowY === "hidden") {
-        if (window.scrollY !== 0 || (vv?.offsetTop ?? 0) > 1) window.scrollTo(0, 0);
+        const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        if (window.scrollY > max + 1 || (vv?.offsetTop ?? 0) > 1) window.scrollTo(0, 0);
         return;
       }
       const y = Math.min(window.scrollY, Math.max(0, document.documentElement.scrollHeight - window.innerHeight));
