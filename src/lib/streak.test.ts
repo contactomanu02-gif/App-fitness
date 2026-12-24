@@ -42,12 +42,16 @@ describe("racha de fuego", () => {
     expect(nextMilestone(0)).toBe(2);
     expect(nextMilestone(12)).toBe(26);
     expect(nextMilestone(60)).toBeNull();
-    const base = { doneTotal: 9, bestStreak: 3, perfectWeeks: 3, challengesFinished: 0, anyLiftImproved: false, liftsThisMonth: false };
+    const base = { doneTotal: 9, bestStreak: 3, perfectWeeks: 3, challengesFinished: 0, expressTotal: 0, anyLiftImproved: false, liftsThisMonth: false };
     const before = achievements(base);
     expect(before.find((b) => b.key === "racha4")).toMatchObject({ got: false, cur: 3, goal: 4 });
     const after = achievements({ ...base, doneTotal: 10, bestStreak: 4 });
     expect(newlyUnlocked(before, after).map((b) => b.key)).toEqual(["diez", "racha4"]);
     expect(new Set(after.map((b) => b.key)).size).toBe(after.length);
+    // Las medallas de desafíos solo las ve quien ya las ganó
+    expect(after.some((b) => b.key === "desafio" || b.key === "tres")).toBe(false);
+    expect(achievements({ ...base, challengesFinished: 1 }).filter((b) => ["desafio", "tres"].includes(b.key)).map((b) => b.key)).toEqual(["desafio"]);
+    expect(newlyUnlocked(before, achievements({ ...base, expressTotal: 1 })).map((b) => b.key)).toEqual(["express"]);
   });
 });
 

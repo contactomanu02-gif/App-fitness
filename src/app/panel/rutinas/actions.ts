@@ -226,10 +226,10 @@ export async function placeWorkout(id: string, _: FormState, form: FormData): Pr
 
 export async function deleteWorkout(id: string) {
   const { supabase } = await requireStaff();
-  const { data: w } = await supabase.from("workouts").select("program_id, athlete_id, scheduled_workouts(date)").eq("id", id).single();
+  const { data: w } = await supabase.from("workouts").select("program_id, athlete_id, express, scheduled_workouts(date)").eq("id", id).single();
   await supabase.from("workouts").delete().eq("id", id);
   if (w?.athlete_id && !w.program_id) done(`/panel/alumnos/${w.athlete_id}/calendario?mes=${w.scheduled_workouts?.date.slice(0, 7) ?? ""}`);
-  done(w?.program_id ? programPath(w.program_id) : "/panel/rutinas?tab=sesiones");
+  done(w?.program_id ? programPath(w.program_id) : w?.express ? "/panel/express" : "/panel/rutinas?tab=sesiones");
 }
 
 // ---------------------------------------------------------------- asignación

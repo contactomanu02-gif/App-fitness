@@ -92,7 +92,8 @@ describe("rutinas: planificaciones y sesiones (RLS + funciones)", () => {
     await a.client.from("programs").update({ status: "active" }).eq("id", pid!);
     ({ data } = await ath.client.from("programs").select("id"));
     expect(data!.map((d) => d.id)).toEqual([pid]);
-    const { data: items } = await ath.client.from("workout_items").select("id");
+    // Fuera de las Rutinas Express, que son de todos, solo los ejercicios de su planificación
+    const { data: items } = await ath.client.from("workout_items").select("id, workouts!inner(express)").is("workouts.express", null);
     expect(items!.length).toBe(6);
     const { data: upd } = await ath.client.from("programs").update({ name: "Mía" }).eq("id", pid!).select();
     expect(upd).toEqual([]);

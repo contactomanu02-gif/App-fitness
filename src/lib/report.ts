@@ -1,6 +1,5 @@
 import { addDays, mondayOf, shiftMonth, todayISO } from "@/lib/dates";
-import type { ChallengeStep } from "@/lib/challenges";
-import { challengeProgress } from "@/lib/challenges";
+import { challengeProgress, type ChallengeStep } from "@/lib/shared/challenges";
 import { LIFTS, challengeShare, estimated1RM, improvedThisMonth, monthScore, sessionStats } from "@/lib/progress";
 
 /**
@@ -22,6 +21,7 @@ export type ReportSession = {
   optional?: boolean;
 };
 export type ReportLift = { month: string; lift: string; weight_kg: number; reps: number };
+export type ReportExpress = { name: string; express: string; minutes: number | null };
 export type ReportChallenge = { id: string; title: string; points: number; steps: ChallengeStep[]; done: number };
 
 /** Mes por defecto del informe: el anterior durante los primeros 5 días del mes (para mandar el cierre), si no el actual. */
@@ -100,6 +100,8 @@ export function buildReport(input: {
   prevSessions: ReportSession[];
   lifts: ReportLift[];
   challenges: ReportChallenge[];
+  /** Rutinas Express que hizo en el mes. */
+  express?: ReportExpress[];
 }) {
   const { month: m, today } = input;
   // Semanas de torneo: lo no hecho es opcional y no cuenta (ni como falta ni en el porcentaje).
@@ -130,6 +132,7 @@ export function buildReport(input: {
     lifts: liftSummary(input.lifts, m),
     liftsLoaded: loaded,
     challenges,
+    express: input.express ?? [],
     pains,
   };
 }

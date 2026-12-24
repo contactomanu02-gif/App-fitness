@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import { BarChart, LineChart } from "@/components/charts/simple-charts";
 import { addDays, mondayOf, shiftMonth, todayISO, tzOf } from "@/lib/dates";
 import { weeklyCompliance } from "@/lib/adherence";
-import type { ChallengeStep } from "@/lib/challenges";
+import { CHALLENGES_END, type ChallengeStep } from "@/lib/shared/challenges";
 import {
   challengeShare,
   improvedThisMonth,
@@ -30,7 +30,7 @@ export async function loadProgress(supabase: DB, athlete: { id: string; org_id: 
   const today = todayISO(undefined, tzOf(athlete));
   const thisMonth = monthStart(today);
   const firstMonth = `${shiftMonth(thisMonth.slice(0, 7), -5)}-01`;
-  const [{ data: sessions }, { data: lifts }, { data: challenges }, { data: comps }] = await Promise.all([
+  const [{ data: sessions }, { data: lifts }, { data: challenges }, { data: comps }, { data: extras, count: extrasTotal }] = await Promise.all([
     supabase
       .from("scheduled_workouts")
       .select("id, date, status, duration_min, session_rpe")
@@ -48,7 +48,16 @@ export async function loadProgress(supabase: DB, athlete: { id: string; org_id: 
       .eq("kind", "torneo")
       .gte("end_date", addDays(mondayOf(today), -7 * 53))
       .lte("start_date", addDays(mondayOf(today), 6)),
+    // Rutinas Express: las últimas y cuántas hizo en total.
+    supabase
+      .from("express_logs")
+      .select("id, name, express, minutes, done_on", { count: "exact" })
+      .eq("athlete_id", athlete.id)
+      .order("done_on", { ascending: false })
+      .order("created_at", { ascending: false })
+      .limit(60),
   ]);
+  const express = { total: extrasTotal ?? 0, month: (extras ?? []).filter((e) => e.done_on >= thisMonth).length, recent: (extras ?? []).slice(0, 5) };
   const torneos = tournamentWeeks(comps ?? []);
   const { data: logs } = challenges?.length
     ? await supabase.from("challenge_logs").select("challenge_id").eq("athlete_id", athlete.id).in("challenge_id", challenges.map((c) => c.id))
@@ -65,7 +74,7 @@ export async function loadProgress(supabase: DB, athlete: { id: string; org_id: 
   const scoreFor = (month: string) => {
     const end = month === thisMonth ? today : addDays(`${shiftMonth(month.slice(0, 7), 1)}-01`, -1);
     const s = sessionStats(counted.filter((r) => r.date >= month && r.date <= end), today);
-    const share = challengeShare(chs.filter((c) => c.month === month), doneBy);
+    const share = challengeShare(chs.filter((c) => c.month === month && month < CHALLENGES_END), doneBy);
     const loaded = liftRows.some((l) => l.month === month);
     return { ...monthScore({ sessionPct: s.pct, challengeFraction: share.fraction, liftsLoaded: loaded, liftsImproved: improvedThisMonth(liftRows, month) }), stats: s, share, loaded };
   };
@@ -82,6 +91,7 @@ export async function loadProgress(supabase: DB, athlete: { id: string; org_id: 
       bestStreak: f.best,
       perfectWeeks: f.perfectWeeks,
       challengesFinished: finishedAll,
+      expressTotal: express.total,
       anyLiftImproved: trends.some((t) => (t.change ?? 0) > 0),
       liftsThisMonth: current.loaded,
     });
@@ -95,19 +105,18 @@ export async function loadProgress(supabase: DB, athlete: { id: string; org_id: 
     const f = fireSummary(prev, today, torneos);
     before = { fire: f, badges: badgesFor(prev, f) };
   }
-  return { today, thisMonth, current, history, all, streak: fire.streak, bestStreak: fire.best, fire, before, weeks: weeklyCompliance(rows, today, 8, torneos), trends, badges, liftRows };
+  return { today, thisMonth, current, history, all, streak: fire.streak, bestStreak: fire.best, fire, before, weeks: weeklyCompliance(rows, today, 8, torneos), trends, badges, liftRows, express };
 }
 
 export type Progress = Awaited<ReturnType<typeof loadProgress>>;
 
 const PART_LOOK: Record<string, { ring: string; chip: string; Icon: typeof Flame }> = {
   sessions: { ring: "stroke-[#ff3b3f]", chip: "bg-[#ff3b3f]", Icon: Dumbbell },
-  challenges: { ring: "stroke-white", chip: "bg-white", Icon: Trophy },
   lifts: { ring: "stroke-amber-400", chip: "bg-amber-400", Icon: BarChart3 },
 };
 
-/** Tres anillos, uno adentro del otro: cada parte del puntaje se «cierra» al completarse. */
-function TripleRing({ parts, score, month }: { parts: Progress["current"]["parts"]; score: number; month: string }) {
+/** Anillos, uno adentro del otro: cada parte del puntaje se «cierra» al completarse. */
+function ScoreRings({ parts, score, month }: { parts: Progress["current"]["parts"]; score: number; month: string }) {
   const size = 150;
   const stroke = 11;
   const gap = 4;
@@ -150,7 +159,7 @@ export function ScoreHero({ p, name }: { p: Progress; name?: string }) {
         </span>
       </div>
       <div className="relative mt-3 flex items-center gap-4">
-        <TripleRing parts={p.current.parts} score={p.current.score} month={monthName(p.thisMonth, { month: "short" })} />
+        <ScoreRings parts={p.current.parts} score={p.current.score} month={monthName(p.thisMonth, { month: "short" })} />
         <ul className="min-w-0 flex-1 space-y-3">
           {p.current.parts.map((part) => {
             const look = PART_LOOK[part.key];
@@ -171,7 +180,7 @@ export function ScoreHero({ p, name }: { p: Progress; name?: string }) {
           <CircleHelp size={14} aria-hidden /> ¿Cómo se calcula?
         </summary>
         <p className="mt-2 leading-relaxed">
-          <span className="text-[#ff3b3f]">Rojo:</span> entrenamientos del mes (hasta 60, una sesión a medias suma la mitad). <span className="text-white">Blanco:</span> desafíos del mes (hasta 25). <span className="text-amber-400">Amarillo:</span> control de pesos (10 por cargarlo y 5 más si mejoraste algún básico). Si un mes no hay desafíos, sus puntos se reparten.
+          <span className="text-[#ff3b3f]">Rojo:</span> entrenamientos del mes (hasta 80, una sesión a medias suma la mitad). <span className="text-amber-400">Amarillo:</span> control de pesos (hasta 20: la mayor parte por cargarlo y el resto si mejoraste algún básico). Las Rutinas Express son un extra y no cambian el puntaje.
         </p>
       </details>
     </Card>

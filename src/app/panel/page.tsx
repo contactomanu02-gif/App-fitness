@@ -1,6 +1,6 @@
 import Link from "@/components/link";
 import { Stars } from "@/components/stars";
-import { Bandage, ChevronDown, ChevronRight, ClipboardList, Trophy, Users } from "lucide-react";
+import { Bandage, ChevronDown, ChevronRight, ClipboardList, Trophy, Users, Zap } from "lucide-react";
 import { Ring } from "@/components/ui/ring";
 import { requireStaff } from "@/lib/session";
 import { Badge, Card, CardHeader, EmptyState } from "@/components/ui/card";
@@ -258,11 +258,11 @@ export default async function Page() {
             </details>
           ) : null}
 
-          <Link href="/panel/desafios" className="mt-4 block">
+          <Link href="/panel/express" className="mt-4 block">
             <Card className="flex items-center gap-3 p-3 transition hover:border-accent">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent"><Trophy size={18} aria-hidden /></span>
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent"><Zap size={18} aria-hidden /></span>
               <span className="min-w-0 flex-1">
-                <span className="block font-semibold">Desafíos del mes</span>
+                <span className="block font-semibold">Rutinas Express</span>
               </span>
               <ChevronRight size={18} className="text-muted-fg" aria-hidden />
             </Card>

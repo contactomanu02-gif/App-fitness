@@ -133,6 +133,9 @@
 /* desafíos en anillos */
 .rp-ch-rings { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 10px 6px; }
 .rp-ch-rings li { display: grid; justify-items: center; gap: 4px; text-align: center; }
+.rp-express { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 14px; font-size: 11px; }
+.rp-express li { display: flex; justify-content: space-between; gap: 8px; }
+.rp-express b { font-variant-numeric: tabular-nums; }
 .rp-ch-n { font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .rp-ch-name { font-size: 10px; font-weight: 600; line-height: 1.15; }
 

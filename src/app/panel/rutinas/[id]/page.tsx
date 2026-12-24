@@ -31,7 +31,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       )
       .eq("id", id)
       .maybeSingle(),
-    supabase.from("workouts").select("id, name").eq("org_id", org.id).is("program_id", null).is("athlete_id", null).order("name"),
+    supabase.from("workouts").select("id, name").eq("org_id", org.id).is("program_id", null).is("athlete_id", null).is("express", null).order("name"),
   ]);
   if (!program) notFound();
 

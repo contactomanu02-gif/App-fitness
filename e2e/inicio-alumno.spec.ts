@@ -45,7 +45,7 @@ async function open(browser: Browser, email: string, isMobile: boolean, dark = f
   return { ctx, ap };
 }
 
-test("inicio del alumno: primero el entrenamiento, después el torneo, la semana y los desafíos plegados", async ({ browser, isMobile }) => {
+test("inicio del alumno: primero el entrenamiento, después el torneo, la semana y las Rutinas Express", async ({ browser, isMobile }) => {
   test.setTimeout(120_000);
   const today = todayISO();
   const { email } = await athleteWith("Tomás", [...new Set([1, isoDow(today), isoDow(addDays(today, 2))])], true);
@@ -62,24 +62,22 @@ test("inicio del alumno: primero el entrenamiento, después el torneo, la semana
   // Ya no está la tarjeta grande de progreso: vive en su pestaña
   await expect(ap.getByText("Tu progreso")).toHaveCount(0);
 
-  // Orden: entrenamiento arriba, competencia y semana en la misma fila, desafíos abajo
-  const desafios = ap.getByTestId("desafios");
+  // Orden: entrenamiento arriba, competencia y semana en la misma fila, Rutinas Express abajo
+  const express = ap.getByTestId("rutinas-express");
   const box = async (l: ReturnType<typeof ap.getByTestId>) => (await l.boundingBox())!;
-  const [h, comp, sem, des] = [await box(hero), await box(ap.getByTestId("proxima-competencia")), await box(ap.getByTestId("progreso-semana")), await box(desafios)];
+  const [h, comp, sem, exp] = [await box(hero), await box(ap.getByTestId("proxima-competencia")), await box(ap.getByTestId("progreso-semana")), await box(express)];
   expect(comp.y).toBeGreaterThan(h.y);
   // Competencia y semana van lado a lado (misma fila, competencia a la izquierda)
   expect(Math.abs(comp.y - sem.y)).toBeLessThan(8);
   expect(comp.x).toBeLessThan(sem.x);
-  expect(des.y).toBeGreaterThan(Math.max(comp.y, sem.y));
+  expect(exp.y).toBeGreaterThan(Math.max(comp.y, sem.y));
 
-  // Desafíos cerrados: se abren al tocar el título
-  await expect(desafios.getByRole("listitem").first()).toBeHidden();
+  await expect(express.getByRole("listitem")).toHaveCount(6);
   if (SHOTS && isMobile) {
     await ap.waitForTimeout(900);
     await ap.screenshot({ path: `${SHOTS}/1-dia-con-entrenamiento.png`, fullPage: true, style: "nav.fixed { position: static !important; } header.sticky { position: relative !important; }" });
   }
-  await desafios.getByText("Desafíos del mes").click();
-  await expect(desafios.getByRole("listitem").first()).toBeVisible();
+  await expect(ap.getByText(/desafío/i)).toHaveCount(0);
   await ctx.close();
 
   if (SHOTS && isMobile) {
@@ -102,11 +100,10 @@ test("inicio del alumno: día libre muestra el próximo y, sin torneos, invita a
   await expect(next).toContainText("Fuerza B");
   const invite = ap.getByTestId("cargar-torneo");
   await expect(invite).toContainText("¿Cuándo es tu próximo torneo?");
-  await ap.getByTestId("desafios").getByText("Desafíos del mes").click();
-  await expect(ap.getByTestId("desafios").getByRole("listitem").first()).toBeVisible();
+  await expect(ap.getByTestId("rutinas-express").getByRole("listitem")).toHaveCount(6);
   if (SHOTS && isMobile) {
     await ap.waitForTimeout(900);
-    await ap.screenshot({ path: `${SHOTS}/2-dia-libre-desafios-abiertos.png`, fullPage: true, style: "nav.fixed { position: static !important; } header.sticky { position: relative !important; }" });
+    await ap.screenshot({ path: `${SHOTS}/2-dia-libre.png`, fullPage: true, style: "nav.fixed { position: static !important; } header.sticky { position: relative !important; }" });
   }
   await invite.click();
   await ap.waitForURL(/\/app\/calendario/);

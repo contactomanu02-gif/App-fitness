@@ -3,20 +3,16 @@ import { ProgressView, ScoreHero, loadProgress } from "@/components/progress/pro
 import { LiftsForm } from "@/components/progress/lifts-form";
 import { LiftsFold } from "@/components/progress/lifts-fold";
 import { StreakHero } from "@/components/progress/fire";
-import { ChallengeCard } from "@/components/progress/challenge-card";
-import { ensureMonthChallenges, monthChallenges } from "@/lib/progress-data";
-import { monthStart } from "@/lib/progress";
-import { todayISO, tzOf } from "@/lib/dates";
+import { ExpressHistory } from "@/components/express/express-history";
+import { Card } from "@/components/ui/card";
+import Link from "@/components/link";
 import { saveMyLifts } from "../actions";
 
 export const metadata = { title: "Progreso" };
 
 export default async function Page() {
   const { athlete, supabase } = await requireAthlete();
-  const today = todayISO(undefined, tzOf(athlete));
-  const month = monthStart(today);
-  await ensureMonthChallenges(athlete.org_id, month);
-  const [p, challenges] = await Promise.all([loadProgress(supabase, athlete), monthChallenges(supabase, athlete.org_id, athlete.id, month)]);
+  const p = await loadProgress(supabase, athlete);
   const mine = p.liftRows.filter((l) => l.month === p.thisMonth);
   const before = p.liftRows.filter((l) => l.month < p.thisMonth);
   const current = Object.fromEntries(mine.map((l) => [l.lift, { kg: l.weight_kg, reps: l.reps }]));
@@ -38,16 +34,15 @@ export default async function Page() {
           </LiftsFold>
         }
       />
-      {challenges.length ? (
-        <section id="desafios" className="scroll-mt-4 space-y-3">
-          <h2 className="section-title">Desafíos del mes</h2>
-          <ul className="space-y-3">
-            {challenges.map((c, i) => (
-              <ChallengeCard key={c.id} {...c} index={i} doneToday={c.lastDay === today} />
-            ))}
-          </ul>
-        </section>
-      ) : null}
+      <Card id="express" className="scroll-mt-4 p-4">
+        <div className="mb-1 flex items-center justify-between gap-3">
+          <h2 className="kicker text-accent">Rutinas Express</h2>
+          <Link href="/app/express" className="text-sm font-semibold text-accent">
+            Ver todas
+          </Link>
+        </div>
+        <ExpressHistory express={p.express} empty="Rutinas cortas y opcionales. Cuando hagas una, queda anotada acá." />
+      </Card>
     </div>
   );
 }

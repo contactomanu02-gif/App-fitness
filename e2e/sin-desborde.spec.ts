@@ -122,7 +122,7 @@ test("ninguna pantalla se corre hacia los costados en el celular", async ({ page
   await login(page, coach.email);
   const coachRun = await crawl(
     page,
-    ["/panel", "/panel/alumnos", `/panel/alumnos/${id}`, "/panel/rutinas", `/panel/rutinas/${prog!.id}`, `/panel/rutinas/sesion/${w!.id}`, "/panel/ejercicios", "/panel/calendario", "/panel/grupos", "/panel/desafios", "/panel/claude", "/cuenta"],
+    ["/panel", "/panel/alumnos", `/panel/alumnos/${id}`, "/panel/rutinas", `/panel/rutinas/${prog!.id}`, `/panel/rutinas/sesion/${w!.id}`, "/panel/ejercicios", "/panel/calendario", "/panel/grupos", "/panel/express", "/panel/claude", "/cuenta"],
     /^\/(panel|cuenta)/,
     "entrenador",
   );
@@ -137,7 +137,7 @@ test("ninguna pantalla se corre hacia los costados en el celular", async ({ page
   const ctx = await browser.newContext({ ...test.info().project.use });
   const sp = await ctx.newPage();
   await login(sp, email);
-  const athRun = await crawl(sp, ["/app", "/app/calendario", "/app/progreso", "/app/perfil"], /^\/app/, "alumno");
+  const athRun = await crawl(sp, ["/app", "/app/express", "/app/calendario", "/app/progreso", "/app/perfil"], /^\/app/, "alumno");
   await ctx.close();
 
   console.log(`Pantallas revisadas: ${coachRun.visited.length + athRun.visited.length}`);

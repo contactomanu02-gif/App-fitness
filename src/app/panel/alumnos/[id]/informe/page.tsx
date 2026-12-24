@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { requireStaff } from "@/lib/session";
 import { loadTests } from "@/lib/assessment-data";
-import { ensureMonthChallenges, monthChallenges } from "@/lib/progress-data";
+import { monthChallenges } from "@/lib/progress-data";
 import { addDays, isValidMonth, monthLabel, shiftMonth, todayISO, tzOf } from "@/lib/dates";
 import { isOptional, tournamentWeeks } from "@/lib/streak";
 import { buildReport, defaultReportMonth, monthEnd, type ReportSession } from "@/lib/report";
@@ -46,8 +46,7 @@ export default async function Page({ params, searchParams }: Props) {
   if (!a) notFound();
   const today = todayISO(undefined, tzOf(a));
 
-  await ensureMonthChallenges(org.id, first);
-  const [{ data: sessions }, { data: prevSessions }, { data: lifts }, challenges, { data: evs }, tests, { data: events }, { data: injuries }, { data: torneoEvs }, { data: logs }, { data: maxTests }] = await Promise.all([
+  const [{ data: sessions }, { data: prevSessions }, { data: lifts }, challenges, { data: evs }, tests, { data: events }, { data: injuries }, { data: torneoEvs }, { data: logs }, { data: maxTests }, { data: express }] = await Promise.all([
     supabase.from("scheduled_workouts").select(SESSION_COLS).eq("athlete_id", id).gte("date", first).lte("date", last).order("date"),
     supabase.from("scheduled_workouts").select(SESSION_COLS).eq("athlete_id", id).gte("date", `${prev}-01`).lte("date", monthEnd(prev)),
     supabase.from("lift_records").select("month, lift, weight_kg, reps").eq("athlete_id", id).lte("month", first).order("month"),
@@ -82,6 +81,7 @@ export default async function Page({ params, searchParams }: Props) {
       .lte("scheduled_workouts.date", last)
       .limit(1000),
     supabase.from("max_test_results").select("weight_kg, reps, exercises(name), max_tests!inner(tested_on)").eq("athlete_id", id).gte("max_tests.tested_on", kilosFrom).lte("max_tests.tested_on", last),
+    supabase.from("express_logs").select("name, express, minutes").eq("athlete_id", id).gte("done_on", first).lte("done_on", last).order("done_on"),
   ]);
   const torneos = tournamentWeeks(torneoEvs ?? []);
 
@@ -93,6 +93,7 @@ export default async function Page({ params, searchParams }: Props) {
     prevSessions: (prevSessions ?? []).map(toRow),
     lifts: (lifts ?? []).map((l) => ({ ...l, weight_kg: Number(l.weight_kg) })),
     challenges: challenges.map((c) => ({ id: c.id, title: c.title, points: c.points, steps: c.steps, done: c.done })),
+    express: express ?? [],
   });
 
   const [cur, before] = (evs ?? []).map((e) => ({

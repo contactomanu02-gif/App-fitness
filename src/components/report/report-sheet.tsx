@@ -4,6 +4,7 @@ import { SIDES, TEST_CATEGORIES, formatResult, isLimited, type AssessmentTest, t
 import { addDays, isoDow, monthLabel, shortDate } from "@/lib/dates";
 import { fmtKg, levelOf } from "@/lib/progress";
 import { monthEnd, sessionLabel, statusKey, type Report } from "@/lib/report";
+import { expressType } from "@/lib/shared/express";
 import { ageFrom } from "@/lib/utils";
 import { CoachNote } from "./coach-note";
 
@@ -13,6 +14,13 @@ export type ReportAssessment = {
   previous: { id: string; date: string; res: Result[] } | null;
   tests: AssessmentTest[];
 };
+
+/** Cuántas veces aparece cada texto, de más a menos. */
+function countBy(list: string[]) {
+  const m = new Map<string, number>();
+  for (const x of list) m.set(x, (m.get(x) ?? 0) + 1);
+  return [...m.entries()].sort((a, b) => b[1] - a[1]);
+}
 
 const dayMonth = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;
 const monthShort = (m: string) =>
@@ -240,13 +248,13 @@ export function ReportSheet({
           <MonthGrid report={r} today={today} competitions={competitions} />
         </section>
 
-        {/* ---------------- desafíos en anillos */}
+        {/* ---------------- desafíos (meses anteriores) o Rutinas Express */}
+        {r.challenges.length ? (
         <section className="rp-section">
           <h2 className="rp-h2">
             Desafíos{" "}
-            {r.challenges.length ? <span className="rp-h2-sub">{r.share.finished} de {r.challenges.length} cumplidos · {r.share.earned}/{r.share.totalPts} pts</span> : null}
+            <span className="rp-h2-sub">{r.share.finished} de {r.challenges.length} cumplidos · {r.share.earned}/{r.share.totalPts} pts</span>
           </h2>
-          {r.challenges.length ? (
             <ul className="rp-ch-rings">
               {r.challenges.map((c, i) => (
                 <li key={c.id}>
@@ -257,10 +265,26 @@ export function ReportSheet({
                 </li>
               ))}
             </ul>
+        </section>
+        ) : (
+        <section className="rp-section">
+          <h2 className="rp-h2">
+            Rutinas Express <span className="rp-h2-sub rp-h2-big">{r.express.length}</span>
+          </h2>
+          {r.express.length ? (
+            <ul className="rp-express">
+              {countBy(r.express.map((e) => expressType(e.express)?.label ?? e.name)).map(([label, n]) => (
+                <li key={label}>
+                  <span>{label}</span>
+                  <b>{n}</b>
+                </li>
+              ))}
+            </ul>
           ) : (
-            <p className="rp-small">No hubo desafíos este mes.</p>
+            <p className="rp-small">Rutinas cortas y opcionales para sumar entre sesiones. Este mes no registró ninguna.</p>
           )}
         </section>
+        )}
       </div>
 
       {/* ---------------- fuerza: un renglón por básico */}

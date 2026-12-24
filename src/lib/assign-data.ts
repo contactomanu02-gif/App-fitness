@@ -37,6 +37,7 @@ export async function routineOptions(supabase: SupabaseClient<Database>, orgId: 
       .eq("org_id", orgId)
       .is("program_id", null)
       .is("athlete_id", null)
+      .is("express", null)
       .order("name"),
   ]);
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;

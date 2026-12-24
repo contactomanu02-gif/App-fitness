@@ -12,7 +12,7 @@ type Preview = NonNullable<Awaited<ReturnType<typeof loadWorkoutPreview>>>;
  * «Vista alumno»: la sesión armada igual que en el celular del alumno, solo para leer.
  * Sin botones que guarden nada: el entrenador la edita en «Editar».
  */
-export function StudentPreview({ data, kicker, athleteName }: { data: Preview; kicker?: string | null; athleteName?: string | null }) {
+export function StudentPreview({ data, kicker, athleteName, express }: { data: Preview; kicker?: string | null; athleteName?: string | null; express?: boolean }) {
   const { w, items, photoOf, lifts, logged, tests } = data;
   const own = mergeMaxes(testMaxes(tests), ownMaxes(logged));
   const maxes = combinedMaxes(lifts, own);
@@ -54,7 +54,15 @@ export function StudentPreview({ data, kicker, athleteName }: { data: Preview; k
       <div className="flex items-center gap-3 rounded-2xl border-2 border-success/40 bg-success-soft px-4 py-3">
         <CircleCheckBig size={24} className="shrink-0 text-success" />
         <p className="text-sm">
-          <b>Al final, el alumno marca «¿Hiciste el entrenamiento?»</b> (completo, una parte o no) y el esfuerzo del 1 al 10.
+          {express ? (
+            <>
+              <b>Al final, el alumno toca «La hice».</b> Suma en su historial y no cambia el cumplimiento.
+            </>
+          ) : (
+            <>
+              <b>Al final, el alumno marca «¿Hiciste el entrenamiento?»</b> (completo, una parte o no) y el esfuerzo del 1 al 10.
+            </>
+          )}
         </p>
       </div>
     </div>

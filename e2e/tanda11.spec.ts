@@ -13,7 +13,7 @@ async function login(page: Page, email: string) {
   await page.waitForURL(/\/(panel|app)/);
 }
 
-test("progreso: pesos del mes, desafíos y puntaje; el entrenador edita desafíos y ve el avance", async ({ page, browser, isMobile }) => {
+test("progreso: pesos del mes, racha y puntaje; el entrenador ve el avance", async ({ page, browser, isMobile }) => {
   test.setTimeout(120_000);
   const today = todayISO();
   const month = today.slice(0, 7);
@@ -53,20 +53,6 @@ test("progreso: pesos del mes, desafíos y puntaje; el entrenador edita desafío
   // El control del mes aparece como un renglón de «Para hacer» que lleva a Progreso
   const control = ap.getByRole("link", { name: /Control de .*Cargá cuánto levantás/ });
   await expect(control).toBeVisible();
-  // Los desafíos sugeridos del mes ya están cargados: cerrados, se abren al tocar el título
-  const desafios = ap.getByTestId("desafios");
-  await expect(desafios).toContainText("0/4");
-  await expect(desafios.getByRole("listitem").first()).toBeHidden();
-  await desafios.getByText("Desafíos del mes").click();
-  await expect(desafios.getByRole("listitem")).toHaveCount(4);
-
-  const first = desafios.getByRole("listitem").first();
-  await first.getByRole("button", { name: /^Lo hice hoy/ }).click();
-  await expect(first.getByRole("button", { name: /^Hecho hoy/ })).toBeVisible();
-  await expect(first.getByText(/· 1 de \d+/)).toBeVisible();
-  // Sigue abierto después de marcar
-  await expect(desafios.getByRole("listitem")).toHaveCount(4);
-
   await control.click();
   await ap.waitForURL(/\/app\/progreso/);
   await ap.getByLabel("Sentadilla: kilos").fill("80");
@@ -77,8 +63,6 @@ test("progreso: pesos del mes, desafíos y puntaje; el entrenador edita desafío
   await ap.getByLabel("Jalón al pecho: repeticiones").fill("8");
   await ap.getByRole("button", { name: "Guardar mis pesos" }).click();
   await expect(ap.getByText("¡Guardado!")).toBeVisible();
-  // En Progreso están los desafíos completos, con sus etapas
-  await expect(ap.locator("#desafios").getByRole("button", { name: /Deshacer la última marca/ }).first()).toBeVisible();
   await ap.goto("/app");
   await expect(ap.getByRole("link", { name: /Control de .*Cargá cuánto levantás/ })).toHaveCount(0);
   if (SHOTS && isMobile) {
@@ -102,24 +86,8 @@ test("progreso: pesos del mes, desafíos y puntaje; el entrenador edita desafío
 
   // --- El entrenador ---
   await login(page, coach.email);
-  await page.goto("/panel/desafios");
-  await expect(page.getByRole("heading", { name: "Desafíos del mes" })).toBeVisible();
-  const card = page.locator("main li").filter({ has: page.getByText("Editar") }).first();
-  await card.getByText("Editar").click();
-  await card.getByLabel("Nombre").fill("Cinta y trote de Tomás");
-  await card.getByLabel("Etapas").fill("Caminar 10 min en cinta | 2\nTrotar 20 min | 2");
-  await card.getByRole("button", { name: "Guardar" }).click();
-  await expect(card.getByText("Guardado.")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Tomás Ruiz" })).toBeVisible();
-  await expect(page.getByRole("img", { name: /^Cinta y trote de Tomás: / }).first()).toBeVisible();
-  if (SHOTS && !isMobile) await page.screenshot({ path: `${SHOTS}/3-panel-desafios.png`, fullPage: true });
-
   await page.goto(`/panel/alumnos/${ath!.id}/progreso`);
   await expect(page.getByRole("cell", { name: "80 kg x 5", exact: true })).toBeVisible();
   if (SHOTS && !isMobile) await page.screenshot({ path: `${SHOTS}/4-panel-progreso.png`, fullPage: true });
-
-  // El alumno ve el desafío editado
-  await ap.goto("/app");
-  await expect(ap.getByTestId("desafios")).toContainText("Cinta y trote de Tomás");
   await ctx.close();
 });

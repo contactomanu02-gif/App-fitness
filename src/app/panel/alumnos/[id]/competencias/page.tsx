@@ -40,7 +40,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       .gte("date", first)
       .lte("date", last)
       .order("date"),
-    supabase.from("workouts").select("id, name").eq("org_id", org.id).is("program_id", null).is("athlete_id", null).order("name"),
+    supabase.from("workouts").select("id, name").eq("org_id", org.id).is("program_id", null).is("athlete_id", null).is("express", null).order("name"),
     supabase.rpc("plan_changes", { p_athlete: id }),
     supabase
       .from("competition_kits")
