@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { requireAthlete } from "@/lib/session";
 import { injurySchema } from "@/lib/athletes";
+import { afterResponse } from "@/lib/after-response";
 import { pushToStaff } from "@/lib/push";
 import { finishMessage, injuryMessage, liftsMessage, swapMessage } from "@/lib/push-messages";
 import { fullName } from "@/lib/utils";
@@ -15,7 +16,7 @@ export async function reportInjury(_: { error?: string; ok?: number } | undefine
     .from("injuries")
     .insert({ ...parsed.data, athlete_id: athlete.id, org_id: athlete.org_id, created_by: user.id });
   if (error) return { error: "No pudimos guardar el aviso. Probá de nuevo." };
-  await pushToStaff(athlete.org_id, injuryMessage({ athleteName: fullName(athlete), athleteId: athlete.id, area: parsed.data.body_area }));
+  afterResponse(() => pushToStaff(athlete.org_id, injuryMessage({ athleteName: fullName(athlete), athleteId: athlete.id, area: parsed.data.body_area })));
   revalidatePath("/app", "layout");
   return { ok: Date.now() };
 }
@@ -100,7 +101,8 @@ export async function finishSession(scheduledId: string, _: FinishState, form: F
     p_pain_level: f.pain_level as number,
   });
   if (error) return { error: "No pudimos guardar. Probá de nuevo." };
-  await Promise.all([
+  // El aviso al entrenador sale cuando el alumno ya tiene su respuesta: no lo espera.
+  afterResponse(() => Promise.all([
     f.pain ? notifyPain(scheduledId, athlete.org_id) : null,
     pushToStaff(
       athlete.org_id,
@@ -115,7 +117,7 @@ export async function finishSession(scheduledId: string, _: FinishState, form: F
         comment: f.comment ?? "",
       }),
     ),
-  ]);
+  ]));
   revalidatePath("/app", "layout");
   // Vuelve al inicio con un mensaje de felicitación (o de aliento si no pudo)
   redirect(`/app?listo=${f.status}&s=${scheduledId}`);
@@ -143,9 +145,9 @@ export async function quickFinish(scheduledId: string, status: "done" | "partial
     p_pain_level: null as unknown as number,
   });
   if (error) return { error: "No pudimos guardar. Probá de nuevo." };
-  await pushToStaff(
-    athlete.org_id,
-    finishMessage({ athleteName: fullName(athlete), athleteId: athlete.id, workout: sw.workouts?.name ?? "la sesión", status, rpe: null, pain: false, painArea: null, comment: "" }),
+  const workout = sw.workouts?.name ?? "la sesión";
+  afterResponse(() =>
+    pushToStaff(athlete.org_id, finishMessage({ athleteName: fullName(athlete), athleteId: athlete.id, workout, status, rpe: null, pain: false, painArea: null, comment: "" })),
   );
   revalidatePath("/app", "layout");
   return { ok: true };
@@ -193,7 +195,7 @@ export async function addSessionDetails(scheduledId: string, _: DetailsState, fo
   const newPain = f.pain && !cur.pain;
   const newComment = !!f.comment && f.comment !== (cur.comment ?? "");
   if (newPain || newComment) {
-    await Promise.all([
+    afterResponse(() => Promise.all([
       newPain ? notifyPain(scheduledId, athlete.org_id) : null,
       pushToStaff(
         athlete.org_id,
@@ -208,7 +210,7 @@ export async function addSessionDetails(scheduledId: string, _: DetailsState, fo
           comment: f.comment ?? "",
         }),
       ),
-    ]);
+    ]));
   }
   revalidatePath("/app", "layout");
   return { ok: Date.now() };
@@ -272,15 +274,17 @@ export async function reportExercise(scheduledId: string, itemId: string, reason
     p_note: note.slice(0, 300),
   });
   if (error) return { error: "No pudimos guardar el cambio. Probá de nuevo." };
-  const { data: alert } = await createAdminClient()
-    .from("alerts")
-    .select("message")
-    .eq("athlete_id", athlete.id)
-    .in("kind", ["swap", "missing"])
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  await pushToStaff(athlete.org_id, swapMessage({ athleteName: fullName(athlete), athleteId: athlete.id, replaced: Boolean(replacementId), detail: alert?.message ?? "" }));
+  afterResponse(async () => {
+    const { data: alert } = await createAdminClient()
+      .from("alerts")
+      .select("message")
+      .eq("athlete_id", athlete.id)
+      .in("kind", ["swap", "missing"])
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    await pushToStaff(athlete.org_id, swapMessage({ athleteName: fullName(athlete), athleteId: athlete.id, replaced: Boolean(replacementId), detail: alert?.message ?? "" }));
+  });
   revalidatePath("/app", "layout");
   return {};
 }
@@ -306,7 +310,7 @@ export async function saveMyLifts(_: LiftsState, form: FormData): Promise<LiftsS
   if ("error" in parsed) return { error: parsed.error };
   const { error } = await supabase.rpc("save_my_lifts", { p_athlete: athlete.id, p_month: monthStart(todayISO(undefined, tzOf(athlete))), p_items: parsed.items });
   if (error) return { error: "No pudimos guardar tus pesos. Probá de nuevo." };
-  await pushToStaff(athlete.org_id, liftsMessage({ athleteName: fullName(athlete), athleteId: athlete.id }));
+  afterResponse(() => pushToStaff(athlete.org_id, liftsMessage({ athleteName: fullName(athlete), athleteId: athlete.id })));
   revalidatePath("/app", "layout");
   return { ok: Date.now() };
 }

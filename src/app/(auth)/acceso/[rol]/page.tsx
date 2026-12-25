@@ -2,7 +2,10 @@ import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft, LogIn, UserPlus } from "lucide-react";
 
-export const dynamic = "force-dynamic";
+// Fija: se arma una vez por publicación (si se abre o cierra el registro de entrenadores, hay que publicar).
+export const dynamic = "force-static";
+export const dynamicParams = false;
+export const generateStaticParams = () => [{ rol: "alumno" }, { rol: "entrenador" }];
 
 const ROLES = {
   alumno: {

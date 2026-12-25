@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { homeOf } from "@/lib/home";
 
 export const getSession = cache(async () => {
   const supabase = await createClient();
@@ -54,7 +55,5 @@ export async function requireAthlete() {
 }
 
 export function homeFor(s: NonNullable<Awaited<ReturnType<typeof getSession>>>) {
-  if (s.staffOrg) return "/panel";
-  if (s.isAthlete) return "/app";
-  return "/bienvenida";
+  return homeOf([...(s.staffOrg ? [s.staffOrg.role] : []), ...(s.isAthlete ? ["athlete"] : [])]);
 }

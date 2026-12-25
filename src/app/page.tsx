@@ -1,16 +1,14 @@
 import Link from "@/components/link";
-import { redirect } from "next/navigation";
 import { ArrowRight, ClipboardList, Dumbbell } from "lucide-react";
-import { getSession, homeFor } from "@/lib/session";
 import { BRAND_NAME, Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme";
 
 export const metadata = { title: BRAND_NAME };
 
-export default async function Home() {
-  const s = await getSession();
-  if (s) redirect(homeFor(s));
+// Portada fija. A quien ya inició sesión, el middleware lo manda directo a su inicio.
+export const dynamic = "force-static";
 
+export default function Home() {
   return (
     <div className="flex min-h-dvh flex-col bg-bg">
       <section className="relative overflow-hidden bg-[#0b0b0b] px-6 pt-[max(env(safe-area-inset-top),36px)] pb-20 text-white">

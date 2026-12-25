@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { z } from "@/lib/zod";
 import { createClient } from "@/lib/supabase/server";
+import { loadHome } from "@/lib/home";
 import { safeNext, siteUrl } from "@/lib/utils";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { emailConfigured, recoveryLink, resetEmail, sendEmail } from "@/lib/email";
@@ -16,13 +17,14 @@ export async function signIn(_: FormState, form: FormData): Promise<FormState> {
   const password = String(form.get("password") ?? "");
   if (!email.success) return { error: email.error.issues[0].message };
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({ email: email.data, password });
+  const { data, error } = await supabase.auth.signInWithPassword({ email: email.data, password });
   if (error) {
     if (error.message.toLowerCase().includes("email not confirmed"))
       return { error: "Tenés que confirmar tu email. Revisá tu casilla.", fields: { email: email.data } };
     return { error: "Email o contraseña incorrectos.", fields: { email: email.data } };
   }
-  redirect(safeNext(String(form.get("next") ?? ""), "/"));
+  // Directo a su inicio, sin pasar por la portada.
+  redirect(safeNext(String(form.get("next") ?? ""), "") || ((await loadHome(supabase, data.user.id)) ?? "/app"));
 }
 
 const signUpSchema = z.object({
@@ -92,7 +94,7 @@ export async function updatePassword(_: FormState, form: FormData): Promise<Form
   if (!pw.success) return { error: pw.error.issues[0].message };
   if (form.get("password") !== form.get("confirm")) return { error: "Las contraseñas no coinciden." };
   const supabase = await createClient();
-  const { error } = await supabase.auth.updateUser({ password: pw.data });
+  const { data, error } = await supabase.auth.updateUser({ password: pw.data });
   if (error) return { error: "El enlace venció. Pedí uno nuevo desde «Olvidé mi contraseña»." };
-  redirect("/");
+  redirect((await loadHome(supabase, data.user.id)) ?? "/app");
 }

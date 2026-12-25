@@ -37,7 +37,11 @@ jobs:
         run: |
           revisar() {
             fallas=""
-            for p in /ingresar /acceso/alumno; do
+            # /ingresar es una pantalla fija: casi no gasta cálculo del plan gratis. Cada 6 horas (o si algo
+            # falló recién) se prueba además /unirme, que la arma el servidor completo.
+            pantallas="/ingresar"
+            if [ -n "${1:-}" ] || [ $((10#$(date -u +%H) % 6)) = 0 ]; then pantallas="$pantallas /unirme"; fi
+            for p in $pantallas; do
               code=$(curl -s -o /dev/null -m 20 -w '%{http_code}' "$APP_URL$p")
               [ "$code" = "200" ] || fallas="$fallas La app no abre $p (código $code)."
             done
@@ -49,7 +53,7 @@ jobs:
             echo "$fallas"
           }
           f=$(revisar)
-          if [ -n "$f" ]; then echo "Primer intento:$f"; sleep 60; f=$(revisar); fi
+          if [ -n "$f" ]; then echo "Primer intento:$f"; sleep 60; f=$(revisar todo); fi
           if [ -n "$f" ]; then echo "::error::$f"; echo "fallas=$f" >> "$GITHUB_OUTPUT"; else echo "✅ Todo responde."; fi
 
       - name: Avisar o cerrar el aviso

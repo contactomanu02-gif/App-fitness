@@ -4,6 +4,7 @@ import { z } from "@/lib/zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { notifyNewAthlete } from "@/lib/push";
+import { afterResponse } from "@/lib/after-response";
 import { athleteSchema, sportValuesFromForm, type SportField } from "@/lib/athletes";
 
 export type JoinState = { error?: string; step?: number } | undefined;
@@ -117,6 +118,6 @@ export async function registerAthlete(code: string, _: JoinState, form: FormData
   });
   if (error?.message.includes("already_member")) redirect("/app");
   if (error) return { error: joinError(error.message), step: 4 };
-  if (athleteId) await notifyNewAthlete(athleteId);
+  if (athleteId) afterResponse(() => notifyNewAthlete(athleteId));
   redirect("/app?bienvenida=1");
 }

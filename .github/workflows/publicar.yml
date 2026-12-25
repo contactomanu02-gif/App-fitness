@@ -91,7 +91,11 @@ jobs:
         if: steps.cf.outputs.ready == 'true'
         env:
           NEXT_PUBLIC_SITE_URL: ${{ vars.SITE_URL || 'https://app.fitness-approach-app.workers.dev' }}
-        run: npx opennextjs-cloudflare build
+          # Las pantallas de entrada quedan fijas al construir: tienen que saber si el registro está abierto.
+          COACH_SIGNUP_ENABLED: ${{ vars.COACH_SIGNUP_ENABLED || 'false' }}
+        run: |
+          npx opennextjs-cloudflare build
+          npx opennextjs-cloudflare populateCache local # pantallas fijas como archivos
       - name: Versión publicada ahora (para volver atrás si hace falta)
         if: steps.cf.outputs.ready == 'true'
         run: |

@@ -4,6 +4,7 @@ import { z } from "@/lib/zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { notifyNewAthlete } from "@/lib/push";
+import { afterResponse } from "@/lib/after-response";
 
 type State = { error?: string } | undefined;
 
@@ -43,7 +44,7 @@ export async function createAccountFromInvite(token: string, _: State, form: For
 
   const { data: athleteId, error } = await supabase.rpc("accept_invitation", { p_token: token });
   if (error) return { error: acceptError(error.message) };
-  if (athleteId) await notifyNewAthlete(athleteId);
+  if (athleteId) afterResponse(() => notifyNewAthlete(athleteId));
   redirect("/app");
 }
 
@@ -52,6 +53,6 @@ export async function acceptWithSession(token: string): Promise<State> {
   const supabase = await createClient();
   const { data: athleteId, error } = await supabase.rpc("accept_invitation", { p_token: token });
   if (error) return { error: acceptError(error.message) };
-  if (athleteId) await notifyNewAthlete(athleteId);
+  if (athleteId) afterResponse(() => notifyNewAthlete(athleteId));
   redirect("/app");
 }
