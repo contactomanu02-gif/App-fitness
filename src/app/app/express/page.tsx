@@ -3,6 +3,7 @@ import { Check, ChevronLeft, ChevronRight, Clock, Dumbbell } from "lucide-react"
 import { requireAthlete } from "@/lib/session";
 import { Card, EmptyState } from "@/components/ui/card";
 import { ExpressIcon } from "@/components/express/express-icon";
+import { coverOf } from "@/lib/covers";
 import { byExpressType } from "@/lib/shared/express";
 import { todayISO, tzOf } from "@/lib/dates";
 
@@ -13,7 +14,7 @@ export default async function Page() {
   const [{ data: rows }, { data: logs }] = await Promise.all([
     supabase
       .from("workouts")
-      .select("id, name, goal, est_duration_min, express, workout_items(id)")
+      .select("id, name, goal, est_duration_min, express, workout_items(id, sort_order, exercises(video_url))")
       .eq("org_id", athlete.org_id)
       .not("express", "is", null)
       .order("sort_order")
@@ -31,7 +32,7 @@ export default async function Page() {
           <ChevronLeft size={16} /> Hoy
         </Link>
         <h1 className="mt-1 text-[40px]">Rutinas Express</h1>
-        <p className="mt-1 text-sm text-muted-fg">Son un extra opcional: no reemplazan tu entrenamiento ni quedan pendientes.</p>
+        <p className="mt-1 text-[15px] text-muted-fg">Son un extra opcional: no reemplazan tu entrenamiento ni quedan pendientes.</p>
       </div>
       {groups.map((g) => (
         <section key={g.v} id={g.v} className="scroll-mt-4" aria-labelledby={`t-${g.v}`}>
@@ -49,14 +50,18 @@ export default async function Page() {
                         <span className="sr-only">Hecha hoy.</span>
                       </span>
                     ) : (
-                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">
+                      <span className="relative grid h-[76px] w-[76px] shrink-0 place-items-center overflow-hidden rounded-md bg-accent-soft text-accent">
                         <ExpressIcon type={g.v} />
+                        {coverOf(r.workout_items) ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={coverOf(r.workout_items)!} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+                        ) : null}
                       </span>
                     )}
                     <span className="min-w-0 flex-1">
                       <span className="block leading-tight font-semibold">{r.name}</span>
-                      {r.goal ? <span className="mt-0.5 block text-[13px] leading-snug text-muted-fg">{r.goal}</span> : null}
-                      <span className="mt-1 flex items-center gap-3 text-[13px] font-semibold tabular-nums">
+                      {r.goal ? <span className="mt-0.5 block text-[14px] leading-snug text-muted-fg">{r.goal}</span> : null}
+                      <span className="mt-1 flex items-center gap-3 text-[14px] font-semibold tabular-nums">
                         {r.est_duration_min ? (
                           <span className="inline-flex items-center gap-1">
                             <Clock size={13} className="text-accent" aria-hidden /> {r.est_duration_min} min

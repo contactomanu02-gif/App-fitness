@@ -1,5 +1,5 @@
 import { requireAthlete } from "@/lib/session";
-import { ProgressView, ScoreHero, loadProgress } from "@/components/progress/progress-view";
+import { ProgressView, ScoreHero, StrengthCard, loadProgress } from "@/components/progress/progress-view";
 import { LiftsForm } from "@/components/progress/lifts-form";
 import { LiftsFold } from "@/components/progress/lifts-fold";
 import { StreakHero } from "@/components/progress/fire";
@@ -24,9 +24,7 @@ export default async function Page() {
         <p className="kicker text-muted-fg">Tu evolución</p>
         <h1 className="text-4xl">Progreso</h1>
       </div>
-      <StreakHero f={p.fire} />
-      <ScoreHero p={p} />
-      <ProgressView
+      <StrengthCard
         p={p}
         liftsSlot={
           <LiftsFold initiallyOpen={!mine.length} summary={mine.length ? "Corregir mis pesos de este mes" : "Cargar mis pesos de este mes"}>
@@ -34,6 +32,9 @@ export default async function Page() {
           </LiftsFold>
         }
       />
+      <StreakHero f={p.fire} />
+      <ScoreHero p={p} />
+      <ProgressView p={p} strength />
       <Card id="express" className="scroll-mt-4 p-4">
         <div className="mb-1 flex items-center justify-between gap-3">
           <h2 className="kicker text-accent">Rutinas Express</h2>

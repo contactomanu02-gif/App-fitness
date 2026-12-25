@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { Award, BarChart3, CalendarCheck, CircleHelp, Clock, Dumbbell, Flame, Lock, TrendingDown, TrendingUp, Trophy, XCircle } from "lucide-react";
+import { Award, BarChart3, CalendarCheck, CircleHelp, Clock, Dumbbell, Flame, Lock, Trophy, XCircle } from "lucide-react";
 import type { Database } from "@/lib/database.types";
 import { Card } from "@/components/ui/card";
 import { BarChart, LineChart } from "@/components/charts/simple-charts";
@@ -140,7 +140,7 @@ function ScoreRings({ parts, score, month }: { parts: Progress["current"]["parts
       <div className="absolute inset-0 grid place-items-center text-center leading-none" aria-hidden>
         <span>
           <span className="block font-display text-[40px] font-extrabold tabular-nums">{score}</span>
-          <span className="text-[10px] font-semibold tracking-widest uppercase opacity-70">{month}</span>
+          <span className="text-[14px] font-semibold opacity-80">{month}</span>
         </span>
       </div>
     </div>
@@ -153,7 +153,7 @@ export function ScoreHero({ p, name }: { p: Progress; name?: string }) {
     <Card className="notch-lg hero-brand relative overflow-hidden border-transparent p-5 text-white">
       <div className="relative flex items-center justify-between gap-3">
         <p className="kicker text-[#ff3b3f]">Puntaje de {monthName(p.thisMonth)}</p>
-        <span className="shrink-0 -rotate-3 rounded-[3px] bg-white/10 px-2 py-1 font-condensed text-[11px] font-bold tracking-wider uppercase">
+        <span className="shrink-0 -rotate-3 rounded-[3px] bg-white/10 px-2 py-1 text-[13px] font-bold">
           {level.label}
           <span className="sr-only">. {name ? `${name}, así` : "Así"} venís este mes.</span>
         </span>
@@ -169,13 +169,13 @@ export function ScoreHero({ p, name }: { p: Progress; name?: string }) {
                 {look ? <look.Icon size={15} className="shrink-0 text-white/70" aria-hidden /> : null}
                 <span className="sr-only">{part.label}:</span>
                 <span className="font-display text-[22px] leading-none font-extrabold tabular-nums">{part.points}</span>
-                <span className="text-xs text-white/50 tabular-nums">/{part.max}</span>
+                <span className="text-[14px] text-white/60 tabular-nums">/{part.max}</span>
               </li>
             );
           })}
         </ul>
       </div>
-      <details className="group relative mt-3 text-xs text-white/70">
+      <details className="group relative mt-3 text-[14px] text-white/70">
         <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-white/60 [&::-webkit-details-marker]:hidden">
           <CircleHelp size={14} aria-hidden /> ¿Cómo se calcula?
         </summary>
@@ -189,10 +189,10 @@ export function ScoreHero({ p, name }: { p: Progress; name?: string }) {
 
 function Stat({ icon: Icon, value, label, sub, tone }: { icon: typeof Flame; value: string | number; label: string; sub?: string; tone: string }) {
   return (
-    <div className="rounded-xl border border-border bg-card px-2 py-3 text-center" title={sub}>
+    <div className="rounded-xl border border-border bg-card px-1 py-3 text-center" title={sub}>
       <Icon size={18} strokeWidth={2.5} className={cn("mx-auto", tone)} aria-hidden />
       <p className="mt-1 font-display text-[26px] leading-none font-extrabold tabular-nums">{value}</p>
-      <p className="mt-1 text-[10px] leading-tight text-muted-fg">{label}</p>
+      <p className="mt-1 text-[12.5px] leading-tight tracking-tight text-muted-fg">{label}</p>
       {sub ? <span className="sr-only">{sub}</span> : null}
     </div>
   );
@@ -216,57 +216,35 @@ function Spark({ values, up }: { values: number[]; up: boolean | null }) {
   );
 }
 
-export function ProgressView({ p, liftsSlot, coach }: { p: Progress; liftsSlot?: React.ReactNode; coach?: boolean }) {
-  const m = p.current.stats;
-  const faltas = m.skipped + m.missed;
-  const got = p.badges.filter((b) => b.got).length;
+/** Lo primero de Progreso: cuánto subió de fuerza en cada básico desde el primer control. */
+export function StrengthCard({ p, liftsSlot }: { p: Progress; liftsSlot?: React.ReactNode }) {
   const charts = p.trends.filter((t) => t.points.length > 1);
+  const since = charts.map((t) => t.points[0].month).sort()[0];
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-4 gap-2" data-testid="numeros-mes">
-        <Stat icon={CalendarCheck} value={m.pct === null ? "—" : `${m.pct}%`} label="Cumplimiento" sub={m.total ? `${m.done + m.partial} de ${m.total} sesiones del mes` : "Sin sesiones este mes"} tone="text-success" />
-        <Stat icon={Flame} value={p.fire.perfectWeeks} label="Semanas perfectas" sub="con todas las sesiones hechas" tone="text-accent" />
-        <Stat icon={XCircle} value={faltas} label="Faltas del mes" sub={faltas ? `${m.skipped} no ${coach ? "pudo" : "pudiste"} · ${m.missed} sin registrar` : "¡Ninguna!"} tone="text-warn" />
-        <Stat icon={Clock} value={`${m.minutes}'`} label="Minutos" sub={m.avgRpe ? `entrenados · esfuerzo medio ${m.avgRpe}/10` : "entrenados este mes"} tone="text-info" />
-      </div>
-
-      <Card className="p-4">
-        <h2 className="kicker text-accent">Fuerza · máximo estimado</h2>
-        <span className="sr-only">Control mensual de sentadilla, press de banca y jalón al pecho.</span>
-        <ul className="mt-2 divide-y divide-border">
+    <Card className="overflow-hidden">
+      <div className="hero-brand px-4 pt-4 pb-2 text-white">
+        <h2 className="kicker text-[#ff3b3f]">{since ? "Cuánto subió tu fuerza" : "Tu fuerza"}</h2>
+        {since ? <p className="mt-0.5 text-[15px] text-white/75">Desde tu primer control, en {monthName(since)}.</p> : null}
+        <ul className="mt-2 divide-y divide-white/15">
           {p.trends.map((t) => (
-            <li key={t.lift} className="flex items-center gap-3 py-3">
-              <span className="w-[86px] shrink-0 text-[15px] leading-tight font-semibold">{t.label}</span>
-              <span className="flex min-w-0 flex-1 justify-center">
-                <Spark values={t.points.map((x) => x.e1rm)} up={t.change === null ? null : t.change >= 0} />
+            <li key={t.lift} className="flex items-center gap-2 py-3">
+              <span className="min-w-0 flex-1">
+                <span className="block text-[16px] leading-tight font-semibold">{t.label}</span>
+                <span className="mt-0.5 block text-[14px] text-white/70">{t.last ? `Máximo: ${fmtKg(t.last.e1rm)} kg` : "Sin datos"}</span>
               </span>
-              {t.last ? (
-                <span className="shrink-0 text-right" title={`${fmtKg(t.last.kg)} kg x ${t.last.reps} · ${monthName(t.last.month, { month: "short" })}`}>
-                  <span className="block font-display text-[26px] leading-none font-extrabold tabular-nums">
-                    {fmtKg(t.last.e1rm)}
-                    <span className="ml-0.5 text-xs font-semibold text-muted-fg">kg</span>
-                  </span>
-                  <span className="sr-only">
-                    Máx. estimado · último control {fmtKg(t.last.kg)} kg x {t.last.reps}
-                  </span>
-                  {t.change !== null ? (
-                    <span className={cn("mt-0.5 inline-flex items-center gap-0.5 text-[11px] font-bold tabular-nums", t.change > 0 ? "text-success" : t.change < 0 ? "text-danger" : "text-muted-fg")}>
-                      {t.change >= 0 ? <TrendingUp size={12} aria-hidden /> : <TrendingDown size={12} aria-hidden />}
-                      {`${t.change > 0 ? "+" : ""}${fmtKg(t.change)} kg (${t.changePct! > 0 ? "+" : ""}${t.changePct}%)`}
-                    </span>
-                  ) : (
-                    <span className="mt-0.5 block text-[11px] text-muted-fg">1er control</span>
-                  )}
-                </span>
-              ) : (
-                <span className="shrink-0 text-sm text-muted-fg">Sin datos</span>
-              )}
+              <Spark values={t.points.map((x) => x.e1rm)} up={t.change === null ? null : t.change >= 0} />
+              <span className={cn("w-[96px] shrink-0 text-right font-display text-[34px] leading-none font-extrabold tabular-nums", (t.change ?? 0) > 0 ? "text-emerald-400" : "text-white")}>
+                {t.change === null ? "—" : `${t.change > 0 ? "+" : ""}${fmtKg(t.change)}`}
+                {t.change === null ? null : <span className="ml-0.5 text-[15px]">kg</span>}
+              </span>
             </li>
           ))}
         </ul>
+      </div>
+      <div className="space-y-3 p-4">
         {charts.length ? (
-          <details className="mt-1">
-            <summary className="cursor-pointer text-sm font-medium text-accent">Ver los gráficos mes a mes</summary>
+          <details>
+            <summary className="cursor-pointer text-[15px] font-medium text-accent">Ver los gráficos mes a mes</summary>
             <div className="mt-3 space-y-4">
               {charts.map((t) => (
                 <div key={t.lift}>
@@ -282,8 +260,26 @@ export function ProgressView({ p, liftsSlot, coach }: { p: Progress; liftsSlot?:
             </div>
           </details>
         ) : null}
-        {liftsSlot ? <div className="mt-3">{liftsSlot}</div> : null}
-      </Card>
+        {liftsSlot}
+      </div>
+    </Card>
+  );
+}
+
+export function ProgressView({ p, liftsSlot, coach, strength }: { p: Progress; liftsSlot?: React.ReactNode; coach?: boolean; /** La fuerza ya se muestra arriba de todo. */ strength?: boolean }) {
+  const m = p.current.stats;
+  const faltas = m.skipped + m.missed;
+  const got = p.badges.filter((b) => b.got).length;
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-4 gap-2" data-testid="numeros-mes">
+        <Stat icon={CalendarCheck} value={m.pct === null ? "—" : `${m.pct}%`} label="Cumplimiento" sub={m.total ? `${m.done + m.partial} de ${m.total} sesiones del mes` : "Sin sesiones este mes"} tone="text-success" />
+        <Stat icon={Flame} value={p.fire.perfectWeeks} label="Semanas perfectas" sub="con todas las sesiones hechas" tone="text-accent" />
+        <Stat icon={XCircle} value={faltas} label="Faltas del mes" sub={faltas ? `${m.skipped} no ${coach ? "pudo" : "pudiste"} · ${m.missed} sin registrar` : "¡Ninguna!"} tone="text-warn" />
+        <Stat icon={Clock} value={`${m.minutes}'`} label="Minutos" sub={m.avgRpe ? `entrenados · esfuerzo medio ${m.avgRpe}/10` : "entrenados este mes"} tone="text-info" />
+      </div>
+
+      {strength ? null : <StrengthCard p={p} liftsSlot={liftsSlot} />}
 
       <Card className="p-4">
         <div className="flex items-baseline justify-between">
@@ -344,7 +340,7 @@ export function BadgeItem({ b }: { b: Badge }) {
           {b.kind === "fire" ? <FireFlame size={22} heat={b.got ? Math.min(5, 1 + Math.floor(Math.log2(Math.max(1, b.goal)))) : 0} still={!b.got} /> : b.got && Icon ? <Icon size={20} aria-hidden /> : <Lock size={16} aria-hidden />}
         </span>
       </span>
-      <span className={cn("mt-1 block text-[10px] leading-tight font-semibold", b.got ? "" : "text-muted-fg")}>{b.label}</span>
+      <span className={cn("mt-1 block text-[13px] leading-tight font-semibold", b.got ? "" : "text-muted-fg")}>{b.label}</span>
       <span className="sr-only">
         {b.got ? "Desbloqueado. " : "Bloqueado. "}
         {b.hint}

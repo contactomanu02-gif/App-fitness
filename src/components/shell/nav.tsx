@@ -83,7 +83,7 @@ export function BottomNav({ items }: { items: NavItem[] }) {
               onClick={() => path === item.href && scrollToTop("smooth")}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "relative flex flex-col items-center gap-1 pt-2.5 pb-2 font-condensed text-[10.5px] font-semibold tracking-[0.08em] uppercase",
+                "relative flex flex-col items-center gap-1 pt-2.5 pb-2 text-[12px] font-semibold",
                 active ? "text-white" : "text-white/55",
               )}
             >

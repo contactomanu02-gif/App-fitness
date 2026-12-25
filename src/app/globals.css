@@ -121,26 +121,14 @@ body {
   text-size-adjust: 100%;
 }
 
-/* Fondo propio: curvas de nivel de una cancha (como un plano de green),
-   brillo rojo arriba y dos líneas de "approach" en diagonal. Queda fijo. */
-body::before,
-body::after {
+/* Fondo limpio: color liso con un brillo rojo suave arriba. Queda fijo. */
+body::before {
   content: "";
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-}
-body::before {
-  background:
-    linear-gradient(58deg, transparent 0 calc(100% - 78px), var(--bg-slash) calc(100% - 78px) calc(100% - 76px), transparent calc(100% - 76px) calc(100% - 62px), var(--bg-slash) calc(100% - 62px) calc(100% - 56px), transparent calc(100% - 56px)) top right / 190px 190px no-repeat,
-    radial-gradient(48rem 30rem at 100% -8%, var(--bg-glow-1), transparent 62%),
-    radial-gradient(56rem 36rem at 50% 118%, var(--bg-glow-3), transparent 70%);
-}
-body::after {
-  background-color: var(--bg-contour);
-  -webkit-mask: url("/brand/contornos.svg") top center / max(100%, 900px) auto no-repeat;
-  mask: url("/brand/contornos.svg") top center / max(100%, 900px) auto no-repeat;
+  background: radial-gradient(40rem 20rem at 100% -10%, var(--bg-glow-1), transparent 62%);
 }
 
 /* Pantalla de la app en el celular: la página queda quieta y solo se desplaza la zona del medio, entre
@@ -203,10 +191,9 @@ input, select, textarea, button { font: inherit; }
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 0.72rem;
+  font-size: 0.975rem;
   font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  line-height: 1.25;
 }
 .kicker::before {
   content: "";

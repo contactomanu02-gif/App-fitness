@@ -70,7 +70,7 @@ function Trail({ f }: { f: FireSummary }) {
                 )}
               </span>
             </span>
-            <span className={cn("text-[10px] tabular-nums", current ? "font-bold text-white" : "text-white/50")}>{current ? "Hoy" : weekLabel(w.start)}</span>
+            <span className={cn("text-[12px] tabular-nums", current ? "font-bold text-white" : "text-white/50")}>{current ? "Hoy" : weekLabel(w.start)}</span>
           </li>
         );
       })}
@@ -88,23 +88,23 @@ export function StreakHero({ f, who }: { f: FireSummary; who?: string }) {
       {heat ? <span aria-hidden className="fire-glow" /> : null}
       <div className="relative flex items-start justify-between gap-3">
         <p className="kicker text-[#ff3b3f]">Racha de fuego</p>
-        <span className="shrink-0 -rotate-3 rounded-[3px] bg-white/10 px-2 py-1 font-condensed text-[11px] font-bold tracking-wider uppercase">Mejor: {f.best}</span>
+        <span className="shrink-0 -rotate-3 rounded-[3px] bg-white/10 px-2 py-1 text-[13px] font-bold">Mejor: {f.best}</span>
       </div>
       <div className="relative mt-2 flex items-center gap-4">
         <Flame size={heat >= 4 ? 92 : 84} heat={heat} label={`Nivel ${f.level.label}`} />
         <div className="min-w-0">
           <p className="font-display text-[64px] leading-[0.85] font-extrabold tabular-nums">{f.streak}</p>
-          <p className="font-condensed text-sm font-bold tracking-[0.12em] uppercase">{f.streak === 1 ? "semana seguida" : "semanas seguidas"}</p>
+          <p className="text-[16px] font-bold">{f.streak === 1 ? "semana seguida" : "semanas seguidas"}</p>
           <p className={cn("mt-1 font-display text-2xl leading-none font-bold uppercase italic", heat ? "text-[#ff3b3f]" : "text-white/50")}>{f.level.label}</p>
         </div>
       </div>
-      <p className="relative mt-3 text-sm text-white/80">{weekMessage(f, who)}</p>
+      <p className="relative mt-3 text-[15px] text-white/85">{weekMessage(f, who)}</p>
       <div className="relative mt-4">
         <Trail f={f} />
       </div>
       {f.next ? (
         <div className="relative mt-4">
-          <div className="flex justify-between text-xs">
+          <div className="flex justify-between text-[14px]">
             <span className="text-white/80">Próxima meta: {f.next} semanas</span>
             <span className="text-white/60 tabular-nums">{f.toNext === 1 ? "falta 1" : `faltan ${f.toNext}`}</span>
           </div>

@@ -23,28 +23,17 @@ export function IntensityCard({ pct, maxes, hasOwn = false, preview = false }: {
   const squat = maxes.sentadilla;
   return (
     <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-card" aria-label="Cómo entrenar hoy" data-testid="guia-intensidad">
-      <div className={cn("flex items-center gap-3 px-4 py-3", t.soft)}>
-        <div className={cn("notch grid h-14 min-w-16 shrink-0 place-items-center rounded-md px-2 font-display text-[26px] leading-none font-black text-white", t.solid)}>{pct}%</div>
-        <div className="min-w-0">
-          <p className="text-[10px] font-bold tracking-[0.18em] text-muted-fg uppercase">Cómo entrenar hoy</p>
-          <p className={cn("font-display text-[24px] leading-none font-extrabold uppercase", t.text)}>
-            {z.name} · {z.short}
-          </p>
-        </div>
-      </div>
-      <div className="px-4 pt-3 pb-2">
-        <ZoneBar pct={pct} />
-        {!hasMaxes && !preview ? (
-          <Link href="/app/progreso#pesos" className="mt-3 flex items-center gap-2 rounded-lg border border-dashed border-accent/50 px-3 py-2 text-[13px] font-semibold text-accent">
-            <Gauge size={16} className="shrink-0" aria-hidden /> Cargá tus pesos del mes y te calculamos los kilos →
-          </Link>
-        ) : null}
-      </div>
-      <details className="border-t border-border px-4 py-2.5">
-        <summary className="flex w-fit cursor-pointer items-center gap-1.5 font-condensed text-[13px] font-bold tracking-[0.08em] text-accent uppercase">
-          <CircleHelp size={16} aria-hidden /> ¿Cómo funciona el %?
+      <details className="group">
+        <summary className={cn("flex cursor-pointer list-none items-center gap-3 px-3 py-2.5 [&::-webkit-details-marker]:hidden", t.soft)}>
+          <span className={cn("notch grid h-11 min-w-14 shrink-0 place-items-center rounded-md px-2 font-display text-[24px] leading-none font-black text-white", t.solid)}>{pct}%</span>
+          <span className="min-w-0 flex-1">
+            <span className={cn("block font-display text-[23px] leading-none font-extrabold uppercase", t.text)}>{z.name}</span>
+            <span className="mt-1 block text-[14px] text-muted-fg">{z.short}</span>
+          </span>
+          <CircleHelp size={22} className={t.text} aria-label="¿Cómo funciona el %?" />
         </summary>
-        <div className="mt-3 space-y-4 text-sm">
+        <div className="space-y-4 px-4 py-4 text-[15px]">
+          <ZoneBar pct={pct} />
           <p>{z.feel}</p>
           <p className="flex gap-2 font-medium">
             <Gauge size={18} className="mt-0.5 shrink-0 text-accent" />
@@ -92,6 +81,11 @@ export function IntensityCard({ pct, maxes, hasOwn = false, preview = false }: {
           </p>
         </div>
       </details>
+      {!hasMaxes && !preview ? (
+        <Link href="/app/progreso#pesos" className="flex items-center gap-2 border-t border-border px-4 py-3 text-[15px] font-semibold text-accent">
+          <Gauge size={18} className="shrink-0" aria-hidden /> Cargá tus pesos del mes y te calculamos los kilos
+        </Link>
+      ) : null}
     </section>
   );
 }

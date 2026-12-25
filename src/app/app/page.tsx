@@ -15,6 +15,7 @@ import { newlyUnlocked, tournamentWeeks } from "@/lib/streak";
 import { WeekGap, type GapDay, type GapWeek } from "@/components/session/week-gap";
 import { SessionExtras } from "@/components/session/session-extras";
 import type { Progress } from "@/components/progress/progress-view";
+import { coverOf } from "@/lib/covers";
 import { ExpressCard } from "@/components/express/express-card";
 import { Stars } from "@/components/stars";
 import { PushToggle } from "@/components/push-toggle";
@@ -37,7 +38,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
   const lookBack = addDays(today, -UNMARKED_DAYS);
   const [progress, { data: express }, { data: injuries }, { data: upcoming }, { data: weekEvents }, { data: nextComp }, { data: kits }, { data: lastWeek }, { data: recentComps }] = await Promise.all([
     loadProgress(supabase, athlete, { justClosed: listo && closedId ? closedId : undefined }),
-    supabase.from("workouts").select("express").eq("org_id", athlete.org_id).not("express", "is", null),
+    supabase.from("workouts").select("express, workout_items(sort_order, exercises(video_url))").eq("org_id", athlete.org_id).not("express", "is", null).order("sort_order"),
     supabase.from("injuries").select("id, body_area, status").eq("athlete_id", athlete.id).neq("status", "resuelta"),
     supabase
       .from("scheduled_workouts")
@@ -213,12 +214,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
                 ) : (
                   <>
                     <span className="block font-display text-[32px] font-extrabold text-accent italic tabular-nums">{daysToComp}</span>
-                    <span className="block text-[10px] font-bold tracking-wider uppercase">{daysToComp === 1 ? "día" : "días"}</span>
+                    <span className="block text-[13px] leading-none font-bold">{daysToComp === 1 ? "día" : "días"}</span>
                   </>
                 )}
               </Ring>
               <Stars value={nextComp.importance} size={13} className="mt-1.5" />
-              <span className="mt-1 flex w-full min-w-0 items-center justify-center gap-1 text-[13px] leading-tight font-semibold">
+              <span className="mt-1 flex w-full min-w-0 items-center justify-center gap-1 text-[14px] leading-tight font-semibold">
                 <Trophy size={13} className="shrink-0 text-accent" aria-hidden />
                 <span className="truncate">{nextComp.title}</span>
               </span>
@@ -257,7 +258,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
             {f.week.done} de {f.week.total} {f.week.total === 1 ? "entrenamiento" : "entrenamientos"}
           </span>
           <span className={`flex w-full min-w-0 flex-col ${compInKit ? "items-start" : "items-center"}`}>
-          <span className={`mt-1 text-[11px] leading-tight font-bold tracking-wide uppercase ${f.week.state === "lit" ? "text-success" : "text-muted-fg"}`}>
+          <span className={`mt-1 text-[14px] leading-tight font-bold ${f.week.state === "lit" ? "text-success" : "text-muted-fg"}`}>
             {f.week.state === "lit" ? "¡Semana cumplida!" : f.week.left ? (f.week.left === 1 ? "Falta 1" : `Faltan ${f.week.left}`) : "Tu semana"}
           </span>
           <span className="mt-2 grid w-full grid-cols-7 gap-1 text-center">
@@ -265,7 +266,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
               const ev = weekEvents?.some((e) => e.start_date <= d.date && e.end_date >= d.date && e.kind === "torneo");
               return (
                 <span key={d.v} title={`${d.label} ${d.day}${d.done ? " · hecho" : d.sessions.length && d.date < today ? (f.week.torneo ? " · semana de torneo, registrar es opcional" : " · no hecho") : d.sessions.length ? " · entrenamiento" : ""}`}>
-                  <span className={`block text-[9px] font-bold ${d.today ? "text-accent" : "text-muted-fg"}`}>{d.label.slice(0, 1)}</span>
+                  <span className={`block text-[12px] font-bold ${d.today ? "text-accent" : "text-muted-fg"}`}>{d.label.slice(0, 1)}</span>
                   <span
                     className={`mt-0.5 block h-3.5 -skew-x-[12deg] rounded-[2px] ${
                       d.done ? "bg-success" : d.today && d.sessions.length ? "bg-[#0b0b0b] dark:bg-white" : d.sessions.length && d.date < today ? (f.week.torneo ? "bg-muted-fg/30" : "bg-accent") : d.sessions.length ? "bg-accent/30" : ev ? "bg-amber-400" : "bg-muted"
@@ -280,7 +281,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
         )}
       </div>
 
-      <ExpressCard types={new Set((express ?? []).map((e) => e.express!))} />
+      <ExpressCard covers={new Map([...(express ?? [])].reverse().map((e) => [e.express!, coverOf(e.workout_items)]))} />
 
       <div className={`grid gap-3 ${liftsDone ? "grid-cols-1" : "grid-cols-2"}`}>
         {!liftsDone ? (
