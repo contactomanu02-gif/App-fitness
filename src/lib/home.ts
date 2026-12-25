@@ -10,7 +10,10 @@ export function homeOf(roles: string[]): Home {
   return "/bienvenida";
 }
 
-/** Consulta mínima (solo el rol). Devuelve null si la base no respondió. */
+/**
+ * Consulta mínima (solo el rol). Devuelve null si la base no respondió.
+ * Un alumno archivado también sale con /app: esa pantalla lo manda a /pausada.
+ */
 export async function loadHome(supabase: SupabaseClient<Database>, userId: string): Promise<Home | null> {
   const { data, error } = await supabase.from("memberships").select("role").eq("user_id", userId);
   return error ? null : homeOf(data.map((m) => m.role));

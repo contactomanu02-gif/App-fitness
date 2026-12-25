@@ -43,5 +43,14 @@
     "vitest": "^5.1.2",
     "wrangler": "^4.168.0"
   },
-  "packageManager": "pnpm@10.28.0"
+  "packageManager": "pnpm@10.28.0",
+  "pnpm": {
+    "overrides": {
+      "postcss@<8.5.23": "^8.5.23",
+      "cross-spawn@<7.1.1": "^7.1.1",
+      "ws@<8.23.0": "^8.23.0",
+      "terser@<5.51.3": "^5.51.3",
+      "minimatch@>=11.0.6 <11.0.10": "^11.0.10"
+    }
+  }
 }

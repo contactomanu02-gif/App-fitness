@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { admin, anon, newCoach, newUser } from "./helpers";
 
 describe("registro de alumnos con código", () => {
-  it("valida el código, no duplica, vincula la ficha existente y no deja entrar al staff", async () => {
+  it("valida el código, no duplica y no deja entrar al staff; la ficha ya cargada pide invitación", async () => {
     const coach = await newCoach("coach-join");
     const { data: org } = await admin.from("organizations").select("join_code").eq("id", coach.orgId).single();
     const code = org!.join_code as string;
@@ -19,6 +19,13 @@ describe("registro de alumnos con código", () => {
     await coach.client.from("athletes").insert({ org_id: coach.orgId, first_name: "Previo", email: u.email });
     const { error: bad } = await u.client.rpc("join_with_code", { p_code: "NOPE00", p_data: {} });
     expect(bad?.message).toContain("invalid_code");
+    // El código es de todos: no alcanza para quedarse con una ficha que ya cargó el entrenador.
+    const { error: preloaded } = await u.client.rpc("join_with_code", { p_code: code, p_data: { first_name: "Juan" } });
+    expect(preloaded?.message).toContain("needs_invitation");
+    const needs = async (email: string) => (await admin.rpc("join_needs_invitation", { p_code: code.toLowerCase(), p_email: email })).data;
+    expect(await needs(u.email.toUpperCase())).toBe(true);
+    expect(await needs("otro@test.local")).toBe(false);
+    await coach.client.from("athletes").delete().eq("org_id", coach.orgId);
     const { data: athId, error } = await u.client.rpc("join_with_code", {
       p_code: code,
       p_data: { first_name: "Juan", last_name: "Paz", height_cm: 180, training_days: ["lun"] },

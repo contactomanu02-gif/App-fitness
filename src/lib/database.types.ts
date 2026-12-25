@@ -1237,6 +1237,9 @@ isOneToOne: false
 "is_visible_schedule":
 { Args: { "p_athlete": string,"p_program": string }; Returns: boolean
                            },
+"join_needs_invitation":
+{ Args: { "p_code": string,"p_email": string }; Returns: boolean
+                           },
 "join_with_code":
 { Args: { "p_code": string,"p_competitions"?: Json,"p_data": Json,"p_injuries"?: Json,"p_sport_values"?: Json }; Returns: string
                            },

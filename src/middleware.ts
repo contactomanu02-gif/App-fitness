@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "@/lib/database.types";
 import { HOME_COOKIE, HOME_MAX_AGE, homeCookie, loadHome, readHomeCookie } from "@/lib/home";
 
-const PROTECTED = ["/panel", "/app", "/cuenta", "/bienvenida"];
+const PROTECTED = ["/panel", "/app", "/cuenta", "/bienvenida", "/pausada"];
 
 const FRESH = "private, no-cache, must-revalidate";
 const FIXED = /^\/($|acceso\/|recuperar$|actualizar-clave$|privacidad$|terminos$)/;
