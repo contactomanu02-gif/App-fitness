@@ -19,6 +19,8 @@ export const getSession = cache(async () => {
       .from("athletes")
       .select("*, organizations(name), sports!athletes_sport_id_fkey(id, name)")
       .eq("user_id", user.id)
+      // Si tuviera varias fichas, primero la activa.
+      .order("status")
       .order("created_at")
       .limit(1)
       .maybeSingle(),
@@ -44,17 +46,20 @@ export async function requireStaff() {
   return { ...s, org: s.staffOrg };
 }
 
-/** Exige un alumno vinculado. Devuelve su ficha (la primera, si tuviera varias). */
+/** Exige un alumno vinculado y activo. Devuelve su ficha (la primera, si tuviera varias). */
 export async function requireAthlete() {
   const s = await getSession();
   if (!s) redirect("/ingresar");
   const athlete = s.athlete;
   if (!athlete) redirect(s.staffOrg ? "/panel" : "/bienvenida");
+  // Archivado por su entrenador: no entra a la app hasta que lo reactiven.
+  if (athlete.status !== "active") redirect(s.staffOrg ? "/panel" : "/pausada");
   return { ...s, athlete };
 }
 
 export function homeFor(s: NonNullable<Awaited<ReturnType<typeof getSession>>>) {
   if (s.staffOrg) return "/panel";
+  if (s.athlete && s.athlete.status !== "active") return "/pausada";
   if (s.isAthlete) return "/app";
   return "/bienvenida";
 }

@@ -1,9 +1,12 @@
 import { test, expect, type Page } from "@playwright/test";
-import { admin } from "../tests/db/helpers";
+import { admin, setCoachSignup } from "../tests/db/helpers";
 import { fakePhones } from "./fixtures/phone";
 
 const phones = fakePhones(4558);
-test.beforeAll(() => phones.start());
+test.beforeAll(async () => {
+  await setCoachSignup(true);
+  await phones.start();
+});
 test.afterAll(() => phones.stop());
 
 const rnd = () => Math.random().toString(36).slice(2, 8);

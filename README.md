@@ -48,4 +48,5 @@ Reglas del service worker (`public/sw.js`), por Safari en iPhone:
 ## Variables de entorno
 
 Ver `.env.example`. `SUPABASE_SERVICE_ROLE_KEY` se usa solo en el servidor (crear la cuenta del alumno al aceptar una invitación).
-`COACH_SIGNUP_ENABLED=false` cierra el registro de nuevos entrenadores.
+`COACH_SIGNUP_ENABLED=false` cierra el registro de nuevos entrenadores. La base también lo exige: solo se pueden crear
+espacios si `app_secrets.coach_signup` es `true` (al publicar se copia de esa variable; sin la clave está cerrado).
