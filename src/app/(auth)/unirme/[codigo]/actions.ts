@@ -16,6 +16,7 @@ const accountSchema = z.object({
 function joinError(msg?: string) {
   if (msg?.includes("already_member")) return "Ya estás registrado con este entrenador. Ingresá con tu email y contraseña.";
   if (msg?.includes("is_staff")) return "Esta cuenta es de entrenador. Para registrarte como alumno usá otro email.";
+  if (msg?.includes("needs_invitation")) return "Tu entrenador ya te cargó con este email. Pedile que te mande por WhatsApp tu enlace personal para entrar.";
   if (msg?.includes("invalid_code")) return "El código ya no es válido. Pedile a tu entrenador el enlace nuevo.";
   return "No pudimos completar el registro. Probá de nuevo.";
 }
@@ -30,7 +31,11 @@ export async function checkAccount(code: string, email: string, password: string
   const acc = accountSchema.safeParse({ email, password });
   if (!acc.success) return { error: acc.error.issues[0].message };
   const admin = createAdminClient();
-  const { data: exists } = await admin.rpc("email_has_account", { p_email: acc.data.email });
+  const [{ data: exists }, { data: preloaded }] = await Promise.all([
+    admin.rpc("email_has_account", { p_email: acc.data.email }),
+    admin.rpc("join_needs_invitation", { p_code: code, p_email: acc.data.email }),
+  ]);
+  if (preloaded) return { error: joinError("needs_invitation") };
   if (!exists) return undefined;
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email: acc.data.email, password: acc.data.password });
@@ -94,6 +99,8 @@ export async function registerAthlete(code: string, _: JoinState, form: FormData
     if (form.get("password") !== form.get("confirm")) return { error: "Las contraseñas no coinciden.", step: 1 };
     // El código lo da el entrenador, así que la cuenta se crea confirmada (sin esperar un email).
     const admin = createAdminClient();
+    const { data: preloaded } = await admin.rpc("join_needs_invitation", { p_code: code, p_email: acc.data.email });
+    if (preloaded) return { error: joinError("needs_invitation"), step: 1 };
     const { error: createErr } = await admin.auth.admin.createUser({
       email: acc.data.email,
       password: acc.data.password,

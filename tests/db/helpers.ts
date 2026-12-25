@@ -39,7 +39,14 @@ export async function newUser(name: string) {
   return { id: data.user!.id, email, client };
 }
 
+/** El registro de entrenadores está cerrado salvo que la base diga lo contrario (create_organization). */
+export async function setCoachSignup(open: boolean) {
+  const { error } = await admin.from("app_secrets").upsert({ key: "coach_signup", value: String(open) });
+  if (error) throw error;
+}
+
 export async function newCoach(name: string) {
+  await setCoachSignup(true);
   const u = await newUser(name);
   const { data: orgId, error } = await u.client.rpc("create_organization", { p_name: `Espacio ${name}` });
   if (error) throw error;

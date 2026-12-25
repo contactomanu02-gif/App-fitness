@@ -122,6 +122,14 @@ jobs:
           curl -sf -X POST "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/database/query" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -d "$q" > /dev/null \
             || echo "::warning::No se pudo actualizar la dirección de los avisos."
+      - name: Registro de entrenadores en la base (igual que COACH_SIGNUP_ENABLED; por defecto cerrado)
+        if: steps.cf.outputs.ready == 'true'
+        run: |
+          open=${{ vars.COACH_SIGNUP_ENABLED == 'true' && 'true' || 'false' }}
+          q=$(jq -n --arg v "$open" '{query: ("insert into public.app_secrets (key, value) values (\u0027coach_signup\u0027, \u0027" + $v + "\u0027) on conflict (key) do update set value = excluded.value;")}')
+          curl -sf -X POST "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -d "$q" > /dev/null \
+            || echo "::warning::No se pudo actualizar el registro de entrenadores (sin la clave queda cerrado)."
       - name: Comprobar que la app responde
         if: steps.cf.outputs.ready == 'true'
         run: |

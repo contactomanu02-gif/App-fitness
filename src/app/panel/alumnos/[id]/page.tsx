@@ -398,7 +398,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             {archived ? (
               <ConfirmAction
                 label="Reactivar alumno"
-                question="¿Volver a activarlo?"
+                question="Vuelve a tu lista de activos y puede entrar a la app con su cuenta de siempre. ¿Reactivar?"
                 confirmLabel="Reactivar"
                 confirmVariant="primary"
                 onConfirm={setAthleteStatus.bind(null, id, "active")}
@@ -406,7 +406,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             ) : (
               <ConfirmAction
                 label="Archivar alumno"
-                question="Deja de aparecer en tu lista de activos. ¿Archivar?"
+                question="Deja de aparecer en tu lista de activos y no puede entrar a la app hasta que lo reactives. No se borra nada. ¿Archivar?"
                 confirmLabel="Archivar"
                 confirmVariant="primary"
                 onConfirm={setAthleteStatus.bind(null, id, "archived")}

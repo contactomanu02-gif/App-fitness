@@ -18,7 +18,19 @@ try {
   writeFileSync("public/version.json", JSON.stringify({ version: APP_VERSION }) + "\n");
 } catch {}
 
+// Protecciones del navegador para las páginas. Los archivos fijos llevan las mismas en public/_headers.
+const SECURITY_HEADERS = [
+  { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  // YouTube necesita saber de qué sitio viene el video: no usar "no-referrer".
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Strict-Transport-Security", value: "max-age=31536000" },
+];
+
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  headers: async () => [{ source: "/:path*", headers: SECURITY_HEADERS }],
   env: { NEXT_PUBLIC_APP_VERSION: APP_VERSION },
   experimental: {
     // Navegación más rápida entre secciones:

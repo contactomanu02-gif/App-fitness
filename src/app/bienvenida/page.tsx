@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/session";
+import { getSession, homeFor } from "@/lib/session";
+import { AccountNotice } from "@/components/shell/account-notice";
 import { OnboardingForm } from "./onboarding-form";
 import { ThemeToggle } from "@/components/theme";
 
@@ -9,6 +10,14 @@ export default async function Page() {
   const s = await getSession();
   if (!s) redirect("/ingresar");
   if (s.staffOrg) redirect("/panel");
+  if (process.env.COACH_SIGNUP_ENABLED === "false") {
+    if (s.athlete) redirect(homeFor(s));
+    return (
+      <AccountNotice title="Tu cuenta no está vinculada">
+        Todavía no estás en la lista de ningún entrenador. Pedile a tu entrenador que te mande por WhatsApp el enlace para entrar.
+      </AccountNotice>
+    );
+  }
   const first = s.profile?.full_name?.split(" ")[0] ?? "";
 
   return (
