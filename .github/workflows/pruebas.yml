@@ -68,6 +68,7 @@ jobs:
       - name: Versión para Cloudflare
         run: |
           npx opennextjs-cloudflare build
+          npx opennextjs-cloudflare populateCache local
           cp .env.local .dev.vars
           echo "COACH_SIGNUP_ENABLED=true" >> .dev.vars
       - name: App instalada en iPhone y Android (service worker + redirecciones)
@@ -75,6 +76,8 @@ jobs:
           npx wrangler dev --port 8787 --ip 127.0.0.1 > /tmp/wrangler.log 2>&1 &
           for i in $(seq 90); do curl -sf -o /dev/null http://localhost:8787/ingresar && break; sleep 1; done
           BASE_URL=http://localhost:8787 npx playwright test --config e2e-pwa/playwright.config.ts --trace off
+          # Pantallas fijas y apertura directa: se comportan distinto en Cloudflare que en «next start».
+          BASE_URL=http://localhost:8787 npx playwright test e2e/entrada.spec.ts e2e/accesos.spec.ts --trace off
       - name: Registro del servidor (si algo falló)
         if: failure()
         run: tail -n 80 /tmp/wrangler.log /tmp/next.log 2>/dev/null || true
