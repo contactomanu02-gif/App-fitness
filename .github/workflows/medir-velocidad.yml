@@ -1,0 +1,19 @@
+# Temporal: solo lee mediciones de Cloudflare (cantidades y rutas, sin nombres). Se borra al terminar.
+name: Medir velocidad (temporal)
+on:
+  push:
+    branches: [claude/project-thread-8o74hr]
+    paths: [.github/workflows/medir-velocidad.yml, scripts/medir-velocidad.py]
+permissions:
+  contents: read
+jobs:
+  medir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || 'f68bc8e18b4a1b34a419652c4c64dcc8' }}
+          APP_URL: https://app.fitness-approach-app.workers.dev
+        run: python3 scripts/medir-velocidad.py
