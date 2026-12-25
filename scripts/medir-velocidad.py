@@ -11,38 +11,44 @@ def gql(dims,days,off=0,limit=2000):
     try: return r["data"]["viewer"]["accounts"][0]["workersInvocationsAdaptive"]
     except Exception: print("GQL error",json.dumps(r)[:600]); return []
 f=lambda r:" ".join("%s=%.1f"%(k,v/1000) for k,v in r["quantiles"].items() if v is not None)
-for off in (0,7,14,21):
-    print("== semana hace",off,"dias")
-    for r in gql("status",7,off): print(r["dimensions"]["status"],r["sum"],f(r))
-print("== por dia")
-for r in sorted(gql("date status",28),key=lambda r:(r["dimensions"]["date"],r["dimensions"]["status"])): print(r["dimensions"]["date"],r["dimensions"]["status"],r["sum"]["requests"],f(r))
-print("== horas con cortes")
-for r in gql("datetimeHour status",28):
-    if r["dimensions"]["status"]!="success" and r["dimensions"]["status"]!="clientDisconnected": print(r["dimensions"],r["sum"]["requests"],f(r))
-print("== telemetria por ruta")
+
+def tq(b): return post(f"https://api.cloudflare.com/client/v4/accounts/{A}/workers/observability/telemetry/query",b)
+ms=lambda d:int(d.timestamp()*1000)
+print("== ventanas de 6 h")
+allx=[]
+for h in range(0,24*7,6):
+    e=now-D.timedelta(hours=h);s=e-D.timedelta(hours=6)
+    r=tq({"queryId":"m","timeframe":{"from":ms(s),"to":ms(e)},"view":"events","limit":100,"parameters":{"datasets":["cloudflare-workers"],"filters":[],"filterCombination":"and"}})
+    res=r.get("result") or {};ev=(res.get("events") or {}).get("events") or [];allx+=ev
+    print(h,len(ev),"count",(res.get("events") or {}).get("count"),"keys",list(res)[:8],str(r.get("errors"))[:150],str(r.get("b"))[:200] if "b" in r else "")
+print("claves ejemplo",[sorted((x.get("$workers") or {}).keys()) for x in allx[:2]], [sorted(x.keys()) for x in allx[:2]])
 norm=lambda p:re.sub(r"[0-9a-f]{8}-[0-9a-f-]{27,}","[id]",re.sub(r"/(unirme|invitacion)/[^/?]+",r"/\1/[x]",p or "?")).split("?")[0]
-g=collections.defaultdict(list);seen=set();shown=False
-for h in range(0,24*7,3):
-    e=now-D.timedelta(hours=h);s=e-D.timedelta(hours=3)
-    r=post(f"https://api.cloudflare.com/client/v4/accounts/{A}/workers/observability/telemetry/query",{"queryId":"m","timeframe":{"from":int(s.timestamp()*1000),"to":int(e.timestamp()*1000)},"view":"events","limit":2000,"parameters":{"datasets":["cloudflare-workers"],"filters":[],"filterCombination":"and"}})
-    ev=((r.get("result") or {}).get("events") or {}).get("events") or []
-    if not ev and not shown: print("sin eventos:",json.dumps(r)[:400]); shown=True
-    for x in ev:
-        w=x.get("$workers") or {};rq=(w.get("event") or {}).get("request") or {}
-        i=w.get("requestId")
-        if not rq or i in seen or w.get("cpuTimeMs") is None: continue
-        seen.add(i)
-        hd=rq.get("headers") or {}
-        p=rq.get("path") or re.sub(r"https?://[^/]+","",rq.get("url") or "")
-        k="PREF" if hd.get("next-router-prefetch") else "RSC" if (hd.get("rsc") or "_rsc" in str(rq.get("search"))) else rq.get("method")
-        g[(norm(p),k)].append((w["cpuTimeMs"],w.get("wallTimeMs") or 0,w.get("outcome")))
-q=lambda l,p:sorted(l)[min(len(l)-1,int(len(l)*p))]
-tot=sum(c for v in g.values() for c,_,_ in v) or 1
-print("eventos",len(seen),"cpu total ms",tot)
-for (p,k),v in sorted(g.items(),key=lambda i:-sum(c for c,_,_ in i[1]))[:70]:
-    c=[x[0] for x in v];w=[x[1] for x in v]
-    print(f"{p:52} {k:5} n={len(v):4} cpu%={100*sum(c)/tot:4.1f} p50={q(c,.5)} p90={q(c,.9)} max={max(c)} wall50={q(w,.5)} wall90={q(w,.9)} cortes={sum(x[2]!='ok' for x in v)}")
-print("== pedidos publicos desde afuera")
-for p in ("/","/ingresar","/acceso/alumno","/version.json","/sw.js","/icons/icon-192.png"):
-    o=[subprocess.run(["curl","-s","-o","/dev/null","--compressed","-w","%{http_code} ttfb=%{time_starttransfer} size=%{size_download}",U+p],capture_output=True,text=True).stdout for _ in range(3)]
-    print(p,o)
+g=collections.defaultdict(list);seen=set()
+for x in allx:
+    w=x.get("$workers") or {};rq=(w.get("event") or {}).get("request") or {}
+    if w.get("cpuTimeMs") is None or w.get("requestId") in seen: continue
+    seen.add(w.get("requestId"))
+    p=rq.get("path") or re.sub(r"https?://[^/]+","",rq.get("url") or "") or (x.get("$metadata") or {}).get("trigger") or "?"
+    g[norm(p)].append((w["cpuTimeMs"],w.get("wallTimeMs") or 0))
+for p,v in sorted(g.items(),key=lambda i:-sum(c for c,_ in i[1])): print(p,"n",len(v),"cpu",sorted(c for c,_ in v)[:40],"wall",sorted(w for _,w in v)[:40])
+print("== calculos por ruta")
+C=lambda op,k:{"operator":op,"key":k,"keyType":"number","alias":op+k[-9:]}
+r=tq({"queryId":"c","timeframe":{"from":ms(now-D.timedelta(days=6)),"to":ms(now)},"view":"calculations","limit":60,"parameters":{"datasets":["cloudflare-workers"],"filters":[],"filterCombination":"and","calculations":[{"operator":"count","alias":"n"},C("median","$workers.cpuTimeMs"),C("p90","$workers.cpuTimeMs"),C("median","$workers.wallTimeMs"),C("p90","$workers.wallTimeMs")],"groupBys":[{"type":"string","value":"$workers.event.request.path"}]}})
+cs=(r.get("result") or {}).get("calculations")
+if not cs: print(json.dumps(r)[:900])
+else:
+    t=collections.defaultdict(dict)
+    for c in cs:
+        for a in c.get("aggregates") or []: 
+            k=norm(str((a.get("groups") or [{}])[0].get("value")));t[k].setdefault(c.get("alias"),[]).append(a.get("value"))
+    for k,v in t.items(): print(k,{a:b[:6] for a,b in v.items()})
+print("== ubicacion y claves")
+for p in ("/ingresar","/ingresar","/version.json"):
+    o=subprocess.run(["curl","-sI",U+p],capture_output=True,text=True).stdout
+    print(p,[l for l in o.splitlines() if re.match(r"(cf-|server-timing|cache-control|x-)",l,re.I)])
+j=post(f"https://api.cloudflare.com/client/v4/graphql",{"query":"{__typename}"});
+r=urllib.request.Request(f"https://api.cloudflare.com/client/v4/accounts/{A}/workers/services/app",headers={"Authorization":"Bearer "+T})
+try:
+    d=json.load(urllib.request.urlopen(r))["result"]["default_environment"]["script"];print({k:d.get(k) for k in ("placement_mode","placement_status","placement","last_deployed_from","usage_model","compatibility_date")})
+except Exception as e: print("servicio",e)
+print("jwks",[k.get("alg") for k in json.load(urllib.request.urlopen("https://jixprysxcuyzpvreohgi.supabase.co/auth/v1/.well-known/jwks.json")).get("keys",[])])
