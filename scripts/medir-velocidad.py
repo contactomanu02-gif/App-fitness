@@ -23,7 +23,7 @@ def win(h):
     return ((r.get("result") or {}).get("events") or {}).get("events") or []
 with ThreadPoolExecutor(4) as ex: allx=[x for l in ex.map(win,range(0,24*7,3)) for x in l]
 q=lambda l,p:sorted(l)[min(len(l)-1,int(len(l)*p))]
-g=collections.defaultdict(list);seen=set();last={}
+g=collections.defaultdict(list);seen=set();last={};uas=collections.Counter();uap=collections.Counter()
 for x in sorted(allx,key=lambda x:x.get("timestamp") or 0):
     w=x.get("$workers") or {};m=x.get("$metadata") or {};i=m.get("requestId") or m.get("id")
     if w.get("cpuTimeMs") is None or i in seen: continue
@@ -31,14 +31,22 @@ for x in sorted(allx,key=lambda x:x.get("timestamp") or 0):
     p=rq.get("path") or re.sub(r"https?://[^/]+","",rq.get("url") or "") or m.get("trigger") or "?"
     k="PREF" if hd.get("next-router-prefetch") else "RSC" if hd.get("rsc") else rq.get("method") or "?"
     col=(rq.get("cf") or {}).get("colo")
+    ua=hd.get("user-agent") or "?";kind=("curl" if "curl" in ua else "playwright/headless" if re.search("Headless|Playwright",ua) else "bot" if re.search(r"bot|spider|crawl|python|Go-http|node|scan",ua,re.I) else "pg_net" if "pg_net" in ua else "iphone" if "iPhone" in ua else "android" if "Android" in ua else "mac/win" if re.search("Macintosh|Windows|Linux",ua) else ua[:20])
+    us=col in ("IAD","SEA","DFW","ATL","PDX","LAX","ORD","SJC","PHX","DEN","IAH","MIA","EWR","CMH","BOS","SLC","MSP","DTW","CLT","SFO","MCI","OMA","SAT","AUS")
+    uas[(kind,"EEUU" if us else "otros")]+=1
+    if norm(p) in ("/","/ingresar","/acceso/alumno"): uap[(norm(p),kind,"EEUU" if us else "otros")]+=1
     t=x.get("timestamp") or 0;gap=(t-last.get("t",0))/60000;last["t"]=t
-    g[(norm(p),k)].append((w["cpuTimeMs"],w.get("wallTimeMs") or 0,gap,col))
+    g[(norm(p),k)].append((w["cpuTimeMs"],w.get("wallTimeMs") or 0,gap,col,us or kind in ("curl","bot","playwright/headless","pg_net")))
 al=[v for l in g.values() for v in l];tot=sum(v[0] for v in al)
 print("== pedidos",len(al),"eventos",len(allx),"cpu ms",tot)
 for lo,hi in ((0,.1),(.1,1),(1,5),(5,30),(30,1e9)):
     l=[v for v in al if lo<=v[2]<hi]
     if l: print("pausa previa min",lo,hi,"n",len(l),"cpu50",q([v[0] for v in l],.5),"cpu90",q([v[0] for v in l],.9),"wall50",q([v[1] for v in l],.5),"wall90",q([v[1] for v in l],.9))
 print("colos",collections.Counter(v[3] for v in al).most_common(8))
+for lab,f2 in (('GitHub/curl/bots',lambda v:v[4]),('personas',lambda v:not v[4])):
+    l=[v for v in al if f2(v)];print(lab,len(l),'cpu%',round(100*sum(v[0] for v in l)/tot,1),'cpu50',q([v[0] for v in l],.5),'cpu90',q([v[0] for v in l],.9),'wall50',q([v[1] for v in l],.5),'wall90',q([v[1] for v in l],.9))
+print('agentes',uas.most_common(14))
+print('entrada por agente',uap.most_common(24))
 for (p,k),v in sorted(g.items(),key=lambda i:-sum(c[0] for c in i[1]))[:60]:
     c=[x[0] for x in v];w=[x[1] for x in v]
     print(f"{p:46} {k:4} n={len(v):4} cpu%={100*sum(c)/tot:4.1f} cpu25={q(c,.25)} 50={q(c,.5)} 90={q(c,.9)} wall50={q(w,.5)} 90={q(w,.9)}")
