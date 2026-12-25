@@ -47,6 +47,7 @@ for lab,f2 in (('GitHub/curl/bots',lambda v:v[4]),('personas',lambda v:not v[4])
     l=[v for v in al if f2(v)];print(lab,len(l),'cpu%',round(100*sum(v[0] for v in l)/tot,1),'cpu50',q([v[0] for v in l],.5),'cpu90',q([v[0] for v in l],.9),'wall50',q([v[1] for v in l],.5),'wall90',q([v[1] for v in l],.9))
 print('agentes',uas.most_common(14))
 print('entrada por agente',uap.most_common(24))
-for (p,k),v in sorted(g.items(),key=lambda i:-sum(c[0] for c in i[1]))[:60]:
+for (p,k),v in sorted([(a,[x for x in b if not x[4]]) for a,b in g.items() if any(not x[4] for x in b)],key=lambda i:-sum(c[0] for c in i[1]))[:22]:
     c=[x[0] for x in v];w=[x[1] for x in v]
-    print(f"{p:46} {k:4} n={len(v):4} cpu%={100*sum(c)/tot:4.1f} cpu25={q(c,.25)} 50={q(c,.5)} 90={q(c,.9)} wall50={q(w,.5)} 90={q(w,.9)}")
+    fr=sum(x>=120 for x in c)
+    print(f"frio={fr} {p:46} {k:4} n={len(v):4} cpu%={100*sum(c)/tot:4.1f} cpu25={q(c,.25)} 50={q(c,.5)} 90={q(c,.9)} wall50={q(w,.5)} 90={q(w,.9)}")
