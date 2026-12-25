@@ -14,41 +14,31 @@ f=lambda r:" ".join("%s=%.1f"%(k,v/1000) for k,v in r["quantiles"].items() if v 
 
 def tq(b): return post(f"https://api.cloudflare.com/client/v4/accounts/{A}/workers/observability/telemetry/query",b)
 ms=lambda d:int(d.timestamp()*1000)
-print("== ventanas de 6 h")
-allx=[]
-for h in range(0,24*7,6):
-    e=now-D.timedelta(hours=h);s=e-D.timedelta(hours=6)
-    r=tq({"queryId":"m","timeframe":{"from":ms(s),"to":ms(e)},"view":"events","limit":100,"parameters":{"datasets":["cloudflare-workers"],"filters":[],"filterCombination":"and"}})
-    res=r.get("result") or {};ev=(res.get("events") or {}).get("events") or [];allx+=ev
-    print(h,len(ev),"count",(res.get("events") or {}).get("count"),"keys",list(res)[:8],str(r.get("errors"))[:150],str(r.get("b"))[:200] if "b" in r else "")
-print("claves ejemplo",[sorted((x.get("$workers") or {}).keys()) for x in allx[:2]], [sorted(x.keys()) for x in allx[:2]])
+
+from concurrent.futures import ThreadPoolExecutor
 norm=lambda p:re.sub(r"[0-9a-f]{8}-[0-9a-f-]{27,}","[id]",re.sub(r"/(unirme|invitacion)/[^/?]+",r"/\1/[x]",p or "?")).split("?")[0]
-g=collections.defaultdict(list);seen=set()
-for x in allx:
-    w=x.get("$workers") or {};rq=(w.get("event") or {}).get("request") or {}
-    if w.get("cpuTimeMs") is None or w.get("requestId") in seen: continue
-    seen.add(w.get("requestId"))
-    p=rq.get("path") or re.sub(r"https?://[^/]+","",rq.get("url") or "") or (x.get("$metadata") or {}).get("trigger") or "?"
-    g[norm(p)].append((w["cpuTimeMs"],w.get("wallTimeMs") or 0))
-for p,v in sorted(g.items(),key=lambda i:-sum(c for c,_ in i[1])): print(p,"n",len(v),"cpu",sorted(c for c,_ in v)[:40],"wall",sorted(w for _,w in v)[:40])
-print("== calculos por ruta")
-C=lambda op,k:{"operator":op,"key":k,"keyType":"number","alias":op+k[-9:]}
-r=tq({"queryId":"c","timeframe":{"from":ms(now-D.timedelta(days=6)),"to":ms(now)},"view":"calculations","limit":60,"parameters":{"datasets":["cloudflare-workers"],"filters":[],"filterCombination":"and","calculations":[{"operator":"count","alias":"n"},C("median","$workers.cpuTimeMs"),C("p90","$workers.cpuTimeMs"),C("median","$workers.wallTimeMs"),C("p90","$workers.wallTimeMs")],"groupBys":[{"type":"string","value":"$workers.event.request.path"}]}})
-cs=(r.get("result") or {}).get("calculations")
-if not cs: print(json.dumps(r)[:900])
-else:
-    t=collections.defaultdict(dict)
-    for c in cs:
-        for a in c.get("aggregates") or []: 
-            k=norm(str((a.get("groups") or [{}])[0].get("value")));t[k].setdefault(c.get("alias"),[]).append(a.get("value"))
-    for k,v in t.items(): print(k,{a:b[:6] for a,b in v.items()})
-print("== ubicacion y claves")
-for p in ("/ingresar","/ingresar","/version.json"):
-    o=subprocess.run(["curl","-sI",U+p],capture_output=True,text=True).stdout
-    print(p,[l for l in o.splitlines() if re.match(r"(cf-|server-timing|cache-control|x-)",l,re.I)])
-j=post(f"https://api.cloudflare.com/client/v4/graphql",{"query":"{__typename}"});
-r=urllib.request.Request(f"https://api.cloudflare.com/client/v4/accounts/{A}/workers/services/app",headers={"Authorization":"Bearer "+T})
-try:
-    d=json.load(urllib.request.urlopen(r))["result"]["default_environment"]["script"];print({k:d.get(k) for k in ("placement_mode","placement_status","placement","last_deployed_from","usage_model","compatibility_date")})
-except Exception as e: print("servicio",e)
-print("jwks",[k.get("alg") for k in json.load(urllib.request.urlopen("https://jixprysxcuyzpvreohgi.supabase.co/auth/v1/.well-known/jwks.json")).get("keys",[])])
+def win(h):
+    e=now-D.timedelta(hours=h);s=e-D.timedelta(hours=3)
+    r=tq({"queryId":"m","timeframe":{"from":ms(s),"to":ms(e)},"view":"events","limit":1000,"parameters":{"datasets":["cloudflare-workers"],"filters":[],"filterCombination":"and"}})
+    return ((r.get("result") or {}).get("events") or {}).get("events") or []
+with ThreadPoolExecutor(4) as ex: allx=[x for l in ex.map(win,range(0,24*7,3)) for x in l]
+q=lambda l,p:sorted(l)[min(len(l)-1,int(len(l)*p))]
+g=collections.defaultdict(list);seen=set();last={}
+for x in sorted(allx,key=lambda x:x.get("timestamp") or 0):
+    w=x.get("$workers") or {};m=x.get("$metadata") or {};i=m.get("requestId") or m.get("id")
+    if w.get("cpuTimeMs") is None or i in seen: continue
+    seen.add(i);rq=(w.get("event") or {}).get("request") or {};hd={k.lower():v for k,v in (rq.get("headers") or {}).items()}
+    p=rq.get("path") or re.sub(r"https?://[^/]+","",rq.get("url") or "") or m.get("trigger") or "?"
+    k="PREF" if hd.get("next-router-prefetch") else "RSC" if hd.get("rsc") else rq.get("method") or "?"
+    col=(rq.get("cf") or {}).get("colo")
+    t=x.get("timestamp") or 0;gap=(t-last.get("t",0))/60000;last["t"]=t
+    g[(norm(p),k)].append((w["cpuTimeMs"],w.get("wallTimeMs") or 0,gap,col))
+al=[v for l in g.values() for v in l];tot=sum(v[0] for v in al)
+print("== pedidos",len(al),"eventos",len(allx),"cpu ms",tot)
+for lo,hi in ((0,.1),(.1,1),(1,5),(5,30),(30,1e9)):
+    l=[v for v in al if lo<=v[2]<hi]
+    if l: print("pausa previa min",lo,hi,"n",len(l),"cpu50",q([v[0] for v in l],.5),"cpu90",q([v[0] for v in l],.9),"wall50",q([v[1] for v in l],.5),"wall90",q([v[1] for v in l],.9))
+print("colos",collections.Counter(v[3] for v in al).most_common(8))
+for (p,k),v in sorted(g.items(),key=lambda i:-sum(c[0] for c in i[1]))[:60]:
+    c=[x[0] for x in v];w=[x[1] for x in v]
+    print(f"{p:46} {k:4} n={len(v):4} cpu%={100*sum(c)/tot:4.1f} cpu25={q(c,.25)} 50={q(c,.5)} 90={q(c,.9)} wall50={q(w,.5)} 90={q(w,.9)}")
