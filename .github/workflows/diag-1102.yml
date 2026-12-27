@@ -1,0 +1,21 @@
+# TEMPORAL: cuándo fueron los cortes 1102 de la semana (solo cantidades por hora). Se borra después.
+name: Diag 1102
+on:
+  push:
+    branches: ["claude/diag-1102-*"]
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          T: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          A: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || 'f68bc8e18b4a1b34a419652c4c64dcc8' }}
+        run: |
+          d=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
+          q='query($a:String!,$d:Time!){viewer{accounts(filter:{accountTag:$a}){workersInvocationsAdaptive(limit:500,filter:{datetime_geq:$d,scriptName:"app"}){sum{requests} quantiles{cpuTimeP50 cpuTimeP99} dimensions{status datetimeHour}}}}}'
+          jq -n --arg q "$q" --arg a "$A" --arg d "$d" '{query:$q,variables:{a:$a,d:$d}}' > b.json
+          curl -sS https://api.cloudflare.com/client/v4/graphql -H "Authorization: Bearer $T" -H 'Content-Type: application/json' --data @b.json > r.json
+          echo "== Horas con cortes (UTC) =="
+          jq -r '[.data.viewer.accounts[0].workersInvocationsAdaptive[]] as $x | ($x | map(select(.dimensions.status=="exceededResources")) | sort_by(.dimensions.datetimeHour)[] | .dimensions.datetimeHour as $h | "\($h) cortes=\(.sum.requests) total_hora=\([$x[] | select(.dimensions.datetimeHour==$h) | .sum.requests] | add)")' r.json
+          echo "== Mediana de CPU (ms) por día, pedidos OK =="
+          jq -r '[.data.viewer.accounts[0].workersInvocationsAdaptive[] | select(.dimensions.status=="success")] | group_by(.dimensions.datetimeHour[0:10]) | .[] | "\(.[0].dimensions.datetimeHour[0:10]) pedidos=\(map(.sum.requests)|add) p50_ms~\((map(.quantiles.cpuTimeP50*.sum.requests)|add)/(map(.sum.requests)|add)/1000 | floor)"' r.json
