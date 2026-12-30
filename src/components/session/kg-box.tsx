@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /** Formulario de cierre de la sesión: los recuadros de kilos de cada ejercicio se mandan con él. */
 export const FINISH_FORM_ID = "cierre-sesion";
@@ -12,13 +12,24 @@ export const FINISH_FORM_ID = "cierre-sesion";
 export function KgBox({ scheduledId, itemId, name, initial, hint, perHand }: { scheduledId: string; itemId: string; name: string; initial: number | null; hint: string | null; perHand: boolean }) {
   const key = `kg:${scheduledId}:${itemId}`;
   const [kg, setKg] = useState(initial === null ? "" : String(initial).replace(".", ","));
+  const input = useRef<HTMLInputElement>(null);
+  const shown = useRef(kg);
   useEffect(() => {
     try {
+      // Con internet lento puede anotar antes de que termine de cargar la página: React no se entera
+      // de ese texto, así que se toma del recuadro y se guarda como si lo escribiera ahora.
+      const typed = input.current?.value ?? "";
+      if (typed.trim() && typed !== shown.current) {
+        setKg(typed);
+        localStorage.setItem(key, typed);
+        return;
+      }
       const saved = localStorage.getItem(key);
       if (saved && initial === null) setKg(saved);
     } catch {}
   }, [key, initial]);
   const change = (v: string) => {
+    shown.current = v;
     setKg(v);
     try {
       if (v.trim()) localStorage.setItem(key, v);
@@ -36,6 +47,7 @@ export function KgBox({ scheduledId, itemId, name, initial, hint, perHand }: { s
         {perHand ? <span className="block text-[10px] normal-case">c/mano</span> : null}
       </span>
       <input
+        ref={input}
         name={`kg_${itemId}`}
         form={FINISH_FORM_ID}
         inputMode="decimal"

@@ -73,6 +73,20 @@ test("kilos sugeridos automáticos: anota lo que usó y la próxima sesión se a
   // Si recarga la página, lo anotado sigue ahí
   await ap.reload();
   await expect(card("Prensa").getByLabel("Kilos en Prensa")).toHaveValue("100");
+  // Con internet lento: lo que anota antes de que termine de cargar la página también queda guardado
+  let go = () => {};
+  const loaded = new Promise<void>((r) => (go = r));
+  await ap.route("**/_next/static/chunks/**", async (r) => {
+    await loaded;
+    await r.continue();
+  });
+  await ap.reload({ waitUntil: "commit" });
+  await card("Sentadilla con barra").getByLabel("Kilos en Sentadilla con barra").fill("90,5");
+  go();
+  const draft = () => ap.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith("kg:")).map(([, v]) => v));
+  await expect.poll(draft).toContain("90,5");
+  await ap.unroute("**/_next/static/chunks/**");
+  await card("Sentadilla con barra").getByLabel("Kilos en Sentadilla con barra").fill("90");
   // Al cerrar la sesión se guarda todo junto
   const cerrar = ap.locator("#cerrar");
   await cerrar.getByText("Sí, lo hice completo").click();
