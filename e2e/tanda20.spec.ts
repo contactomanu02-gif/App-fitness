@@ -25,7 +25,7 @@ test("kilos sugeridos automáticos: anota lo que usó y la próxima sesión se a
   await st.auth.signInWithPassword({ email, password: PASSWORD });
   await st.rpc("accept_invitation", { p_token: token });
 
-  const names = ["Plancha", "Sentadilla con barra", "Prensa"];
+  const names = ["Plancha", "Sentadilla con barra", "Prensa", "Estocada lateral"];
   const { data: exs } = await admin.from("exercises").select("id, name").is("org_id", null).in("name", names);
   const idOf = (n: string) => exs!.find((e) => e.name === n)!.id;
   const { data: w } = await coach.client.from("workouts").insert({ org_id: coach.orgId, name: "Fuerza piernas" }).select("id").single();
@@ -35,6 +35,7 @@ test("kilos sugeridos automáticos: anota lo que usó y la próxima sesión se a
       name: "Fuerza piernas",
       items: [
         { exercise_id: idOf("Plancha"), group_label: "A", sets: "3", reps: "30 seg" },
+        { exercise_id: idOf("Estocada lateral"), group_label: "A", sets: "1", reps: "8 c/lado", notes: "sin peso" },
         { exercise_id: idOf("Sentadilla con barra"), group_label: "B", sets: "4", reps: "5" },
         { exercise_id: idOf("Prensa"), group_label: "B", sets: "4", reps: "5" },
       ],
@@ -62,7 +63,7 @@ test("kilos sugeridos automáticos: anota lo que usó y la próxima sesión se a
   // Sin datos todavía: la prensa no tiene kilos
   await expect(card("Prensa").getByTestId("peso-sugerido")).toContainText("Elegí un peso");
 
-  // Mientras entrena, anota los kilos en el recuadro rojo de cada ejercicio (la plancha no tiene)
+  // Mientras entrena, anota los kilos en el recuadro rojo de cada ejercicio (la plancha y la estocada indicada «sin peso» no tienen)
   await expect(ap.getByTestId("kg-box")).toHaveCount(2);
   await expect(card("Prensa").getByTestId("kg-box")).toContainText("¿Kilos?"); // sin datos todavía
   if (SHOTS && isMobile) await shotDark("0-sin-datos");
@@ -91,6 +92,11 @@ test("kilos sugeridos automáticos: anota lo que usó y la próxima sesión se a
   await expect(card("Prensa").getByTestId("peso-sugerido")).toContainText("95 a 102,5 kg para arrancar");
   await expect(card("Prensa").getByTestId("peso-sugerido")).toContainText("Calculado con tus 100 kg del");
   await expect(card("Sentadilla con barra").getByTestId("peso-sugerido")).toContainText("Calculado con tus 90 kg del");
+  // La estocada admite mancuernas y ya hay sentadilla para calcularla, pero está indicada «sin peso»: ni kilos ni recuadro
+  await expect(card("Estocada lateral")).toContainText("sin peso");
+  await expect(card("Estocada lateral").getByTestId("peso-sugerido")).toHaveCount(0);
+  await expect(card("Estocada lateral").getByTestId("kg-box")).toHaveCount(0);
+  if (SHOTS && isMobile) await card("Estocada lateral").screenshot({ path: `${SHOTS}/2b-sin-peso.png` });
   if (SHOTS && isMobile) await card("Prensa").screenshot({ path: `${SHOTS}/2-kilos-ajustados.png` });
   // El recuadro trae de fondo los kilos sugeridos y está vacío hasta que anota
   await expect(card("Prensa").getByLabel("Kilos en Prensa")).toHaveValue("");
