@@ -73,20 +73,23 @@ test("kilos sugeridos automáticos: anota lo que usó y la próxima sesión se a
   // Si recarga la página, lo anotado sigue ahí
   await ap.reload();
   await expect(card("Prensa").getByLabel("Kilos en Prensa")).toHaveValue("100");
-  // Con internet lento: lo que anota antes de que termine de cargar la página también queda guardado
+  // Con internet lento: lo que anota antes de que termine de cargar la página también queda guardado.
+  // Va en otra ventana sin service worker, que si no entrega el código guardado y no se puede demorar.
+  const slowCtx = await browser.newContext({ storageState: await ctx.storageState(), serviceWorkers: "block" });
+  const slow = await slowCtx.newPage();
   let go = () => {};
   const loaded = new Promise<void>((r) => (go = r));
-  await ap.route("**/_next/static/chunks/**", async (r) => {
+  await slow.route("**/_next/static/chunks/**", async (r) => {
     await loaded;
     await r.continue();
   });
-  await ap.reload({ waitUntil: "commit" });
-  await card("Sentadilla con barra").getByLabel("Kilos en Sentadilla con barra").fill("90,5");
+  await slow.goto(`/app/sesion/${sch![0].id}`, { waitUntil: "commit" });
+  const slowKg = slow.getByLabel("Kilos en Sentadilla con barra");
+  await slowKg.fill("90,5");
   go();
-  const draft = () => ap.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith("kg:")).map(([, v]) => v));
-  await expect.poll(draft).toContain("90,5");
-  await ap.unroute("**/_next/static/chunks/**");
-  await card("Sentadilla con barra").getByLabel("Kilos en Sentadilla con barra").fill("90");
+  await expect.poll(() => slow.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith("kg:")).map(([, v]) => v))).toContain("90,5");
+  await expect(slowKg).toHaveValue("90,5");
+  await slowCtx.close();
   // Al cerrar la sesión se guarda todo junto
   const cerrar = ap.locator("#cerrar");
   await cerrar.getByText("Sí, lo hice completo").click();
