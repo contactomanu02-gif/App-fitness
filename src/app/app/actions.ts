@@ -88,7 +88,7 @@ export async function finishSession(scheduledId: string, _: FinishState, form: F
       if (e) console.error("save_session_loads", scheduledId, e.message);
     }
   }
-  // Cierre en un toque («Terminé» o desde el inicio): sin minutos, van los previstos de la sesión.
+  // Desde el recuadro de «Terminé» sin abrir los minutos: sin minutos, van los previstos de la sesión.
   const duration = f.status === "skipped" ? null : (f.duration ?? sw?.workouts?.est_duration_min ?? null);
   const { error } = await supabase.rpc("finish_session", {
     p_scheduled: scheduledId,
