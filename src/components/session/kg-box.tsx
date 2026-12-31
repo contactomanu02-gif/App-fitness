@@ -55,6 +55,12 @@ export function KgBox({ scheduledId, itemId, name, initial, hint, perHand }: { s
         enterKeyHint="done"
         value={kg}
         onChange={(e) => change(e.target.value)}
+        // «Listo» del teclado: solo lo cierra. Sin esto, el Enter manda el formulario y cierra la sesión.
+        onKeyDown={(e) => {
+          if (e.key !== "Enter") return;
+          e.preventDefault();
+          e.currentTarget.blur();
+        }}
         placeholder={hint ?? "—"}
         aria-label={`Kilos en ${name}`}
         className={`w-full bg-transparent text-center font-display text-[22px] leading-tight font-extrabold outline-none ${filled ? "placeholder:text-accent-fg/50" : "placeholder:text-accent/45"}`}

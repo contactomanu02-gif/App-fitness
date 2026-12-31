@@ -93,7 +93,7 @@ test("registrar en un toque: «Terminé» en la sesión y «Te quedó sin marcar
   await page.reload();
   await expect(page.getByTestId("sin-marcar")).toContainText("Potencia A");
 
-  // La sesión de hoy: «Terminé» fijo abajo, un toque y listo (minutos previstos, kilos anotados)
+  // La sesión de hoy: «Terminé» fijo abajo abre el recuadro y se guarda con «Guardar» (minutos previstos, kilos anotados)
   await page.goto(`/app/sesion/${ids["Fuerza C"]}`);
   const termine = page.getByTestId("termine");
   await expect(termine).toBeVisible();
@@ -102,10 +102,38 @@ test("registrar en un toque: «Terminé» en la sesión y «Te quedó sin marcar
   await page.getByLabel(/kilos/i).nth(0).fill("20 kg");
   await page.getByLabel(/kilos/i).nth(1).fill("0");
   await page.getByLabel(/kilos/i).nth(2).fill("PC");
+  // Enter en el teclado de los kilos no cierra la sesión
+  await page.getByLabel(/kilos/i).nth(2).press("Enter");
+  // «Terminé» no guarda: abre el recuadro. Un doble toque sin querer tampoco guarda.
+  const status = async () => (await admin.from("scheduled_workouts").select("status").eq("id", ids["Fuerza C"]).single()).data!.status;
+  const sheet = page.getByRole("dialog", { name: "¿Cómo te fue?" });
+  const spot = (await termine.getByRole("button", { name: "Terminé" }).boundingBox())!;
+  await page.mouse.dblclick(spot.x + spot.width / 2, spot.y + spot.height / 2);
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Guardar", exact: true })).toBeEnabled();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${test.info().project.name}-1-recuadro.png` });
+  expect(await status()).toBe("planned");
+  // Lo que anotó sigue ahí si cierra y vuelve a abrir
+  await sheet.getByText("7", { exact: true }).click();
+  await sheet.getByRole("button", { name: /Molestia, comentario o minutos/ }).click();
+  await sheet.getByLabel(/Comentario/).fill("Todo bien");
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${test.info().project.name}-2-abierto.png` });
+  await sheet.getByRole("button", { name: "Todavía no terminé" }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(termine).toBeVisible();
+  expect(await status()).toBe("planned");
   await termine.getByRole("button", { name: "Terminé" }).click();
+  await expect(sheet.getByLabel(/Comentario/)).toHaveValue("Todo bien");
+  await expect(sheet.getByRole("radio", { name: /^Esfuerzo 7/ })).toBeChecked();
+  // Un dato que falta se avisa dentro del recuadro, sin perder nada
+  await sheet.getByText("Sí", { exact: true }).click();
+  await sheet.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(sheet.getByText("Indicá dónde te dolió")).toBeVisible();
+  await sheet.getByText("No", { exact: true }).click();
+  await sheet.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect(page).toHaveURL(/\/app\?listo=done/);
-  const { data: c } = await admin.from("scheduled_workouts").select("status, duration_min, session_rpe").eq("id", ids["Fuerza C"]).single();
-  expect(c).toEqual({ status: "done", duration_min: 55, session_rpe: null });
+  const { data: c } = await admin.from("scheduled_workouts").select("status, duration_min, session_rpe, comment, pain").eq("id", ids["Fuerza C"]).single();
+  expect(c).toEqual({ status: "done", duration_min: 55, session_rpe: 7, comment: "Todo bien", pain: false });
   const { data: kg } = await admin.from("set_logs").select("load_kg").eq("scheduled_id", ids["Fuerza C"]);
   expect(kg!.map((k) => Number(k.load_kg))).toEqual([20]);
 
