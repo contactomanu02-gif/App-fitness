@@ -65,7 +65,7 @@ export function FinishForm({ scheduledId, duration, initialStatus }: { scheduled
   // Las preguntas del cierre: van en el recuadro (al tocar «Terminé») o abajo de todo (si elige ahí).
   // Llevan «form» porque el recuadro se dibuja fuera del formulario.
   const effort = (
-    <fieldset>
+    <fieldset className="select-none">
       <legend className="flex w-full items-center justify-between">
         <span className="kicker text-accent">¿Qué tan duro fue?</span>
         <span className="sr-only">Puntuá del 1 al 10</span>
